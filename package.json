@@ -18,7 +18,7 @@
 		"lint:js-fix": "wp-scripts lint-js --fix",
 		"lint:php": "composer lint",
 		"lint:php:phpcs": "composer phpcs",
-		"lint:php:phpstan": "composer phpstan",
+		"lint:php:phpstan": "composer phpstan && composer phpstan:container",
 		"lint:php:fix": "composer phpcbf",
 		"lint": "pnpm run lint:js && pnpm run lint:css && pnpm run lint:php && pnpm run format:check",
 		"lint:fix": "pnpm run format && pnpm run lint:js-fix && pnpm run lint:css-fix && pnpm run lint:php:fix",

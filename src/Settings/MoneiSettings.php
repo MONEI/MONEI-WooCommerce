@@ -2,19 +2,19 @@
 
 namespace Monei\Settings;
 
+use Monei\Core\Container;
 use Monei\Repositories\PaymentMethodsRepository;
 use Monei\Services\ApiKeyService;
-use Psr\Container\ContainerInterface;
 use WC_Admin_Settings;
 use WC_Settings_Page;
 
 class MoneiSettings extends WC_Settings_Page {
 
-	protected ContainerInterface $container;
+	protected Container $container;
 	/** @var ApiKeyService */
 	private $apiKeyService;
 
-	public function __construct( ContainerInterface $container ) {
+	public function __construct( Container $container ) {
 		$this->id            = 'monei_settings';
 		$this->label         = __( 'MONEI Settings', 'monei' );
 		$this->container     = $container;
