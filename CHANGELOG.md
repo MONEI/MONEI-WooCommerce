@@ -1,5 +1,10 @@
 # Changelog
 
+## <small>7.5.3 (2026-11-30)</small>
+
+-   fix: drop php-di so an old global psr/container cannot crash the plugin (#145) ([c09b839](https://github.com/MONEI/MONEI-WooCommerce/commit/c09b839)), closes [#145](https://github.com/MONEI/MONEI-WooCommerce/issues/145)
+-   docs: format README and CHANGELOG after the 7.5.2 release (#144) ([59a8c66](https://github.com/MONEI/MONEI-WooCommerce/commit/59a8c66)), closes [#144](https://github.com/MONEI/MONEI-WooCommerce/issues/144)
+
 ## <small>7.5.2 (2026-11-27)</small>
 
 -   fix(deps): update monei-php-sdk to 2.18.3 for Connect on MONEI's demo store (#143) ([d323dff](https://github.com/MONEI/MONEI-WooCommerce/commit/d323dff)), closes [#143](https://github.com/MONEI/MONEI-WooCommerce/issues/143)
