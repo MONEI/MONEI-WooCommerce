@@ -1,8 +1,7 @@
 {
 	"require": {
 		"php": "^8.0",
-		"monei/monei-php-sdk": "^2.18.3",
-		"php-di/php-di": "^7.0"
+		"monei/monei-php-sdk": "^2.18.3"
 	},
 	"autoload": {
 		"psr-4": {
@@ -30,10 +29,12 @@
 		"phpcs": "phpcs -n",
 		"phpcbf": "phpcbf || true",
 		"phpstan": "phpstan analyse --memory-limit=2G --no-progress",
+		"phpstan:container": "phpstan analyse --memory-limit=2G --no-progress --level=5 src/Core/container-definitions.php",
 		"test": "phpunit --configuration phpunit.xml",
 		"lint": [
 			"@phpcs",
-			"@phpstan"
+			"@phpstan",
+			"@phpstan:container"
 		]
 	},
 	"config": {

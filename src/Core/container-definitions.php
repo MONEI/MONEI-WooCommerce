@@ -1,8 +1,21 @@
 <?php
 
+use Monei\Core\Container;
 use Monei\Features\Subscriptions\SubscriptionService;
 use Monei\Features\Subscriptions\WooCommerceSubscriptionsHandler;
 use Monei\Features\Subscriptions\YithSubscriptionPluginHandler;
+use Monei\Gateways\Blocks\MoneiAppleGoogleBlocksSupport;
+use Monei\Gateways\Blocks\MoneiBizumBlocksSupport;
+use Monei\Gateways\Blocks\MoneiCCBlocksSupport;
+use Monei\Gateways\Blocks\MoneiMBWayBlocksSupport;
+use Monei\Gateways\Blocks\MoneiMultibancoBlocksSupport;
+use Monei\Gateways\Blocks\MoneiPaypalBlocksSupport;
+use Monei\Gateways\PaymentMethods\WCGatewayMoneiAppleGoogle;
+use Monei\Gateways\PaymentMethods\WCGatewayMoneiBizum;
+use Monei\Gateways\PaymentMethods\WCGatewayMoneiCC;
+use Monei\Gateways\PaymentMethods\WCGatewayMoneiMBWay;
+use Monei\Gateways\PaymentMethods\WCGatewayMoneiMultibanco;
+use Monei\Gateways\PaymentMethods\WCGatewayMoneiPaypal;
 use Monei\Helpers\CardBrandHelper;
 use Monei\Repositories\PaymentMethodsRepository;
 use Monei\Services\ApiKeyService;
@@ -27,105 +40,120 @@ use Monei\Templates\NoticeGatewayNotAvailableApi;
 use Monei\Templates\NoticeGatewayNotEnabledMonei;
 use Monei\Templates\SettingsHeader;
 use Monei\Templates\TemplateManager;
-use function DI\autowire;
-use function DI\create;
-use function DI\get;
-use function DI\factory;
 
-$blocksPath             = dirname( __DIR__, 1 ) . '/Gateways/Blocks';
-$gatewayPath            = dirname( __DIR__, 1 ) . '/Gateways/PaymentMethods';
-$gatewayNamespacePrefix = 'Monei\\Gateways\\PaymentMethods\\';
-$blockNamespacePrefix   = 'Monei\\Gateways\\Blocks\\';
-$definitions            = array(
+return array(
 	// ========== TEMPLATES ==========
-	// Register each template as an autowired service
-	NoticeAdminNewInstall::class            => autowire( NoticeAdminNewInstall::class ),
-	NoticeApiKeyRejected::class             => autowire( NoticeApiKeyRejected::class ),
-	NoticeConnect::class                    => autowire( NoticeConnect::class ),
-	ConnectResult::class                    => autowire( ConnectResult::class ),
-	SettingsHeader::class                   => autowire( SettingsHeader::class ),
-	NoticeAdminDependency::class            => autowire( NoticeAdminDependency::class ),
-	NoticeGatewayNotAvailable::class        => autowire( NoticeGatewayNotAvailable::class ),
-	NoticeGatewayNotAvailableApi::class     => autowire( NoticeGatewayNotAvailableApi::class ),
-	NoticeGatewayNotEnabledMonei::class     => autowire( NoticeGatewayNotEnabledMonei::class ),
+	NoticeAdminNewInstall::class            => fn() => new NoticeAdminNewInstall(),
+	NoticeApiKeyRejected::class             => fn() => new NoticeApiKeyRejected(),
+	NoticeConnect::class                    => fn() => new NoticeConnect(),
+	ConnectResult::class                    => fn() => new ConnectResult(),
+	SettingsHeader::class                   => fn() => new SettingsHeader(),
+	NoticeAdminDependency::class            => fn() => new NoticeAdminDependency(),
+	NoticeGatewayNotAvailable::class        => fn() => new NoticeGatewayNotAvailable(),
+	NoticeGatewayNotAvailableApi::class     => fn() => new NoticeGatewayNotAvailableApi(),
+	NoticeGatewayNotEnabledMonei::class     => fn() => new NoticeGatewayNotEnabledMonei(),
 
 	// array of [ 'short-template-name' => <template-class-instance> ]
-	TemplateManager::class                  => create( TemplateManager::class )
-		->constructor(
-			array(
-				'notice-admin-new-install'               => get( NoticeAdminNewInstall::class ),
-				'notice-admin-api-key-rejected'          => get( NoticeApiKeyRejected::class ),
-				'notice-admin-connect'                   => get( NoticeConnect::class ),
-				'connect-result'                         => get( ConnectResult::class ),
-				'monei-settings-header'                  => get( SettingsHeader::class ),
-				'notice-admin-dependency'                => get( NoticeAdminDependency::class ),
-				'notice-admin-gateway-not-available'     => get( NoticeGatewayNotAvailable::class ),
-				'notice-admin-gateway-not-available-api' => get( NoticeGatewayNotAvailableApi::class ),
-				'notice-admin-gateway-not-enabled-monei' => get( NoticeGatewayNotEnabledMonei::class ),
-			)
-		),
-	ApiKeyService::class                    => autowire( ApiKeyService::class ),
-	MoneiSdkClientFactory::class            => autowire( MoneiSdkClientFactory::class )
-		->constructor( get( ApiKeyService::class ) ),
-	CustomerService::class                  => autowire( CustomerService::class ),
-	PaymentMethodsRepository::class         => factory(
-		function ( ApiKeyService $apiKeyService, MoneiSdkClientFactory $sdkClientFactory ) {
-			return new PaymentMethodsRepository( $apiKeyService->get_account_id(), $sdkClientFactory->get_client() );
-		}
+	TemplateManager::class                  => fn( Container $c ) => new TemplateManager(
+		array(
+			'notice-admin-new-install'               => $c->get( NoticeAdminNewInstall::class ),
+			'notice-admin-api-key-rejected'          => $c->get( NoticeApiKeyRejected::class ),
+			'notice-admin-connect'                   => $c->get( NoticeConnect::class ),
+			'connect-result'                         => $c->get( ConnectResult::class ),
+			'monei-settings-header'                  => $c->get( SettingsHeader::class ),
+			'notice-admin-dependency'                => $c->get( NoticeAdminDependency::class ),
+			'notice-admin-gateway-not-available'     => $c->get( NoticeGatewayNotAvailable::class ),
+			'notice-admin-gateway-not-available-api' => $c->get( NoticeGatewayNotAvailableApi::class ),
+			'notice-admin-gateway-not-enabled-monei' => $c->get( NoticeGatewayNotEnabledMonei::class ),
+		)
 	),
-	PaymentMethodsService::class            => create( PaymentMethodsService::class )
-		->constructor( get( PaymentMethodsRepository::class ) ),
-	CardBrandHelper::class                  => create( CardBrandHelper::class )
-		->constructor( get( PaymentMethodsService::class ) ),
-	MoneiPaymentServices::class             => autowire( MoneiPaymentServices::class ),
-	MoneiStatusCodeHandler::class           => autowire( MoneiStatusCodeHandler::class ),
-	PaymentMethodFormatter::class           => autowire( PaymentMethodFormatter::class ),
-	BlockSupportService::class              => create( BlockSupportService::class )
-		->constructor( $blocksPath, $blockNamespacePrefix ),
-	MoneiApplePayVerificationService::class => autowire( MoneiApplePayVerificationService::class )
-		->constructor( get( MoneiPaymentServices::class ) ),
-	ExpressCartBackup::class                => autowire( ExpressCartBackup::class ),
-	ExpressCheckoutAjaxHandler::class       => autowire( ExpressCheckoutAjaxHandler::class ),
-	ExpressCheckoutAssets::class            => autowire( ExpressCheckoutAssets::class ),
-	WooCommerceSubscriptionsHandler::class  => create(
-		WooCommerceSubscriptionsHandler::class,
-	)->constructor(
-		get( MoneiSdkClientFactory::class )
-	),
-	YithSubscriptionPluginHandler::class    => autowire( YithSubscriptionPluginHandler::class ),
 
-	SubscriptionService::class              => autowire( SubscriptionService::class )
-	->constructorParameter( 'wooHandler', get( WooCommerceSubscriptionsHandler::class ) )
-	->constructorParameter( 'yithHandler', get( YithSubscriptionPluginHandler::class ) ),
+	// ========== SERVICES ==========
+	ApiKeyService::class                    => fn() => new ApiKeyService(),
+	MoneiSdkClientFactory::class            => fn( Container $c ) => new MoneiSdkClientFactory( $c->get( ApiKeyService::class ) ),
+	CustomerService::class                  => fn( Container $c ) => new CustomerService(
+		$c->get( MoneiSdkClientFactory::class ),
+		$c->get( ApiKeyService::class )
+	),
+	PaymentMethodsRepository::class         => fn( Container $c ) => new PaymentMethodsRepository(
+		$c->get( ApiKeyService::class )->get_account_id(),
+		$c->get( MoneiSdkClientFactory::class )->get_client()
+	),
+	PaymentMethodsService::class            => fn( Container $c ) => new PaymentMethodsService( $c->get( PaymentMethodsRepository::class ) ),
+	CardBrandHelper::class                  => fn( Container $c ) => new CardBrandHelper( $c->get( PaymentMethodsService::class ) ),
+	MoneiPaymentServices::class             => fn( Container $c ) => new MoneiPaymentServices( $c->get( MoneiSdkClientFactory::class ) ),
+	MoneiStatusCodeHandler::class           => fn() => new MoneiStatusCodeHandler(),
+	PaymentMethodFormatter::class           => fn() => new PaymentMethodFormatter(),
+	BlockSupportService::class              => fn() => new BlockSupportService( dirname( __DIR__ ) . '/Gateways/Blocks', 'Monei\\Gateways\\Blocks\\' ),
+	MoneiApplePayVerificationService::class => fn( Container $c ) => new MoneiApplePayVerificationService( $c->get( MoneiPaymentServices::class ) ),
+	ExpressCartBackup::class                => fn() => new ExpressCartBackup(),
+	ExpressCheckoutAjaxHandler::class       => fn( Container $c ) => new ExpressCheckoutAjaxHandler( $c->get( ExpressCartBackup::class ) ),
+	ExpressCheckoutAssets::class            => fn() => new ExpressCheckoutAssets(),
+	WooCommerceSubscriptionsHandler::class  => fn( Container $c ) => new WooCommerceSubscriptionsHandler( $c->get( MoneiSdkClientFactory::class ) ),
+	YithSubscriptionPluginHandler::class    => fn( Container $c ) => new YithSubscriptionPluginHandler( $c->get( MoneiSdkClientFactory::class ) ),
+	SubscriptionService::class              => fn( Container $c ) => new SubscriptionService(
+		$c->get( WooCommerceSubscriptionsHandler::class ),
+		$c->get( YithSubscriptionPluginHandler::class )
+	),
+
+	// ========== GATEWAYS ==========
+	WCGatewayMoneiAppleGoogle::class        => fn( Container $c ) => new WCGatewayMoneiAppleGoogle(
+		$c->get( PaymentMethodsService::class ),
+		$c->get( TemplateManager::class ),
+		$c->get( ApiKeyService::class ),
+		$c->get( MoneiPaymentServices::class ),
+		$c->get( MoneiStatusCodeHandler::class ),
+		$c->get( SubscriptionService::class )
+	),
+	WCGatewayMoneiBizum::class              => fn( Container $c ) => new WCGatewayMoneiBizum(
+		$c->get( PaymentMethodsService::class ),
+		$c->get( TemplateManager::class ),
+		$c->get( ApiKeyService::class ),
+		$c->get( MoneiPaymentServices::class ),
+		$c->get( MoneiStatusCodeHandler::class )
+	),
+	WCGatewayMoneiCC::class                 => fn( Container $c ) => new WCGatewayMoneiCC(
+		$c->get( PaymentMethodsService::class ),
+		$c->get( TemplateManager::class ),
+		$c->get( ApiKeyService::class ),
+		$c->get( MoneiPaymentServices::class ),
+		$c->get( MoneiStatusCodeHandler::class ),
+		$c->get( SubscriptionService::class ),
+		$c->get( CardBrandHelper::class )
+	),
+	WCGatewayMoneiMBWay::class              => fn( Container $c ) => new WCGatewayMoneiMBWay(
+		$c->get( PaymentMethodsService::class ),
+		$c->get( TemplateManager::class ),
+		$c->get( ApiKeyService::class ),
+		$c->get( MoneiPaymentServices::class ),
+		$c->get( MoneiStatusCodeHandler::class )
+	),
+	WCGatewayMoneiMultibanco::class         => fn( Container $c ) => new WCGatewayMoneiMultibanco(
+		$c->get( PaymentMethodsService::class ),
+		$c->get( TemplateManager::class ),
+		$c->get( ApiKeyService::class ),
+		$c->get( MoneiPaymentServices::class ),
+		$c->get( MoneiStatusCodeHandler::class )
+	),
+	WCGatewayMoneiPaypal::class             => fn( Container $c ) => new WCGatewayMoneiPaypal(
+		$c->get( PaymentMethodsService::class ),
+		$c->get( TemplateManager::class ),
+		$c->get( ApiKeyService::class ),
+		$c->get( MoneiPaymentServices::class ),
+		$c->get( MoneiStatusCodeHandler::class )
+	),
+
+	// ========== BLOCKS ==========
+	MoneiAppleGoogleBlocksSupport::class    => fn( Container $c ) => new MoneiAppleGoogleBlocksSupport( $c->get( WCGatewayMoneiAppleGoogle::class ) ),
+	MoneiBizumBlocksSupport::class          => fn( Container $c ) => new MoneiBizumBlocksSupport(
+		$c->get( WCGatewayMoneiBizum::class ),
+		$c->get( SubscriptionService::class )
+	),
+	MoneiCCBlocksSupport::class             => fn( Container $c ) => new MoneiCCBlocksSupport(
+		$c->get( WCGatewayMoneiCC::class ),
+		$c->get( CardBrandHelper::class )
+	),
+	MoneiMBWayBlocksSupport::class          => fn( Container $c ) => new MoneiMBWayBlocksSupport( $c->get( WCGatewayMoneiMBWay::class ) ),
+	MoneiMultibancoBlocksSupport::class     => fn( Container $c ) => new MoneiMultibancoBlocksSupport( $c->get( WCGatewayMoneiMultibanco::class ) ),
+	MoneiPaypalBlocksSupport::class         => fn( Container $c ) => new MoneiPaypalBlocksSupport( $c->get( WCGatewayMoneiPaypal::class ) ),
 );
-
-// Dynamically load all gateway classes in the folder
-foreach ( glob( $gatewayPath . '/*.php' ) as $file ) {
-	$className = $gatewayNamespacePrefix . pathinfo( $file, PATHINFO_FILENAME );
-
-	if ( class_exists( $className ) ) {
-		$definitions[ $className ] = autowire();
-	}
-}
-
-// Dynamically register block support classes
-foreach ( glob( $blocksPath . '/*BlocksSupport.php' ) as $file ) {
-	$blockClassName    = $blockNamespacePrefix . pathinfo( $file, PATHINFO_FILENAME );
-	$gatewayNamePrefix = 'WCGateway';
-	if ( class_exists( $blockClassName ) ) {
-		// Derive the corresponding gateway class name
-		$gatewayClassName = $gatewayNamespacePrefix . $gatewayNamePrefix . str_replace( 'BlocksSupport', '', pathinfo( $file, PATHINFO_FILENAME ) );
-
-		// Register the block support class with the gateway as a dependency
-		$definitions[ $blockClassName ] = autowire()
-			->constructorParameter( 'gateway', get( $gatewayClassName ) );
-
-		// Inject CardBrandHelper only for CC blocks support
-		if ( $blockClassName === 'Monei\\Gateways\\Blocks\\MoneiCCBlocksSupport' ) {
-			$definitions[ $blockClassName ] = $definitions[ $blockClassName ]
-				->constructorParameter( 'cardBrandHelper', get( CardBrandHelper::class ) );
-		}
-	}
-}
-
-return $definitions;
