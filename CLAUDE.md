@@ -183,6 +183,7 @@ docker-compose up -d
 ```
 src/
 ├── Core/                          # Dependency injection container
+│   ├── Container.php             # Container: id => factory closure
 │   ├── ContainerProvider.php     # DI container singleton
 │   └── container-definitions.php # Service definitions
 ├── Gateways/
@@ -235,6 +236,8 @@ Each payment method has:
 3. Blocks support class in `src/Gateways/Blocks/Monei*BlocksSupport.php` (WooCommerce Blocks integration)
 4. Classic JS in `assets/js/monei-*-classic.js`
 5. Block JS in `assets/js/monei-block-checkout-*.js`
+6. Container entries for the gateway and the blocks support class in `src/Core/container-definitions.php`
+7. A `$container->get(...)` line in `add_gateways()` in `class-woocommerce-gateway-monei.php`
 
 **JSON Style Configuration Pattern**:
 
@@ -309,12 +312,17 @@ Each payment method has:
 
 ### Dependency Injection
 
-Services are registered in `src/Core/container-definitions.php` and accessed via:
+Services are registered as factory closures in `src/Core/container-definitions.php`. `Monei\Core\Container` resolves them. It does not implement PSR-11. Access a service via:
 
 ```php
 $container = ContainerProvider::getContainer();
 $service = $container->get( ServiceClass::class );
 ```
+
+-   The container builds each id once and shares the instance.
+-   Each id needs a hand-written closure. A new service, or a changed constructor, needs a matching edit in `container-definitions.php`. `ContainerTest` fails when a requested id has no entry.
+-   `composer phpstan:container` runs PHPStan level 5 on `container-definitions.php`. Level 5 checks the constructor argument types in the closures. `composer lint` and CI run it. The pre-commit hook does not run it. It is a separate script because it must not get the file arguments from lint-staged.
+-   Production dependencies must not add a global namespace. Only `Monei\` is permitted. `VendorNamespaceTest` checks `composer.lock` and the SDK classmap. A classmap or files entry is permitted only by exact path in `VendorNamespaceTest::ALLOWED`. Reason: another plugin can load an older copy of a global package first (SUP26001134: a plugin that ships psr/container 1.0.0, reported with WP Rocket 3.10.x).
 
 ### WooCommerce Blocks Integration
 
@@ -339,6 +347,8 @@ Block checkout payment methods must implement:
 -   Customer errors never stop a payment or a delete: every customer code path catches `\Throwable`.
 
 ## Testing
+
+Run the PHP unit tests with `composer test`. They do not need WordPress.
 
 WooCommerce Blocks checkout requires testing in WordPress with WooCommerce Blocks plugin activated. Classic checkout works with standard WooCommerce.
 
@@ -397,6 +407,7 @@ pnpm lint:css         # Check CSS
 pnpm lint:php         # Check PHP (PHPCS + PHPStan)
 pnpm lint:php:phpcs   # Check PHP code style only
 pnpm lint:php:phpstan # Check PHP static analysis only
+composer phpstan:container  # PHPStan level 5 on container-definitions.php
 ```
 
 ### Developer Workflow
@@ -445,6 +456,7 @@ pnpm lint:php:phpstan # Check PHP static analysis only
 **Configuration**: `phpstan.neon`
 
 -   Level 4 analysis (good balance of strictness vs. WordPress compatibility)
+-   `src/Core/container-definitions.php` also gets a level-5 check (`composer phpstan:container`)
 -   WordPress/WooCommerce stubs for function/class definitions
 -   MONEI SDK scanning for type information
 -   Bootstrap file (`tests/phpstan-bootstrap.php`) for plugin constants and legacy classes
