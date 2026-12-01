@@ -23,6 +23,10 @@ use Monei\Settings\ConnectHandler;
 use Monei\Settings\MoneiSettings;
 use Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 
 	final class Woocommerce_Gateway_Monei {

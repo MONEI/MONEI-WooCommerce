@@ -13,9 +13,8 @@
  * Version: 7.5.3
  * Author: MONEI
  * Author URI: https://www.monei.com/
- * Tested up to: 7.0
  * WC requires at least: 3.0
- * WC tested up to: 11.0
+ * WC tested up to: 11.3
  * Requires PHP: 8.0
  * Text Domain: monei
  * Domain Path: /languages/
@@ -56,8 +55,8 @@ function delete_payment_methods_transients() {
          WHERE option_name LIKE '_transient_payment_methods_%' 
          OR option_name LIKE '_transient_timeout_payment_methods_%'"
     );
-    if ($result === false) {
-        error_log('MONEI: Failed to delete payment method transients');
+    if ($result === false && function_exists('wc_get_logger')) {
+        wc_get_logger()->error('Failed to delete payment method transients', array('source' => 'monei-logs'));
     }
 }
 
