@@ -100,7 +100,7 @@ class MoneiApplePayVerificationService {
 			if ( file_exists( $file_path ) ) {
 				header( 'Content-Type: text/plain' );
 				header( 'Content-Disposition: inline; filename="' . self::DOMAIN_ASSOCIATION_FILE_NAME . '"' );
-				readfile( $file_path );
+				echo esc_html( file_get_contents( $file_path ) );
 			} else {
 				status_header( 404 );
 				echo 'Apple Pay domain verification file not found';

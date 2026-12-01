@@ -1,7 +1,7 @@
 === MONEI Payments for WooCommerce ===
 Tags: woocommerce, credit card, payment gateway, payments, ecommerce
 Contributors: monei, furi3r
-Requires at least: 5.0
+Requires at least: 5.3
 Tested up to: 7.1
 Stable tag: 7.5.3
 Requires PHP: 8.0
