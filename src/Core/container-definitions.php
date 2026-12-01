@@ -41,6 +41,10 @@ use Monei\Templates\NoticeGatewayNotEnabledMonei;
 use Monei\Templates\SettingsHeader;
 use Monei\Templates\TemplateManager;
 
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
 return array(
 	// ========== TEMPLATES ==========
 	NoticeAdminNewInstall::class            => fn() => new NoticeAdminNewInstall(),

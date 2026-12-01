@@ -13,9 +13,8 @@
  * Version: 7.5.3
  * Author: MONEI
  * Author URI: https://www.monei.com/
- * Tested up to: 7.0
  * WC requires at least: 3.0
- * WC tested up to: 11.0
+ * WC tested up to: 11.3
  * Requires PHP: 8.0
  * Text Domain: monei
  * Domain Path: /languages/

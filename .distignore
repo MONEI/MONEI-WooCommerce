@@ -21,3 +21,16 @@ commitlint.config.js
 .readme-template
 CHANGELOG.md
 DEVELOPER.md
+.prettierrc.js
+.prettierignore
+.nvmrc
+.eslintrc.js
+.eslintignore
+.lintstagedrc.json
+.stylelintrc.json
+.stylelintignore
+.gitattributes
+.mcp.json
+.wp-env.json
+.claude
+CLAUDE.md

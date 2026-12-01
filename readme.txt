@@ -2,13 +2,13 @@
 Tags: woocommerce, credit card, payment gateway, payments, ecommerce
 Contributors: monei, furi3r
 Requires at least: 5.0
-Tested up to: 7.0
+Tested up to: 7.1
 Stable tag: 7.5.3
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 WC requires at least: 3.0
-WC tested up to: 11.0
+WC tested up to: 11.3
 
 Accept Card, Apple Pay, Google Pay, Bizum, PayPal and many more payment methods in your WooCommerce store using MONEI payment gateway.
 
@@ -111,8 +111,8 @@ By using this plugin you agree with MONEI [Terms of Service](https://monei.com/l
 == Changelog ==
 
 = v7.5.3 - 2026-11-30 =
-* fix: drop php-di so an old global psr/container cannot crash the plugin (#145) ([c09b839](https://github.com/MONEI/MONEI-WooCommerce/commit/c09b839)), closes [#145](https://github.com/MONEI/MONEI-WooCommerce/issues/145)
-* docs: format README and CHANGELOG after the 7.5.2 release (#144) ([59a8c66](https://github.com/MONEI/MONEI-WooCommerce/commit/59a8c66)), closes [#144](https://github.com/MONEI/MONEI-WooCommerce/issues/144)
+-   fix: drop php-di so an old global psr/container cannot crash the plugin (#145) ([c09b839](https://github.com/MONEI/MONEI-WooCommerce/commit/c09b839)), closes [#145](https://github.com/MONEI/MONEI-WooCommerce/issues/145)
+-   docs: format README and CHANGELOG after the 7.5.2 release (#144) ([59a8c66](https://github.com/MONEI/MONEI-WooCommerce/commit/59a8c66)), closes [#144](https://github.com/MONEI/MONEI-WooCommerce/issues/144)
 
 = v7.5.2 - 2026-11-27 =
 -   fix(deps): update monei-php-sdk to 2.18.3 for Connect on MONEI's demo store (#143) ([d323dff](https://github.com/MONEI/MONEI-WooCommerce/commit/d323dff)), closes [#143](https://github.com/MONEI/MONEI-WooCommerce/issues/143)
