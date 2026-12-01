@@ -1,5 +1,9 @@
 # Changelog
 
+## <small>7.5.4 (2026-12-01)</small>
+
+-   fix: pass WordPress Plugin Check and run it in CI (#146) ([2b75837](https://github.com/MONEI/MONEI-WooCommerce/commit/2b75837)), closes [#146](https://github.com/MONEI/MONEI-WooCommerce/issues/146)
+
 ## <small>7.5.3 (2026-11-30)</small>
 
 -   fix: drop php-di so an old global psr/container cannot crash the plugin (#145) ([c09b839](https://github.com/MONEI/MONEI-WooCommerce/commit/c09b839)), closes [#145](https://github.com/MONEI/MONEI-WooCommerce/issues/145)
