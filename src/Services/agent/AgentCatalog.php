@@ -247,11 +247,14 @@ class AgentCatalog {
 				return $this->get_cart_contents();
 			}
 		};
-		$order->calculate_taxes();
+		// WooCommerce directly saves existing tax items when recalculating taxes.
+		// Keep the preliminary tax items off the order used for the final totals.
+		$tax_estimate = clone $order;
+		$tax_estimate->calculate_taxes();
 		$subtotal = array_sum( array_column( $items, 'line_subtotal' ) );
 		$basket->set_cart_contents( $items );
 		$basket->set_subtotal( $subtotal );
-		$basket->set_subtotal_tax( (float) $order->get_cart_tax() );
+		$basket->set_subtotal_tax( (float) $tax_estimate->get_cart_tax() );
 		$package['cart_subtotal'] = $basket->get_displayed_subtotal();
 		$woo->cart                = $basket;
 		$woo->session             = new WC_Session_Handler();

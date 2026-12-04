@@ -24,6 +24,8 @@ namespace {
 		public static array $shipping_rates = array();
 		public static array $stock_holds = array();
 		public static ?float $minimum_shipping_subtotal = null;
+		public static int $orphan_tax_saves = 0;
+		public static bool $display_prices_with_tax = false;
 
 		private int $id = 0;
 		private string $key = '';
@@ -36,6 +38,7 @@ namespace {
 		private string $currency = 'EUR';
 		private string $payment_method = '';
 		private int $customer_id = 123;
+		private bool $has_tax_items = false;
 
 		public function save() {
 			if ( ! $this->id ) {
@@ -89,6 +92,7 @@ namespace {
 		public function remove_order_items() { $this->items = array(); }
 		public function add_item( $item ) { $this->items[] = $item; }
 		public function calculate_totals() {
+			$this->calculate_taxes();
 			$net = array_sum( array_map( fn( $item ) => round( $item->get_total(), wc_get_price_decimals() ), $this->get_items() ) );
 			$this->total = round( $net + $this->get_shipping_total() + $this->get_total_tax(), wc_get_price_decimals() );
 			if ( $this->id ) {
@@ -97,7 +101,14 @@ namespace {
 			$this->save();
 		}
 		public function get_total() { return $this->total; }
-		public function calculate_taxes() {}
+		public function calculate_taxes() {
+			if ( $this->get_total_tax() > 0 ) {
+				if ( ! $this->id && $this->has_tax_items ) {
+					++self::$orphan_tax_saves;
+				}
+				$this->has_tax_items = true;
+			}
+		}
 		public function get_cart_tax() { return $this->get_total_tax(); }
 		public function set_total( $total ) { $this->total = $total; }
 		public static function round_item_subtotal( $value ) { return round( $value ); }
@@ -192,11 +203,12 @@ namespace {
 	class WC_Cart {
 		private array $contents = array();
 		private float $subtotal = 0;
+		private float $subtotal_tax = 0;
 		public function set_cart_contents( $items ) { $this->contents = $items; }
 		public function get_cart_contents() { return $this->contents; }
 		public function set_subtotal( $subtotal ) { $this->subtotal = $subtotal; }
-		public function set_subtotal_tax( $tax ) {}
-		public function get_displayed_subtotal() { return $this->subtotal; }
+		public function set_subtotal_tax( $tax ) { $this->subtotal_tax = $tax; }
+		public function get_displayed_subtotal() { return $this->subtotal + ( WC_Order::$display_prices_with_tax ? $this->subtotal_tax : 0 ); }
 	}
 
 	class WC_Session_Handler {}

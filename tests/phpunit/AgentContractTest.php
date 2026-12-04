@@ -57,6 +57,8 @@ class AgentContractTest extends TestCase {
 		WC_Order::$shipping_rates = array();
 		WC_Order::$stock_holds = array();
 		WC_Order::$minimum_shipping_subtotal = null;
+		WC_Order::$orphan_tax_saves = 0;
+		WC_Order::$display_prices_with_tax = false;
 		unset( $GLOBALS['agent_fixture_woo'] );
 		$this->feed_locked = false;
 		WC_Product::$products = array();
@@ -601,6 +603,18 @@ class AgentContractTest extends TestCase {
 		$this->assertFalse( get_transient( 'monei_agent_feed' ) );
 		$this->feed_locked = false;
 		$this->assertStringContainsString( '"item_id":"43"', $this->feed->body() );
+	}
+
+	public function test_taxable_shipping_quote_keeps_the_tax_in_its_subtotal_without_saving_orphan_tax_items(): void {
+		new WC_Product( 42, array( 'shipping' => true, 'tax_rate' => 0.21 ) );
+		WC_Order::$shipping_rates = array( 'flat_rate:1' => new WC_Shipping_Rate() );
+		WC_Order::$minimum_shipping_subtotal = 12;
+		WC_Order::$display_prices_with_tax = true;
+		$quote = array( 'type' => 'agent.quote', 'shippingAddress' => array( 'address_country' => 'ES' ) );
+		$result = $this->send( $quote + $this->request(), 'agent.quote' )['body'];
+		$this->assertCount( 1, $result['shippingOptions'] );
+		$this->assertSame( 210, $result['totals']['tax'] );
+		$this->assertSame( 0, WC_Order::$orphan_tax_saves );
 	}
 
 	public function test_feed_does_not_truncate_three_decimal_prices_or_add_decimals_to_jpy(): void {
