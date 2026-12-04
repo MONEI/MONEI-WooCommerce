@@ -12,8 +12,9 @@
  * Idempotent: running it again on a seeded site changes nothing.
  */
 
+const path = require( 'node:path' );
 const { wpCli } = require( './utils/wp-cli' );
-const { requireEnv } = require( './utils/env' );
+const { isWpEnv, PLUGIN_ROOT, requireEnv } = require( './utils/env' );
 const { writeFixtures } = require( './utils/fixtures' );
 const { SHOPPER } = require( './utils/checkout' );
 
@@ -287,6 +288,18 @@ const main = async () => {
 	const accountId = declaredAccountId || resolvedAccountId;
 
 	wpCli( [ 'plugin', 'activate', 'woocommerce' ] );
+	if ( isWpEnv() ) {
+		// wp-env mounts "." under the checkout directory's name. Activate that
+		// copy so a seeded store always has the plugin under test running.
+		wpCli( [
+			'plugin',
+			'activate',
+			`${ path.basename( PLUGIN_ROOT ) }/woocommerce-gateway-monei.php`,
+		] );
+	}
+	php(
+		'if ( ! did_action( "woocommerce_gateway_monei_loaded" ) ) { WP_CLI::error( "MONEI did not load in the E2E store." ); }'
+	);
 	// The screenshot baselines are rendered by this theme at the version
 	// .wp-env.json pins. wp-env installs it but activates nothing, and the
 	// core default theme changes with every major WordPress release.
