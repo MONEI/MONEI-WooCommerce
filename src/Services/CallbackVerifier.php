@@ -164,7 +164,12 @@ class CallbackVerifier {
 		}
 		// The fetch path needs no signature: anyone can make the shop process an order's current MONEI state again,
 		// for example a SUCCEEDED of an order the merchant cancelled. Only a move forward from the stored status counts.
-		if ( ! in_array( $status, self::FORWARD[ $order['paymentStatus'] ] ?? array(), true ) ) {
+		$stored_status = $order['paymentStatus'];
+		if ( ! empty( $order['agentMode'] ) && $order['paymentId'] !== $id ) {
+			// The IPN checks this payment against its own reservation. The stored status belongs to a different attempt.
+			$stored_status = '';
+		}
+		if ( ! in_array( $status, self::FORWARD[ $stored_status ] ?? array(), true ) ) {
 			return self::refused( 200, 'notForward' );
 		}
 		if ( $order['paid'] && in_array( $status, array( 'FAILED', 'CANCELED' ), true ) ) {

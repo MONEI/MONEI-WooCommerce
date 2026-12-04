@@ -302,6 +302,22 @@ class CallbackVerifierTest extends TestCase {
 		);
 	}
 
+	public function test_a_failed_agent_retry_is_not_discarded_as_a_repeat_of_the_previous_payment(): void {
+		$this->orders['1001']['agentMode']     = 'test';
+		$this->orders['1001']['paymentId']     = str_repeat( 'c', 32 );
+		$this->orders['1001']['paymentStatus'] = 'FAILED';
+		$this->remote                         = self::payment_fields( 'FAILED' );
+		$verifier                             = $this->verifier( self::connected_shop() );
+		$body                                 = self::body( $this->remote );
+
+		$first = $verifier->verify( $body, null );
+		$this->assertSame( self::ID, $first['payment']['id'] ?? null );
+		$this->assertSame( 'FAILED', $first['payment']['status'] );
+
+		$this->orders['1001']['paymentId'] = self::ID;
+		$this->assertSame( 'notForward', $verifier->verify( $body, null )['reason'] );
+	}
+
 	/**
 	 * Bug: a failed fetch answers 200 or settles from the body, so MONEI never retries and the order stays open.
 	 */
