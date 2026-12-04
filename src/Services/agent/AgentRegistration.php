@@ -250,10 +250,14 @@ class AgentRegistration {
 		$operation  = $this->with_mode_lock(
 			$mode,
 			function () use ( $name, $key_option, $mode, $generation, $enabled ) {
+				$state = $this->state( $mode );
 				if ( $enabled !== $this->is_enabled() ) {
+					if ( ! $enabled && false === ( $state['pending'] ?? null ) ) {
+						unset( $state['pending'], $state['httpStatus'] );
+						$this->options->set( $name, $state, false );
+					}
 					return null;
 				}
-				$state = $this->state( $mode );
 				$this->options->set( $name, array( 'generation' => $generation ) + $state, false );
 				return array(
 					$state,
@@ -302,12 +306,19 @@ class AgentRegistration {
 				$wanted  = $this->is_enabled();
 				if ( ( $current['generation'] ?? null ) !== $generation || $enabled !== $wanted
 					|| $key !== $this->options->get( $key_option, '' ) ) {
+					if ( ! $enabled && $wanted && $mode === $this->mode() && self::retryable_status( $current['httpStatus'] ?? 0 ) ) {
+						return 'restore';
+					}
 					return $wanted && ! in_array( $current['httpStatus'] ?? null, array( 401, 403 ), true ) ? 'superseded' : 'retired';
 				}
 				$this->options->set( $name, $state, false );
 				return 'saved';
 			}
 		);
+		if ( 'restore' === $publication && $possibly_applied ) {
+			// An older disable may have reached MONEI after the current mode was enabled again.
+			$this->sync( $mode, true );
+		}
 		if ( 'retired' === $publication && $enabled && $possibly_applied ) {
 			// The enable may have reached MONEI after Disconnect already cleared the local state.
 			$this->with_mode_lock(
@@ -332,7 +343,7 @@ class AgentRegistration {
 			'registration:' . get_current_blog_id() . ':' . $mode,
 			function () use ( $mode, $work ) {
 				// Reads on either side of the HTTP call can cross another PHP worker's save.
-				foreach ( array( 'alloptions', 'notoptions', self::ENABLED_OPTION, "monei_agent_registration_{$mode}", "monei_{$mode}_apikey", "monei_{$mode}_signing_secret" ) as $option ) {
+				foreach ( array( 'alloptions', 'notoptions', self::ENABLED_OPTION, 'monei_apikey_mode', "monei_agent_registration_{$mode}", "monei_{$mode}_apikey", "monei_{$mode}_signing_secret" ) as $option ) {
 					wp_cache_delete( $option, 'options' );
 				}
 				return $work();

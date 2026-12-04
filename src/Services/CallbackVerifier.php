@@ -129,8 +129,9 @@ class CallbackVerifier {
 		if ( null === $order || ! $order['monei'] ) {
 			return self::refused( 200, 'order' );
 		}
-		// Only an order that holds a live payment refuses another one; an abandoned attempt gives way to a retry.
-		if ( '' !== $order['paymentId'] && $order['paymentId'] !== $id
+		$is_agent = ! empty( $order['agentMode'] );
+		// Agent payments are reconciled against their own reservation in the IPN.
+		if ( ! $is_agent && '' !== $order['paymentId'] && $order['paymentId'] !== $id
 			&& in_array( $order['paymentStatus'], array( 'AUTHORIZED', 'SUCCEEDED', 'PAID_OUT' ), true ) ) {
 			return self::refused( 400, 'paymentId' );
 		}
@@ -165,7 +166,7 @@ class CallbackVerifier {
 		// The fetch path needs no signature: anyone can make the shop process an order's current MONEI state again,
 		// for example a SUCCEEDED of an order the merchant cancelled. Only a move forward from the stored status counts.
 		$stored_status = $order['paymentStatus'];
-		if ( ! empty( $order['agentMode'] ) && $order['paymentId'] !== $id ) {
+		if ( $is_agent && $order['paymentId'] !== $id ) {
 			// The IPN checks this payment against its own reservation. The stored status belongs to a different attempt.
 			$stored_status = '';
 		}

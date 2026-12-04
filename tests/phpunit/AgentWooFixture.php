@@ -261,10 +261,12 @@ namespace {
 			$hold[ $id ] = ( $hold[ $id ] ?? 0 ) + $item->get_quantity();
 			$reserved = array_sum( array_column( array_diff_key( WC_Order::$stock_holds, array( $order->get_id() => true ) ), $id ) );
 			if ( ! $product->has_enough_stock( $reserved + $hold[ $id ] ) ) {
+				wc_release_stock_for_order( $order );
 				throw new \Automattic\WooCommerce\Checkout\Helpers\ReserveStockException( 'No stock remaining' );
 			}
 		}
-		WC_Order::$stock_holds[ $order->get_id() ] = $hold;
+		// WooCommerce upserts the rows for the current products and leaves other rows in place.
+		WC_Order::$stock_holds[ $order->get_id() ] = $hold + ( WC_Order::$stock_holds[ $order->get_id() ] ?? array() );
 	}
 	function wc_release_stock_for_order( $order ) {
 		unset( WC_Order::$stock_holds[ $order instanceof WC_Order ? $order->get_id() : (int) $order ] );

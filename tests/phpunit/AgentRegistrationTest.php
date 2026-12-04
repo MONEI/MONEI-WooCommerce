@@ -201,6 +201,44 @@ class AgentRegistrationTest extends TestCase {
 		$this->assertSame( array( array( '/agent-shops/availability', array( 'method' => 'GET' ) ) ), $this->requests );
 	}
 
+	public function test_a_late_disable_cannot_leave_the_reenabled_profile_off(): void {
+		$this->responses = array(
+			$this->response( 200, true ),
+			function () {
+				$this->registration->set_enabled( true );
+				return $this->response( 200 );
+			},
+			$this->response( 200, true ),
+			$this->response( 200, true ),
+		);
+
+		$this->registration->set_enabled( true );
+		$this->registration->set_enabled( false );
+		$this->assertCount( 4, $this->requests );
+		$this->assert_put( 3, 'mk_test', true );
+		$this->assertTrue( $this->registration->is_registered( 'test' ) );
+	}
+
+	public function test_reenabling_sales_in_test_mode_retires_a_stale_live_disable_retry(): void {
+		$this->responses = array(
+			$this->response( 200, true ),
+			$this->response( 200, true ),
+			$this->response( 200 ),
+			$this->response( 503 ),
+			$this->response( 200, true ),
+		);
+		$this->registration->set_enabled( true );
+		$this->registration->after_switch( 'live' );
+		$this->registration->set_enabled( false );
+		$this->assertSame( false, $this->registration->state( 'live' )['pending'] );
+
+		$this->registration->set_enabled( true );
+		$this->registration->retry();
+		$this->assertArrayNotHasKey( 'pending', $this->registration->state( 'live' ) );
+		$this->assertSame( self::SHOP, $this->registration->state( 'live' )['agentShopId'] );
+		$this->assertCount( 5, $this->requests );
+	}
+
 	public function test_rate_limiting_does_not_permanently_stop_registration(): void {
 		$this->responses = array( $this->response( 429 ), $this->response( 200, true ) );
 		$this->registration->set_enabled( true );

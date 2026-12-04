@@ -244,6 +244,10 @@ class AgentOrder {
 			return self::refusal( 'unknown', $order_ref );
 		}
 		try {
+			// WooCommerce upserts the new product holds but leaves rows for removed products.
+			if ( $order_id ) {
+				wc_release_stock_for_order( $order );
+			}
 			wc_reserve_stock_for_order( $order );
 		} catch ( ReserveStockException $e ) {
 			return array(

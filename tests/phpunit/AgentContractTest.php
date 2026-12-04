@@ -362,6 +362,22 @@ class AgentContractTest extends TestCase {
 		$this->assertArrayHasKey( 'paymentId', $this->answer( array( 'agentCheckoutId' => 'ucs_after_decline' ) ) );
 	}
 
+	public function test_replacing_unconfirmed_order_lines_releases_the_removed_products(): void {
+		new WC_Product( 42, array( 'stock' => 1 ) );
+		new WC_Product( 43, array( 'stock' => 1 ) );
+		$first = $this->answer();
+		$other = array( 'agentCheckoutId' => 'ucs_other_buyer' );
+		$this->assertSame( 'out_of_stock', $this->answer( $other )['error'] );
+
+		$next = $this->answer( array( 'attempt' => 2, 'lines' => array( array( 'id' => '43', 'quantity' => 1 ) ) ) );
+		$this->assertSame( $first['orderRef'], $next['orderRef'] );
+		$this->assertArrayHasKey( 'paymentId', $this->answer( $other ) );
+		$this->assertSame(
+			'out_of_stock',
+			$this->answer( array( 'agentCheckoutId' => 'ucs_other_replacement_buyer', 'lines' => array( array( 'id' => '43', 'quantity' => 1 ) ) ) )['error']
+		);
+	}
+
 	public function test_a_lower_numbered_attempt_cannot_start_after_a_newer_reservation(): void {
 		$payment = $this->answer( array( 'attempt' => 2 ) );
 		$this->assertSame( array( 'error' => 'pending_processing', 'orderRef' => $payment['orderRef'] ), $this->answer() );
