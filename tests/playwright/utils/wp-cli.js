@@ -12,13 +12,23 @@ const { PLUGIN_ROOT, isWpEnv, requireEnv } = require( './env' );
  * ⚠️ The wp-env arguments go after a `--`. Everything before it is parsed by
  * wp-env's own option parser, which would otherwise swallow flags like
  * `--format=json` before they ever reach WP-CLI.
+ * WP-CLI 3 can load wp-admin for commands such as plugin activation. Use
+ * the CLI context so WooCommerce's onboarding redirect cannot end the command.
  * @return {{command: string, args: string[], cwd: string}} How to invoke WP-CLI
  */
 const runner = () =>
 	isWpEnv()
 		? {
 				command: 'pnpm',
-				args: [ 'exec', 'wp-env', 'run', 'cli', 'wp', '--' ],
+				args: [
+					'exec',
+					'wp-env',
+					'run',
+					'cli',
+					'wp',
+					'--',
+					'--context=cli',
+				],
 				cwd: PLUGIN_ROOT,
 		  }
 		: {
