@@ -197,6 +197,8 @@ if (!class_exists('WC_Monei_IPN')) {
 			// Stub implementation - parameter kept for signature compatibility
 			unset($logging);
 		}
+		protected function handle_valid_ipn($payload, $payment = null) {}
+
 	}
 }
 

@@ -133,9 +133,11 @@ class AgentCatalog {
 			}
 		}
 
-		$rates    = array();
-		$shipping = array();
-		$selected = $request['selectedShipping'] ?? '';
+		$rates          = array();
+		$shipping       = array();
+		$shipping_cost  = 0;
+		$price_decimals = wc_get_price_decimals();
+		$selected       = $request['selectedShipping'] ?? '';
 		if ( $shipping_items && '' !== $shipping_address['country'] ) {
 			$cost    = array_sum( array_column( $shipping_items, 'line_total' ) );
 			$package = WC()->shipping()->calculate_shipping_for_package(
@@ -150,11 +152,15 @@ class AgentCatalog {
 			);
 			$rates   = $package['rates'] ?? array();
 			foreach ( $rates as $rate ) {
+				$amount     = self::minor( round( (float) $rate->get_cost(), $price_decimals ), $currency );
 				$shipping[] = array(
 					'id'     => $rate->get_id(),
 					'title'  => $rate->get_label(),
-					'amount' => self::minor( $rate->get_cost(), $currency ),
+					'amount' => $amount,
 				);
+				if ( $selected === $rate->get_id() ) {
+					$shipping_cost = $amount;
+				}
 			}
 		}
 		if ( isset( $rates[ $selected ] ) ) {
@@ -166,22 +172,31 @@ class AgentCatalog {
 		}
 
 		$order->calculate_totals();
-		$total         = self::minor( $order->get_total(), $currency );
-		$shipping_cost = self::minor( $order->get_shipping_total(), $currency );
-		$tax           = self::minor( $order->get_total_tax(), $currency );
-		$subtotal      = $total - $shipping_cost - $tax;
-		$lines         = array();
-		$running_net   = 0.0;
-		$running_tax   = 0.0;
-		foreach ( $order->get_items() as $item ) {
+		$total       = self::minor( $order->get_total(), $currency );
+		$tax         = self::minor( $order->get_total_tax(), $currency );
+		$items       = $order->get_items();
+		$last_priced = array_key_last( array_filter( $items, fn( WC_Order_Item_Product $item ) => (float) $item->get_total() > 0 ) );
+		$lines       = array();
+		$subtotal    = 0;
+		$running_net = 0.0;
+		$running_tax = 0.0;
+		$line_taxes  = 0;
+		foreach ( $items as $key => $item ) {
 			/** @var WC_Order_Item_Product $item */
 			$line_net     = (float) $item->get_total();
-			$line_tax     = (float) $item->get_total_tax();
-			$net          = self::minor( $running_net + $line_net, $currency ) - self::minor( $running_net, $currency );
-			$amount_tax   = self::minor( $running_tax + $line_tax, $currency ) - self::minor( $running_tax, $currency );
-			$running_net += $line_net;
-			$running_tax += $line_tax;
-			$lines[]      = array(
+			$running_net += wc_remove_number_precision( WC_Order::round_item_subtotal( wc_add_number_precision( $line_net, false ) ) );
+			$running_tax += (float) $item->get_total_tax();
+			$cart_tax     = self::minor( round( $running_tax, $price_decimals ), $currency );
+
+			// Assign any subtotal-rounding remainder to the last priced line so the shop's charge reconciles.
+			$net = 0;
+			if ( 0.0 !== $line_net ) {
+				$net = ( $key === $last_priced ? $total - $shipping_cost - $tax : self::minor( $running_net, $currency ) ) - $subtotal;
+			}
+			$amount_tax = $cart_tax - $line_taxes;
+			$subtotal  += $net;
+			$line_taxes = $cart_tax;
+			$lines[]    = array(
 				'id'          => (string) ( $item->get_variation_id() ?: $item->get_product_id() ),
 				'title'       => $item->get_name(),
 				'quantity'    => $item->get_quantity(),

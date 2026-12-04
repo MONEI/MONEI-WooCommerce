@@ -13,6 +13,7 @@ namespace {
 		public static array $orders = array();
 		public static ?float $adjust_saved_total = null;
 		public static string $store_currency = 'EUR';
+		public static array $shipping_rates = array();
 
 		private int $id = 0;
 		private string $key = '';
@@ -67,11 +68,19 @@ namespace {
 		public function get_meta( $key, $single ) { return $this->meta[ $key ] ?? ''; }
 		public function update_meta_data( $key, $value ) { $this->meta[ $key ] = $value; }
 		public function payment_meta() { return $this->meta; }
-		public function get_items( $types = 'line_item' ) { return $this->items; }
+		public function get_items( $types = 'line_item' ) {
+			return array_values(
+				array_filter(
+					$this->items,
+					fn( $item ) => in_array( $item instanceof WC_Order_Item_Shipping ? 'shipping' : 'line_item', (array) $types, true )
+				)
+			);
+		}
 		public function remove_order_items() { $this->items = array(); }
 		public function add_item( $item ) { $this->items[] = $item; }
 		public function calculate_totals() {
-			$this->total = array_sum( array_map( fn( $item ) => $item->get_total(), $this->items ) );
+			$net = array_sum( array_map( fn( $item ) => round( $item->get_total(), wc_get_price_decimals() ), $this->get_items() ) );
+			$this->total = round( $net + $this->get_shipping_total() + $this->get_total_tax(), wc_get_price_decimals() );
 			if ( $this->id ) {
 				$this->total += self::$adjust_saved_total ?? 0;
 			}
@@ -79,8 +88,13 @@ namespace {
 		}
 		public function get_total() { return $this->total; }
 		public function set_total( $total ) { $this->total = $total; }
-		public function get_total_tax() { return 0; }
-		public function get_shipping_total() { return 0; }
+		public static function round_item_subtotal( $value ) { return round( $value ); }
+		public function get_total_tax() {
+			return round( array_sum( array_map( fn( $item ) => $item->get_total_tax(), $this->items ) ), wc_get_price_decimals() );
+		}
+		public function get_shipping_total() {
+			return array_sum( array_map( fn( $item ) => round( $item->get_total(), wc_get_price_decimals() ), $this->get_items( 'shipping' ) ) );
+		}
 		public function get_checkout_order_received_url() { return home_url( '/checkout/order-received/?order=' . $this->id . '&key=' . $this->key ); }
 	}
 
@@ -97,6 +111,8 @@ namespace {
 				'visible'  => true,
 				'password' => '',
 				'price'    => 10,
+				'tax_rate' => 0.0,
+				'shipping' => false,
 				'stock'    => 5,
 				'children' => array(),
 				'parent'   => 0,
@@ -117,11 +133,12 @@ namespace {
 		public function get_image_id() { return $this->id; }
 		public function get_permalink() { return home_url( '/?product=' . $this->id ); }
 		public function get_price() { return $this->data['price']; }
+		public function tax_rate() { return $this->data['tax_rate']; }
 		public function get_stock_managed_by_id() { return $this->id; }
 		public function is_in_stock() { return $this->data['stock'] > 0; }
 		public function is_sold_individually() { return false; }
 		public function has_enough_stock( $quantity ) { return $this->data['stock'] >= $quantity; }
-		public function needs_shipping() { return false; }
+		public function needs_shipping() { return $this->data['shipping']; }
 		public function is_on_backorder( $quantity ) { return false; }
 		public function get_children() { return $this->data['children']; }
 		public function get_attributes() { return array( 'size' => 'Medium' ); }
@@ -137,11 +154,26 @@ namespace {
 		public function set_subtotal( $subtotal ) {}
 		public function set_total( $total ) { $this->total = $total; }
 		public function get_total() { return $this->total; }
-		public function get_total_tax() { return 0; }
+		public function get_total_tax() { return round( $this->total * $this->product->tax_rate(), wc_get_price_decimals() ); }
 		public function get_name() { return $this->product->get_name(); }
 		public function get_quantity() { return $this->quantity; }
 		public function get_product_id() { return $this->product->get_parent_id() ?: $this->product->get_id(); }
 		public function get_variation_id() { return $this->product->is_type( 'variation' ) ? $this->product->get_id() : 0; }
+	}
+
+	class WC_Shipping_Rate {
+		public function get_id() { return 'flat_rate:1'; }
+		public function get_label() { return 'Standard delivery'; }
+		public function get_cost() { return 5.00; }
+		public function get_taxes() { return array( 1 => 1.05 ); }
+	}
+
+	class WC_Order_Item_Shipping {
+		private WC_Shipping_Rate $rate;
+
+		public function set_shipping_rate( $rate ) { $this->rate = $rate; }
+		public function get_total() { return $this->rate->get_cost(); }
+		public function get_total_tax() { return array_sum( $this->rate->get_taxes() ); }
 	}
 
 	function home_url( $path = '' ) { return 'https://store.example/shop' . $path; }
@@ -175,7 +207,11 @@ namespace {
 	}
 	function get_woocommerce_currency() { return WC_Order::$store_currency; }
 	function wc_prices_include_tax() { return false; }
-	function wc_shipping_enabled() { return false; }
+	function wc_get_price_decimals() { return 2; }
+	function wc_add_number_precision( ?float $value, bool $round = true ) { return $value * 100; }
+	function wc_remove_number_precision( ?float $value ) { return $value / 100; }
+	function wc_shipping_enabled() { return (bool) WC_Order::$shipping_rates; }
+	function wc_get_shipping_method_count( $enabled_only = false ) { return count( WC_Order::$shipping_rates ); }
 	function wc_get_held_stock_quantity( $product, $exclude ) { return 0; }
 	function wc_get_product( $id ) { return WC_Product::$products[ $id ] ?? false; }
 	function wc_get_products( $args ) { return array_filter( WC_Product::$products, fn( $item ) => $item->is_type( $args['type'] ) ); }
@@ -195,11 +231,24 @@ namespace {
 		};
 	}
 	function WC() {
-		return (object) array(
-			'countries' => new class() {
-				public function get_allowed_countries() { return array( 'ES' => 'Spain' ); }
-				public function get_base_country() { return 'ES'; }
-			},
-		);
+		return new class() {
+			public $countries;
+
+			public function __construct() {
+				$this->countries = new class() {
+					public function get_allowed_countries() { return array( 'ES' => 'Spain' ); }
+					public function get_shipping_countries() { return $this->get_allowed_countries(); }
+					public function get_base_country() { return 'ES'; }
+				};
+			}
+
+			public function shipping() {
+				return new class() {
+					public function calculate_shipping_for_package( $package = array(), $package_key = 0 ) {
+						return $package + array( 'rates' => WC_Order::$shipping_rates );
+					}
+				};
+			}
+		};
 	}
 }

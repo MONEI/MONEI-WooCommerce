@@ -1,9 +1,10 @@
-# MONEI agent shop contract (v1)
+# MONEI agent shop contract (v1.1)
 
 One contract for the WooCommerce, PrestaShop and Magento plugins. Each plugin plan copies this file without changes. A change gets a new version number and goes to all three plugins.
 
 ## Changelog
 
+- v1.1 (2026-12-04). Defines the quote totals arithmetic. No field changes.
 - v1 (2026-11-30). First version.
 
 ## Scope
@@ -86,7 +87,14 @@ Both signed requests carry `type`, `mode` (`test` or `live`), `agentShopId` and 
 - Response `{lines: [{id, title, quantity, unitAmount, amountTax, amountTotal}], shippingOptions: [{id, title, amount}], totals: {subtotal, tax, shipping, total}, currency, messages: [{code, lineId?}]}`.
 - Quote message codes are `out_of_stock`, `not_found`, `price_changed` and `no_shipping`. Use `lineId` when the message applies to one item.
 
-Recalculate against current shop data on every quote. The amounts must add up to the totals. MONEI returns a recoverable error if they fail that check.
+Recalculate against current shop data on every quote. The amounts must add up to the totals by these rules (the same split as UCP totals). MONEI returns a recoverable error if they fail that check.
+
+1. A line's `amountTotal` is its tax-inclusive total as the shop rounds it, and `amountTax` is its tax. The line net is `amountTotal - amountTax`. `unitAmount` is for display only: MONEI never checks `unitAmount × quantity`, because shops round the line net, not the unit.
+2. Each `shippingOptions[].amount` is net of tax.
+3. `totals.subtotal` = the sum of the line nets.
+4. `totals.shipping` = the selected option's `amount`, or `0` when there is none.
+5. `totals.tax` = the sum of the lines' `amountTax` plus the shipping tax. It is at least the sum of the lines' `amountTax`.
+6. `totals.total` = `subtotal + shipping + tax`. This is the amount the order step charges.
 
 ### `agent.order`
 

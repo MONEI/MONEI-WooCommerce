@@ -29,6 +29,7 @@ use ReflectionProperty;
 use WC_Monei_IPN;
 use WC_Order;
 use WC_Product;
+use WC_Shipping_Rate;
 
 class AgentContractTest extends TestCase {
 	private const SHOP     = '00000000-0000-4000-8000-000000000001';
@@ -51,6 +52,7 @@ class AgentContractTest extends TestCase {
 		WC_Order::$orders = array();
 		WC_Order::$adjust_saved_total = null;
 		WC_Order::$store_currency = 'EUR';
+		WC_Order::$shipping_rates = array();
 		WC_Product::$products = array();
 		$GLOBALS['agent_fixture_hooks'] = array();
 		$GLOBALS['agent_fixture_transients'] = array();
@@ -420,6 +422,55 @@ class AgentContractTest extends TestCase {
 			$this->assertSame( $row['item_id'], $quote['body']['lines'][0]['id'] );
 			$this->assertSame( (int) ( (float) $row['price'] * 100 ), $quote['body']['totals']['total'] );
 		}
+	}
+
+	public function test_quote_uses_woo_rounded_line_nets_when_the_display_unit_does_not_multiply_to_the_total(): void {
+		$taxable = array( 'price' => 10 / 1.21, 'tax_rate' => 0.21 );
+		new WC_Product( 42, $taxable );
+		new WC_Product( 43, $taxable );
+		$lines = array(
+			array( 'id' => '42', 'quantity' => 3 ),
+			array( 'id' => '43', 'quantity' => 3 ),
+		);
+		$quote = $this->send( array( 'type' => 'agent.quote', 'lines' => $lines ) + $this->request(), 'agent.quote' );
+		$this->assertSame( 200, $quote['status'] );
+		$this->assertCount( 2, $quote['body']['lines'] );
+		foreach ( $quote['body']['lines'] as $line ) {
+			$this->assertSame( 2478, $line['unitAmount'] * $line['quantity'] );
+			$this->assertSame( 2479, $line['amountTotal'] - $line['amountTax'] );
+			$this->assertSame( 521, $line['amountTax'] );
+			$this->assertSame( 3000, $line['amountTotal'] );
+		}
+		$this->assertSame(
+			array( 'subtotal' => 4958, 'tax' => 1042, 'shipping' => 0, 'total' => 6000 ),
+			$quote['body']['totals']
+		);
+		$this->assertSame( 6000, $this->answer( array( 'lines' => $lines, 'expectedTotal' => 6000 ) )['amount'] );
+	}
+
+	public function test_selected_shipping_tax_is_in_tax_and_the_shipping_option_stays_net(): void {
+		new WC_Product( 42, array( 'price' => 10, 'tax_rate' => 0.21, 'shipping' => true ) );
+		$rate = new WC_Shipping_Rate();
+		WC_Order::$shipping_rates[ $rate->get_id() ] = $rate;
+		$delivery = array( 'shippingAddress' => array( 'address_country' => 'ES' ) );
+		$request = array( 'type' => 'agent.quote' ) + $delivery + $this->request();
+		$before = $this->send( $request, 'agent.quote' );
+		$this->assertSame( 200, $before['status'] );
+		$this->assertSame(
+			array( 'subtotal' => 1000, 'tax' => 210, 'shipping' => 0, 'total' => 1210 ),
+			$before['body']['totals']
+		);
+
+		$selection = array( 'selectedShipping' => $rate->get_id() );
+		$quote = $this->send( $selection + $request, 'agent.quote' );
+		$this->assertSame( 200, $quote['status'] );
+		$this->assertSame( array( array( 'id' => 'flat_rate:1', 'title' => 'Standard delivery', 'amount' => 500 ) ), $quote['body']['shippingOptions'] );
+		$this->assertSame( 210, $quote['body']['lines'][0]['amountTax'] );
+		$this->assertSame(
+			array( 'subtotal' => 1000, 'tax' => 315, 'shipping' => 500, 'total' => 1815 ),
+			$quote['body']['totals']
+		);
+		$this->assertSame( 1815, $this->answer( array( 'expectedTotal' => 1815 ) + $selection + $delivery )['amount'] );
 	}
 
 	public function test_disabling_the_toggle_or_switching_to_an_unregistered_mode_hides_a_cached_feed(): void {
