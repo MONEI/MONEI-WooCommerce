@@ -88,6 +88,28 @@ class AgentRegistrationTest extends TestCase {
 		$this->assert_put( 0, 'mk_test', true );
 	}
 
+	public function test_an_old_enable_response_cannot_leave_monei_signing_with_a_retired_key_after_rotation(): void {
+		$this->responses = array(
+			function () {
+				$this->options->set( 'monei_test_apikey', 'mk_test_new' );
+				$this->options->set( 'monei_test_signing_secret', 'new-test-secret' );
+				$this->registration->after_switch( 'test' );
+				return $this->response( 200, true );
+			},
+			$this->response( 200, true ),
+			$this->response( 503 ),
+			$this->response( 200, true ),
+		);
+
+		$this->registration->set_enabled( true );
+		$this->assertCount( 3, $this->requests );
+		$this->assert_put( 2, 'mk_test_new', true );
+		$this->assertSame( 1, $this->scheduled );
+		$this->registration->retry();
+		$this->assert_put( 3, 'mk_test_new', true );
+		$this->assertSame( 'new-test-secret', $this->registration->signing_secret( 'test' ) );
+	}
+
 	/** @dataProvider rejected_statuses */
 	public function test_rejected_registration_requires_reconnect( int $status ): void {
 		$this->responses[] = $this->response( $status );

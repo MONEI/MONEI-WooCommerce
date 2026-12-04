@@ -302,11 +302,12 @@ class AgentRegistration {
 		$publication = $this->with_mode_lock(
 			$mode,
 			function () use ( $mode, $name, $key_option, $generation, $key, $enabled, $state ) {
-				$current = $this->state( $mode );
-				$wanted  = $this->is_enabled();
-				if ( ( $current['generation'] ?? null ) !== $generation || $enabled !== $wanted
-					|| $key !== $this->options->get( $key_option, '' ) ) {
-					if ( ! $enabled && $wanted && $mode === $this->mode() && self::retryable_status( $current['httpStatus'] ?? 0 ) ) {
+				$current     = $this->state( $mode );
+				$wanted      = $this->is_enabled();
+				$key_changed = $key !== $this->options->get( $key_option, '' );
+				if ( ( $current['generation'] ?? null ) !== $generation || $enabled !== $wanted || $key_changed ) {
+					$needs_restore = $enabled ? $key_changed : $mode === $this->mode();
+					if ( $wanted && $needs_restore && self::retryable_status( $current['httpStatus'] ?? 0 ) ) {
 						return 'restore';
 					}
 					return $wanted && ! in_array( $current['httpStatus'] ?? null, array( 401, 403 ), true ) ? 'superseded' : 'retired';
@@ -316,7 +317,7 @@ class AgentRegistration {
 			}
 		);
 		if ( 'restore' === $publication && $possibly_applied ) {
-			// An older disable may have reached MONEI after the current mode was enabled again.
+			// A stale disable or old-key enable may have reached MONEI after the current registration.
 			$this->sync( $mode, true );
 		}
 		if ( 'retired' === $publication && $enabled && $possibly_applied ) {
