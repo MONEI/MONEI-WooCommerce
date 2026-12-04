@@ -2,6 +2,9 @@
 
 use Monei\Core\ContainerProvider;
 use Monei\ApiException;
+use Monei\Services\agent\AgentAttempts;
+use Monei\Services\agent\AgentOrder;
+use Monei\Services\agent\AgentRoutes;
 use Monei\Services\CallbackVerifier;
 use Monei\Services\payment\MoneiPaymentServices;
 use Monei\Services\WpOptionStore;
@@ -48,6 +51,7 @@ class WC_Monei_IPN {
 					return null;
 				}
 				return array(
+					'agentMode'     => (string) $order->get_meta( AgentOrder::MODE_META, true ),
 					'paymentId'     => (string) $order->get_meta( '_payment_order_number_monei', true ),
 					'paymentStatus' => (string) $order->get_meta( '_payment_order_status_monei', true ),
 					'paid'          => $order->is_paid(),
@@ -121,8 +125,17 @@ class WC_Monei_IPN {
 		$this->logging && WC_Monei_Logger::logDebug( array_intersect_key( $payload, array_flip( array( 'id', 'orderId', 'status', 'statusCode', 'amount', 'currency', 'livemode' ) ) ) );
 
 		try {
-			$this->handle_valid_ipn( $payload, $decision['model'] );
-			do_action( 'woocommerce_monei_handle_valid_ipn', $payload );
+			$process  = function () use ( $payload, $decision ) {
+				$this->handle_valid_ipn( $payload, $decision['model'] );
+				do_action( 'woocommerce_monei_handle_valid_ipn', $payload );
+			};
+			$metadata = (array) ( $payload['metadata'] ?? array() );
+			$checkout = $metadata['agentCheckoutId'] ?? null;
+			if ( AgentRoutes::valid_checkout_id( $checkout ) ) {
+				ContainerProvider::getContainer()->get( AgentAttempts::class )->with_lock( $checkout, $process );
+			} else {
+				$process();
+			}
 			http_response_code( 200 );
 			header( 'Content-Type: text/plain; charset=utf-8' );
 			echo 'OK';
@@ -160,6 +173,25 @@ class WC_Monei_IPN {
 		// In this case, we just need to ignore it.
 		if ( ! $order ) {
 			return;
+		}
+
+		$failed = in_array( $status, array( 'FAILED', 'CANCELED' ), true );
+		if ( $failed && $order->is_paid() ) {
+			return;
+		}
+
+		$agent_order = null;
+		$attempt     = null;
+		if ( $order->get_meta( AgentOrder::CHECKOUT_META, true ) ) {
+			$agent_order = ContainerProvider::getContainer()->get( AgentOrder::class );
+			$attempt     = $agent_order->callback_attempt( $order, $payload );
+			if ( ! $attempt || ( $order->is_paid() && $monei_id !== $order->get_meta( '_payment_order_number_monei', true ) ) ) {
+				return;
+			}
+			$agent_order->remember_callback( $attempt, $payload );
+			if ( $failed && (int) $attempt['attempt'] !== (int) $order->get_meta( AgentOrder::ATTEMPT_META, true ) ) {
+				return;
+			}
 		}
 
 		/** Saving related information into order meta. */
@@ -287,6 +319,10 @@ class WC_Monei_IPN {
 	 * @return bool Whether the amounts differ.
 	 */
 	private function hold_on_amount_mismatch( $order, $amount ): bool {
+		if ( $order->get_meta( AgentOrder::CHECKOUT_META, true ) ) {
+			// The exact reserved amount and currency were checked before any payment writes.
+			return false;
+		}
 		$expected_amount = monei_price_format( $order->get_total() );
 		if ( abs( (int) $amount - $expected_amount ) <= 1 ) {
 			return false;

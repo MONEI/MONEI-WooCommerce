@@ -6,6 +6,7 @@ use Monei\ApiException;
 use Monei\Connect;
 use Monei\Core\ContainerProvider;
 use Monei\Repositories\PaymentMethodsRepository;
+use Monei\Services\agent\AgentRegistration;
 use Monei\Services\ConnectService;
 use Monei\Services\MoneiApplePayVerificationService;
 use Monei\Services\sdk\MoneiSdkClientFactory;
@@ -187,7 +188,9 @@ class ConnectHandler {
 			wp_die( esc_html__( 'You are not allowed to disconnect MONEI.', 'monei' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( 'monei_disconnect', '_monei_disconnect_nonce' );
-		self::connect_service()->disconnect();
+		$connect = self::connect_service();
+		self::agent_registration()->disconnect( $connect->api_keys() );
+		$connect->disconnect();
 		update_option(
 			self::MESSAGES_OPTION,
 			array( __( 'MONEI disconnected. The keys stay active until you revoke them in the MONEI Dashboard.', 'monei' ) ),
@@ -240,6 +243,7 @@ class ConnectHandler {
 		$apple_google = get_option( 'woocommerce_monei_apple_google_settings', array() );
 		foreach ( $switched as $mode => $keys ) {
 			PaymentMethodsRepository::forget( $keys['accountId'] );
+			self::agent_registration()->after_switch( $mode );
 			if ( ! is_array( $apple_google ) || 'yes' !== ( $apple_google['enabled'] ?? '' ) ) {
 				continue;
 			}
@@ -250,6 +254,10 @@ class ConnectHandler {
 				WC_Monei_Logger::logError( '[MONEI] Apple Pay domain registration after connect failed (' . $mode . '): ' . $e->getMessage() );
 			}
 		}
+	}
+
+	private static function agent_registration(): AgentRegistration {
+		return ContainerProvider::getContainer()->get( AgentRegistration::class );
 	}
 
 	private static function client_factory(): MoneiSdkClientFactory {

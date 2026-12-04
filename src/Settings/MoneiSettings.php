@@ -4,6 +4,8 @@ namespace Monei\Settings;
 
 use Monei\Core\Container;
 use Monei\Repositories\PaymentMethodsRepository;
+use Monei\Services\agent\AgentRegistration;
+use Monei\Services\agent\AgentRoutes;
 use Monei\Services\ApiKeyService;
 use WC_Admin_Settings;
 use WC_Settings_Page;
@@ -154,6 +156,7 @@ class MoneiSettings extends WC_Settings_Page {
 		$this->render_connect_section();
 		$settings = $this->get_settings();
 		WC_Admin_Settings::output_fields( $settings );
+		$this->render_agent_settings();
 	}
 
 	public function save() {
@@ -190,8 +193,39 @@ class MoneiSettings extends WC_Settings_Page {
 		WC_Admin_Settings::save_fields( $settings );
 		$connect->forget_secrets_of_changed_keys( $keys_before );
 		$this->apiKeyService->update_keys();
+
+		$registration = $this->container->get( AgentRegistration::class );
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified the settings form nonce.
+		if ( ! $changed && isset( $_POST['monei_agent_settings_present'] ) && $registration->is_available() ) {
+			$registration->set_enabled( isset( $_POST['monei_agent_enabled'] ) );
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		// A saved key is the merchant's fix; make the next request try it.
 		delete_option( PaymentMethodsRepository::BACKOFF_OPTION );
+	}
+
+	private function render_agent_settings(): void {
+		$registration = $this->container->get( AgentRegistration::class );
+		if ( ! $registration->is_available() ) {
+			return;
+		}
+		$state = $registration->state( $registration->mode() );
+		?>
+		<input type="hidden" name="monei_agent_settings_present" value="1">
+		<p>
+			<label for="monei_agent_enabled">
+				<input type="checkbox" id="monei_agent_enabled" name="monei_agent_enabled" value="1" <?php checked( $registration->is_enabled() ); ?>>
+				<?php esc_html_e( 'Sell through AI agents', 'monei' ); ?>
+			</label>
+		</p>
+		<?php if ( $registration->needs_reconnect() ) : ?>
+			<p class="notice notice-warning inline"><?php esc_html_e( 'Reconnect with MONEI', 'monei' ); ?></p>
+		<?php endif; ?>
+		<?php if ( $registration->is_enabled() && ! empty( $state['enabled'] ) ) : ?>
+			<p><a href="<?php echo esc_url( $state['profileUrl'] ); ?>"><?php esc_html_e( 'Agent shop profile', 'monei' ); ?></a></p>
+			<p><a href="<?php echo esc_url( AgentRoutes::feed_url() ); ?>"><?php esc_html_e( 'OpenAI product feed', 'monei' ); ?></a></p>
+		<?php endif; ?>
+		<?php
 	}
 
 	/**

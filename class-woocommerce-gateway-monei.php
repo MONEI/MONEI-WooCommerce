@@ -10,6 +10,7 @@
 
 use Monei\Core\ContainerProvider;
 use Monei\Repositories\PaymentMethodsRepository;
+use Monei\Services\agent\AgentRoutes;
 use Monei\Services\ApiKeyService;
 use Monei\Services\BlockSupportService;
 use Monei\Services\CustomerService;
@@ -345,6 +346,8 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 			$sdkClient            = new MoneiSdkClientFactory( $apiKeyService );
 			$moneiPaymentServices = new MoneiPaymentServices( $sdkClient );
 			new MoneiApplePayVerificationService( $moneiPaymentServices );
+
+			ContainerProvider::getContainer()->get( AgentRoutes::class )->init();
 
 			// The container is lazy: a service nobody resolves never runs its constructor,
 			// so its hooks never bind. Express endpoints must exist on every request, so

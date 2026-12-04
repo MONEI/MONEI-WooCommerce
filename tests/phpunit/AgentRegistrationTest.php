@@ -1,0 +1,171 @@
+<?php
+
+namespace Monei\Tests;
+
+use Monei\Services\agent\AgentRegistration;
+use Monei\Services\agent\AgentSignature;
+use Monei\Services\ApiKeyService;
+use Monei\Services\sdk\MoneiSdkClientFactory;
+use PHPUnit\Framework\TestCase;
+
+class AgentRegistrationTest extends TestCase {
+	private MemoryOptionStore $options;
+	private AgentRegistration $registration;
+	private array $responses;
+	private array $requests;
+	private int $scheduled;
+	private const SECRET = 'mksec_agent_shop_contract_test';
+	private const SHOP   = '00000000-0000-4000-8000-000000000001';
+	private const TIME   = 1796040000;
+
+	protected function setUp(): void {
+		$this->options   = new MemoryOptionStore();
+		$this->responses = array();
+		$this->requests  = array();
+		$this->scheduled = 0;
+		foreach ( array( 'live', 'test' ) as $mode ) {
+			$this->options->set( "monei_{$mode}_apikey", "mk_{$mode}" );
+			$this->options->set( "monei_{$mode}_signing_secret", self::SECRET );
+		}
+		$this->registration = new AgentRegistration(
+			$this->options,
+			function ( $path, $args ) {
+				$this->requests[] = array( $path, $args );
+				return array_shift( $this->responses );
+			},
+			fn() => 'https://store.example/shop/path/',
+			function () {
+				++$this->scheduled;
+			}
+		);
+	}
+
+	public function test_public_availability_404_hides_the_toggle_and_reconnect_prompt(): void {
+		$this->responses[] = array(
+			'status' => 404,
+			'body'   => array(),
+		);
+		$this->assertFalse( $this->registration->is_available() );
+		$this->assertSame( array( array( '/agent-shops/availability', array( 'method' => 'GET' ) ) ), $this->requests );
+	}
+
+	public function test_connect_key_rotation_retries_each_failed_mode_and_keeps_the_registered_signing_key_during_retries(): void {
+		$this->responses[] = $this->response( 200, true );
+		$this->registration->set_enabled( true );
+
+		$this->options->set( 'monei_test_apikey', 'mk_test_new' );
+		$this->options->set( 'monei_test_signing_secret', 'new-test-secret' );
+		$this->options->set( 'monei_live_apikey', 'mk_live_new' );
+		$this->responses = array( $this->response( 503 ), $this->response( 200, true ) );
+		$this->registration->after_switch( 'test' );
+		$this->registration->after_switch( 'live' );
+		$this->assertSame( self::SECRET, $this->registration->signing_secret( 'test' ) );
+		$this->assertSame( 1, $this->scheduled );
+
+		$this->responses = array( $this->response( 503 ), $this->response( 200, true ) );
+		$this->registration->retry(); // Admin page load.
+		$this->assertSame( 2, $this->scheduled );
+		$this->assertSame( self::SECRET, $this->registration->signing_secret( 'test' ) );
+		$this->registration->retry(); // WP cron.
+		$this->registration->retry();
+		$this->assertSame( 'new-test-secret', $this->registration->signing_secret( 'test' ) );
+		$this->assertSame( self::SHOP, $this->registration->state( 'test' )['agentShopId'] );
+		$this->assertSame(
+			array( 'mk_test', 'mk_test_new', 'mk_live_new', 'mk_test_new', 'mk_test_new' ),
+			array_map( fn( $request ) => $request[1]['headers']['Authorization'], $this->requests )
+		);
+		$this->assert_put( 0, 'mk_test', true );
+	}
+
+	/** @dataProvider rejected_statuses */
+	public function test_rejected_registration_requires_reconnect( int $status ): void {
+		$this->responses[] = $this->response( $status );
+		$this->registration->set_enabled( true );
+		$this->assertTrue( $this->registration->needs_reconnect() );
+		$this->assertSame( 1, $this->scheduled );
+	}
+
+	public function rejected_statuses(): array {
+		return array( array( 401 ), array( 403 ) );
+	}
+
+	public function test_toggle_off_and_disconnect_deregister_all_affected_modes_with_their_own_keys(): void {
+		$this->responses = array( $this->response( 200, true ), $this->response( 200, true ), $this->response( 200 ), $this->response( 200 ) );
+		$this->registration->set_enabled( true );
+		$this->registration->after_switch( 'live' );
+		$this->registration->set_enabled( false );
+		$this->assert_put( 2, 'mk_test', false );
+		$this->assert_put( 3, 'mk_live', false );
+		$this->assertFalse( $this->registration->is_enabled() );
+
+		$this->responses = array( $this->response( 200, true ), $this->response( 200, true ), $this->response( 503 ), $this->response( 200 ), $this->response( 200 ) );
+		$this->registration->set_enabled( true );
+		$this->registration->after_switch( 'live' );
+		$this->registration->disconnect(
+			array(
+				'test' => 'mk_test',
+				'live' => 'mk_live',
+			)
+		);
+		$this->assert_put( 6, 'mk_test', false );
+		$this->assert_put( 7, 'mk_live', false );
+		$this->options->delete( 'monei_test_apikey' );
+		$this->registration->retry();
+		$this->assert_put( 8, 'mk_test', false );
+		$this->assertArrayNotHasKey( 'disconnectKey', $this->registration->state( 'test' ) );
+	}
+
+	public function test_sdk_accepts_the_exact_typescript_utf8_v2_vector(): void {
+		$this->responses[] = $this->response( 200, true );
+		$this->registration->set_enabled( true );
+		$verifier  = new AgentSignature( $this->registration, fn() => self::TIME );
+		$body      = '{"type":"agent.quote","mode":"test","agentShopId":"00000000-0000-4000-8000-000000000001","agentCheckoutId":"ucs_contract_test","lines":[{"id":"sku-café","quantity":1}],"currency":"EUR"}';
+		$signature = 't=1796040000,v2=f65d31cc049dbc2628ef7cba521cd8218f9fbb2c0f68aeb4aba96e985a012106';
+		$this->assertSame( 'sku-café', $verifier->verify( $body, $signature, 'agent.quote' )['lines'][0]['id'] );
+		$this->assertNull( $verifier->verify( $body . "\n", $signature, 'agent.quote' ) );
+	}
+
+	public function test_dev_override_reaches_the_sdk_clients_for_probe_create_and_fetch(): void {
+		$original = getenv( 'MONEI_API_ENVIRONMENT' );
+		$api_keys = $this->createMock( ApiKeyService::class );
+		$api_keys->method( 'get_api_key' )->willReturn( 'mk_test' );
+		$api_keys->method( 'get_api_key_for_mode' )->willReturn( 'mk_live' );
+		try {
+			putenv( 'MONEI_API_ENVIRONMENT' );
+			$factory = new MoneiSdkClientFactory( $api_keys );
+			$this->assertSame( 'https://api.monei.com/v1', $factory->client_for_key( 'mk_probe' )->getConfig()->getHost() );
+			putenv( 'MONEI_API_ENVIRONMENT=dev' );
+			$factory = new MoneiSdkClientFactory( $api_keys );
+			$this->assertSame( 'https://api.monei-dev.com/v1', $factory->client_for_key( 'mk_probe' )->getConfig()->getHost() );
+			$this->assertSame( 'https://api.monei-dev.com/v1', $factory->get_client()->getConfig()->getHost() );
+			$this->assertSame( 'https://api.monei-dev.com/v1', $factory->get_client_for_mode( 'live' )->getConfig()->getHost() );
+		} finally {
+			putenv( false === $original ? 'MONEI_API_ENVIRONMENT' : 'MONEI_API_ENVIRONMENT=' . $original );
+		}
+	}
+
+	private function response( int $status, bool $enabled = false ): array {
+		return array(
+			'status' => $status,
+			'body'   => 200 === $status ? array(
+				'agentShopId' => self::SHOP,
+				'profileUrl'  => 'https://api.monei.com/v1/agent-shops/' . self::SHOP . '/profile',
+				'enabled'     => $enabled,
+			) : array(),
+		);
+	}
+
+	private function assert_put( int $index, string $key, bool $enabled ): void {
+		list( $path, $args ) = $this->requests[ $index ];
+		$this->assertSame( '/agent-shops/self', $path );
+		$this->assertSame( 'PUT', $args['method'] );
+		$this->assertSame( $key, $args['headers']['Authorization'] );
+		$this->assertSame(
+			array(
+				'installPrefix' => '/shop/path',
+				'enabled'       => $enabled,
+			),
+			json_decode( $args['body'], true )
+		);
+	}
+}

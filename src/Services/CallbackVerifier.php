@@ -43,7 +43,7 @@ class CallbackVerifier {
 	private OptionStore $options;
 	/** @var callable(): int */
 	private $clock;
-	/** @var callable(string): (array{paymentId: string, paymentStatus: string, paid: bool, monei: bool}|null) The order of an orderId, its stored payment, and whether a MONEI method pays it. */
+	/** @var callable(string): (array{paymentId: string, paymentStatus: string, paid: bool, monei: bool, agentMode?: string}|null) The order of an orderId, its stored payment, and whether a MONEI method pays it. */
 	private $find_order;
 	/** @var callable(string, string): \Monei\Model\Payment Fetch a payment with the key of a mode. */
 	private $fetch;
@@ -92,17 +92,27 @@ class CallbackVerifier {
 
 	/**
 	 * A signature proves that MONEI sent the callback, not that its mode is the shop's: someone with the test key could
-	 * make a test payment with the order id and amount of a live order. Nothing binds an order to a mode.
+	 * make a test payment with the order id and amount of a live order. Only agent orders store their own mode.
 	 */
 	private function signed( string $body, string $mode ): array {
+		$payment  = (array) json_decode( $body );
+		$order_id = $payment['orderId'] ?? null;
 		if ( $mode !== $this->selected_mode() ) {
-			return self::refused( 200, 'livemode' );
+			$order = is_string( $order_id ) || is_int( $order_id ) ? ( $this->find_order )( (string) $order_id ) : null;
+			if ( $mode !== ( $order['agentMode'] ?? '' ) ) {
+				return self::refused( 200, 'livemode' );
+			}
 		}
-		return self::accepted( (array) json_decode( $body ) );
+		return self::accepted( $payment );
 	}
 
 	private function selected_mode(): string {
 		return 'live' === $this->options->get( 'monei_apikey_mode', 'test' ) ? 'live' : 'test';
+	}
+
+	private function expected_mode( ?array $order ): string {
+		$agent_mode = $order['agentMode'] ?? '';
+		return in_array( $agent_mode, array( 'test', 'live' ), true ) ? $agent_mode : $this->selected_mode();
 	}
 
 	private function fetched( array $data, ?string $signature, string $mode ): array {
@@ -144,7 +154,7 @@ class CallbackVerifier {
 			return self::refused( 200, 'orderId' );
 		}
 		// Nothing binds an order to a mode: a payment of the other mode must not settle it.
-		if ( ( $fetched['livemode'] ?? null ) !== ( 'live' === $this->selected_mode() ) ) {
+		if ( ( $fetched['livemode'] ?? null ) !== ( 'live' === $this->expected_mode( $order ) ) ) {
 			return self::refused( 200, 'livemode' );
 		}
 		// An amount mismatch goes on to handle_valid_ipn, which puts the order on hold as for a signed body.

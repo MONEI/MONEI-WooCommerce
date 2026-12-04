@@ -1,0 +1,189 @@
+<?php
+/**
+ * Minimal WooCommerce fixtures for exercising the agent services without WordPress.
+ * The database reservation and real price rounding belong to WooCommerce integration testing.
+ */
+
+namespace {
+	define( 'MONEI_GATEWAY_ID', 'monei' );
+
+	class WC_Order {
+		public static array $orders = array();
+		public static ?float $adjust_saved_total = null;
+		public static string $store_currency = 'EUR';
+
+		private int $id = 0;
+		private string $key = '';
+		private array $addresses = array();
+		private array $meta = array();
+		private array $items = array();
+		private string $status = 'pending';
+		private float $total = 0;
+		private string $currency = 'EUR';
+		private string $payment_method = '';
+		private int $customer_id = 123;
+
+		public function save() {
+			if ( ! $this->id ) {
+				$this->id = 100 + count( self::$orders );
+			}
+			self::$orders[ $this->id ] = $this;
+			return $this->id;
+		}
+
+		public function get_id() { return $this->id; }
+		public function get_order_key() { return $this->key; }
+		public function set_order_key( $key ) { $this->key = substr( $key, 0, 22 ); }
+		public function set_created_via( $value ) {}
+		public function set_customer_id( $id ) { $this->customer_id = $id; }
+		public function get_customer_id() { return $this->customer_id; }
+		public function set_prices_include_tax( $value ) {}
+		public function get_prices_include_tax() { return false; }
+		public function set_currency( $value ) { $this->currency = $value; }
+		public function get_currency() { return $this->currency; }
+		public function set_status( $status ) { $this->status = $status; }
+		public function get_status() { return $this->status; }
+		public function update_status( $status, $message = '' ) { $this->set_status( $status ); }
+		public function is_paid() { return in_array( $this->status, array( 'processing', 'completed' ), true ); }
+		public function payment_complete() {
+			$this->set_status( 'processing' );
+		}
+		public function add_order_note( $note ) {}
+		public function set_address( $value, $type ) { $this->addresses[ $type ] = $value; }
+		public function get_address( $type ) { return $this->addresses[ $type ]; }
+		public function set_billing_first_name( $name ) { $this->addresses['billing']['first_name'] = $name; }
+		public function get_billing_first_name() { return $this->addresses['billing']['first_name']; }
+		public function set_billing_last_name( $name ) { $this->addresses['billing']['last_name'] = $name; }
+		public function get_billing_last_name() { return $this->addresses['billing']['last_name']; }
+		public function set_billing_email( $email ) { $this->addresses['billing']['email'] = $email; }
+		public function set_billing_phone( $phone ) { $this->addresses['billing']['phone'] = $phone; }
+		public function get_billing_phone() { return $this->addresses['billing']['phone']; }
+		public function set_payment_method( $method ) { $this->payment_method = $method; }
+		public function set_payment_method_title( $title ) {}
+		public function get_payment_method() { return $this->payment_method; }
+		public function get_meta( $key, $single ) { return $this->meta[ $key ] ?? ''; }
+		public function update_meta_data( $key, $value ) { $this->meta[ $key ] = $value; }
+		public function payment_meta() { return $this->meta; }
+		public function get_items( $types = 'line_item' ) { return $this->items; }
+		public function remove_order_items() { $this->items = array(); }
+		public function add_item( $item ) { $this->items[] = $item; }
+		public function calculate_totals() {
+			$this->total = array_sum( array_map( fn( $item ) => $item->get_total(), $this->items ) );
+			if ( $this->id ) {
+				$this->total += self::$adjust_saved_total ?? 0;
+			}
+			$this->save();
+		}
+		public function get_total() { return $this->total; }
+		public function set_total( $total ) { $this->total = $total; }
+		public function get_total_tax() { return 0; }
+		public function get_shipping_total() { return 0; }
+		public function get_checkout_order_received_url() { return home_url( '/checkout/order-received/?order=' . $this->id . '&key=' . $this->key ); }
+	}
+
+	class WC_Product {
+		public static array $products = array();
+		private int $id;
+		private array $data;
+
+		public function __construct( int $id, array $data = array() ) {
+			$this->id   = $id;
+			$this->data = $data + array(
+				'type'     => 'simple',
+				'status'   => 'publish',
+				'visible'  => true,
+				'password' => '',
+				'price'    => 10,
+				'stock'    => 5,
+				'children' => array(),
+				'parent'   => 0,
+			);
+			self::$products[ $id ] = $this;
+		}
+		public function get_id() { return $this->id; }
+		public function is_type( $types ) { return in_array( $this->data['type'], (array) $types, true ); }
+		public function get_parent_id() { return $this->data['parent']; }
+		public function get_status() { return $this->data['status']; }
+		public function get_catalog_visibility() { return $this->data['visible'] ? 'visible' : 'hidden'; }
+		public function is_visible() { return $this->data['visible']; }
+		public function password() { return $this->data['password']; }
+		public function is_purchasable() { return null !== $this->data['price']; }
+		public function get_name() { return 'Item ' . $this->id; }
+		public function get_description() { return 'Description of ' . $this->get_name(); }
+		public function get_short_description() { return ''; }
+		public function get_image_id() { return $this->id; }
+		public function get_permalink() { return home_url( '/?product=' . $this->id ); }
+		public function get_price() { return $this->data['price']; }
+		public function get_stock_managed_by_id() { return $this->id; }
+		public function is_in_stock() { return $this->data['stock'] > 0; }
+		public function is_sold_individually() { return false; }
+		public function has_enough_stock( $quantity ) { return $this->data['stock'] >= $quantity; }
+		public function needs_shipping() { return false; }
+		public function is_on_backorder( $quantity ) { return false; }
+		public function get_children() { return $this->data['children']; }
+		public function get_attributes() { return array( 'size' => 'Medium' ); }
+	}
+
+	class WC_Order_Item_Product {
+		private WC_Product $product;
+		private int $quantity;
+		private float $total;
+
+		public function set_product( $product ) { $this->product = $product; }
+		public function set_quantity( $quantity ) { $this->quantity = $quantity; }
+		public function set_subtotal( $subtotal ) {}
+		public function set_total( $total ) { $this->total = $total; }
+		public function get_total() { return $this->total; }
+		public function get_total_tax() { return 0; }
+		public function get_name() { return $this->product->get_name(); }
+		public function get_quantity() { return $this->quantity; }
+		public function get_product_id() { return $this->product->get_parent_id() ?: $this->product->get_id(); }
+		public function get_variation_id() { return $this->product->is_type( 'variation' ) ? $this->product->get_id() : 0; }
+	}
+
+	function home_url( $path = '' ) { return 'https://store.example/shop' . $path; }
+	function __( $message, $domain ) { return $message; }
+	function add_action( $hook, $callback, $priority = 10, $accepted_args = 1 ) { $GLOBALS['agent_fixture_hooks'][ $hook ] = $callback; }
+	function wp_json_encode( $data, $flags = 0, $depth = 512 ) { return json_encode( $data, $flags, $depth ); }
+	function wp_salt( $type ) { return 'unit-test-only'; }
+	function is_email( $email ) { return filter_var( $email, FILTER_VALIDATE_EMAIL ); }
+	function wc_clean( $value ) { return trim( $value ); }
+	function wc_get_order( $id ) { return WC_Order::$orders[ (int) $id ] ?? false; }
+	function wc_get_order_id_by_order_key( $key ) {
+		foreach ( WC_Order::$orders as $order ) {
+			if ( $order->get_order_key() === $key ) {
+				return $order->get_id();
+			}
+		}
+		return 0;
+	}
+	function get_woocommerce_currency() { return WC_Order::$store_currency; }
+	function wc_prices_include_tax() { return false; }
+	function wc_shipping_enabled() { return false; }
+	function wc_get_held_stock_quantity( $product, $exclude ) { return 0; }
+	function wc_get_product( $id ) { return WC_Product::$products[ $id ] ?? false; }
+	function wc_get_products( $args ) { return array_filter( WC_Product::$products, fn( $item ) => $item->is_type( $args['type'] ) ); }
+	function wc_get_price_excluding_tax( $product, $args ) { return $product->get_price() * $args['qty']; }
+	function wc_get_price_to_display( $product ) { return $product->get_price(); }
+	function wp_get_attachment_image_url( $id, $size ) { return home_url( '/uploads/' . $id . '.jpg' ); }
+	function wp_strip_all_tags( $text ) { return strip_tags( $text ); }
+	function wp_get_post_terms( $id, $type, $args ) { return array( 'MONEI Tests' ); }
+	function get_bloginfo( $name ) { return 'MONEI Tests Store'; }
+	function taxonomy_exists( $name ) { return false; }
+	function wc_attribute_label( $name, $product ) { return ucfirst( $name ); }
+	function get_post_field( $field, $id ) { return WC_Product::$products[ $id ]->password(); }
+	function get_option( $key, $default = false ) { return $default; }
+	function WC_Monei() {
+		return new class() {
+			public function get_ipn_url() { return home_url( '/?wc-api=monei_ipn' ); }
+		};
+	}
+	function WC() {
+		return (object) array(
+			'countries' => new class() {
+				public function get_allowed_countries() { return array( 'ES' => 'Spain' ); }
+				public function get_base_country() { return 'ES'; }
+			},
+		);
+	}
+}

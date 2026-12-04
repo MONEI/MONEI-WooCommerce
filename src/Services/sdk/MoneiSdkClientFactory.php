@@ -43,8 +43,15 @@ class MoneiSdkClientFactory {
 		return $this->build_client( $api_key, new Configuration() );
 	}
 
+	/** MONEI_API_ENVIRONMENT=dev opts into the MONEI dev stack. */
+	public static function api_base_url(): string {
+		$environment = defined( 'MONEI_API_ENVIRONMENT' ) ? constant( 'MONEI_API_ENVIRONMENT' ) : getenv( 'MONEI_API_ENVIRONMENT' );
+		return 'dev' === $environment ? 'https://api.monei-dev.com/v1' : 'https://api.monei.com/v1';
+	}
+
 	private function build_client( string $api_key, Configuration $config ): MoneiClient {
 		include_once WC_Monei()->plugin_path() . '/vendor/autoload.php';
+		$config->setHost( self::api_base_url() );
 		$client = new MoneiClient( $api_key, $config );
 		$client->setUserAgent(
 			'MONEI/WooCommerce/' . WC_Monei()->version .
