@@ -59,6 +59,7 @@ class AgentContractTest extends TestCase {
 		WC_Order::$minimum_shipping_subtotal = null;
 		WC_Order::$orphan_tax_saves = 0;
 		WC_Order::$display_prices_with_tax = false;
+		WC_Order::$shipping_enabled = true;
 		unset( $GLOBALS['agent_fixture_woo'] );
 		$this->feed_locked = false;
 		WC_Product::$products = array();
@@ -313,6 +314,35 @@ class AgentContractTest extends TestCase {
 		$next = $this->answer( $retry );
 		$this->assertSame( 1200, $next['amount'] );
 		$this->assertSame( 43, $order->get_items()[0]->get_product_id() );
+	}
+
+	public function test_a_new_attempt_cannot_reopen_an_order_the_merchant_cancelled(): void {
+		$prior = $this->answer();
+		$order = wc_get_order( $prior['orderRef'] );
+		$order->update_status( 'cancelled' );
+		$this->payment_states[ $prior['paymentId'] ] = array( 'status' => 'FAILED' );
+		$this->assertSame(
+			array( 'error' => 'create_failed', 'code' => null, 'statusCode' => null ),
+			$this->answer( array( 'attempt' => 2 ) )
+		);
+		$this->assertSame( 'cancelled', $order->get_status() );
+		$this->assertCount( 1, $this->create );
+
+		$this->ipn( $prior, 1, 'FAILED' );
+		$this->assertSame( 'cancelled', $order->get_status() );
+		$this->ipn( $prior, 1, 'SUCCEEDED' );
+		$this->assertSame( 'cancelled', $order->get_status() );
+		$this->assertStringContainsString( $prior['paymentId'], $order->notes[0] );
+	}
+
+	public function test_a_provider_cancelled_payment_does_not_retire_the_agent_order(): void {
+		$prior = $this->answer();
+		$this->payment_states[ $prior['paymentId'] ] = array( 'status' => 'CANCELED' );
+		$this->ipn( $prior, 1, 'CANCELED' );
+		$this->assertSame( 'failed', wc_get_order( $prior['orderRef'] )->get_status() );
+		$next = $this->answer( array( 'attempt' => 2 ) );
+		$this->assertSame( $prior['orderRef'], $next['orderRef'] );
+		$this->assertSame( 'payment-2', $next['paymentId'] );
 	}
 
 	public function test_two_checkouts_cannot_charge_the_last_unit_and_expiry_releases_it(): void {
@@ -576,6 +606,17 @@ class AgentContractTest extends TestCase {
 		$this->assertSame( array( array( 'code' => 'no_shipping' ) ), $quote['body']['messages'] );
 		$this->assertSame( 'total_changed', $this->answer( $delivery )['error'] );
 		$this->assertCount( 0, $this->create );
+	}
+
+	public function test_disabling_shop_shipping_does_not_make_physical_products_unpayable(): void {
+		new WC_Product( 42, array( 'shipping' => true ) );
+		WC_Order::$shipping_rates = array( 'flat_rate:1' => new WC_Shipping_Rate() );
+		WC_Order::$shipping_enabled = false;
+		$delivery = array( 'shippingAddress' => array( 'address_country' => 'ES' ) );
+		$quote = $this->send( array( 'type' => 'agent.quote' ) + $delivery + $this->request(), 'agent.quote' );
+		$this->assertSame( array(), $quote['body']['messages'] );
+		$this->assertSame( array(), $quote['body']['shippingOptions'] );
+		$this->assertSame( 1000, $this->answer()['amount'] );
 	}
 
 	public function test_free_shipping_checks_the_signed_basket_instead_of_the_visitors_cart(): void {

@@ -194,6 +194,13 @@ class AgentRegistrationTest extends TestCase {
 		$this->assert_put( 2, 'mk_test', false );
 	}
 
+	public function test_an_availability_outage_reports_that_turning_on_agent_sales_was_rejected(): void {
+		$this->responses[] = $this->response( 503 );
+		$this->assertFalse( $this->registration->save_toggle( true ) );
+		$this->assertFalse( $this->registration->is_enabled() );
+		$this->assertSame( array( array( '/agent-shops/availability', array( 'method' => 'GET' ) ) ), $this->requests );
+	}
+
 	public function test_rate_limiting_does_not_permanently_stop_registration(): void {
 		$this->responses = array( $this->response( 429 ), $this->response( 200, true ) );
 		$this->registration->set_enabled( true );
@@ -203,19 +210,41 @@ class AgentRegistrationTest extends TestCase {
 	}
 
 	public function test_disconnect_cannot_restore_a_secret_from_a_late_enable_response(): void {
-		$this->responses = array(
-			function () {
-				$this->assertTrue( $this->registration->disconnect( array( 'test' => 'mk_test', 'live' => 'mk_live' ) ) );
-				$this->options->delete( 'monei_test_apikey' );
-				return $this->response( 200, true );
-			},
-			$this->response( 200 ),
-		);
-		$this->registration->set_enabled( true );
+		$this->late_enable_after_disconnect( $this->response( 200, true ), $this->response( 200 ) );
 		$this->assertSame( array(), $this->registration->state( 'test' ) );
 		$this->assertSame( '', $this->registration->signing_secret( 'test' ) );
 		$this->assertFalse( $this->registration->is_enabled() );
 		$this->assert_put( 1, 'mk_test', false );
+	}
+
+	public function test_a_malformed_late_enable_response_can_still_require_a_remote_disable(): void {
+		$this->late_enable_after_disconnect( array( 'status' => 200, 'body' => array() ), $this->response( 200 ) );
+		$this->assert_put( 1, 'mk_test', false );
+		$this->assertFalse( $this->registration->take_disable_warning() );
+	}
+
+	public function test_a_failed_late_disable_leaves_a_revocation_warning_without_retaining_credentials(): void {
+		$this->late_enable_after_disconnect( $this->response( 200, true ), $this->response( 503 ) );
+		$this->assert_put( 1, 'mk_test', false );
+		$this->assertSame( array(), $this->registration->state( 'test' ) );
+		$this->assertSame( '', $this->registration->signing_secret( 'test' ) );
+		$this->assertSame( '', $this->options->get( 'monei_test_apikey' ) );
+		$this->assertTrue( $this->registration->take_disable_warning() );
+		$this->assertFalse( $this->registration->take_disable_warning() );
+		$this->registration->retry();
+		$this->assertCount( 2, $this->requests );
+	}
+
+	private function late_enable_after_disconnect( array $enable, array $disable ): void {
+		$this->responses = array(
+			function () use ( $enable ) {
+				$this->assertTrue( $this->registration->disconnect( array( 'test' => 'mk_test' ) ) );
+				$this->options->delete( 'monei_test_apikey' );
+				return $enable;
+			},
+			$disable,
+		);
+		$this->registration->set_enabled( true );
 	}
 
 	public function test_switching_to_a_previously_disabled_mode_registers_it_when_the_toggle_is_already_on(): void {

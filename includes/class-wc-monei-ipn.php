@@ -218,6 +218,18 @@ class WC_Monei_IPN {
 			if ( AgentOrder::releases_stock( $status ) ) {
 				wc_release_stock_for_order( $order );
 			}
+			if ( 'cancelled' === $order->get_status() ) {
+				if ( in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true ) ) {
+					$order->add_order_note(
+						sprintf(
+							/* translators: %s: MONEI payment ID. */
+							__( 'MONEI payment %s succeeded or was authorized after this order was cancelled. Review the payment and refund if needed.', 'monei' ),
+							$monei_id
+						)
+					);
+				}
+				return;
+			}
 			if ( $order->get_meta( AgentOrder::REVIEW_META, true ) ) {
 				if ( in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true ) ) {
 					$order->add_order_note(
@@ -292,7 +304,8 @@ class WC_Monei_IPN {
 			$order->add_order_note( __( 'HTTP Notification received - <strong>Payment Cancelled</strong> ', 'monei' ) . $status );
 			$message = __( 'Cancelled by MONEI: ', 'monei' ) . $status_message;
 			$order->add_order_note( $message );
-			$order->update_status( 'cancelled', $message );
+			// A cancelled agent payment can be retried on the same WooCommerce order.
+			$order->update_status( $is_agent ? 'failed' : 'cancelled', $message );
 			return;
 		}
 

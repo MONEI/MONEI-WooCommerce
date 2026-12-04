@@ -26,6 +26,7 @@ namespace {
 		public static ?float $minimum_shipping_subtotal = null;
 		public static int $orphan_tax_saves = 0;
 		public static bool $display_prices_with_tax = false;
+		public static bool $shipping_enabled = true;
 
 		private int $id = 0;
 		private string $key = '';
@@ -249,7 +250,7 @@ namespace {
 	function wc_get_price_decimals() { return 2; }
 	function wc_add_number_precision( ?float $value, bool $round = true ) { return $value * 100; }
 	function wc_remove_number_precision( ?float $value ) { return $value / 100; }
-	function wc_shipping_enabled() { return (bool) WC_Order::$shipping_rates; }
+	function wc_shipping_enabled() { return WC_Order::$shipping_enabled; }
 	function wc_get_shipping_method_count( $enabled_only = false ) { return count( WC_Order::$shipping_rates ); }
 	function wc_get_held_stock_quantity( $product, $exclude ) { return 0; }
 	function wc_reserve_stock_for_order( $order ) {

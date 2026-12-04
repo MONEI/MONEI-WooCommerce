@@ -13,6 +13,7 @@ class AgentRegistration {
 	private const MODES              = array( 'test', 'live' );
 	private const AVAILABILITY_CACHE = 'monei_agent_availability';
 	private const ADMIN_RETRY_CACHE  = 'monei_agent_admin_retry';
+	private const DISABLE_WARNING    = 'monei_agent_disable_warning';
 
 	private OptionStore $options;
 	private AgentLock $lock;
@@ -105,10 +106,12 @@ class AgentRegistration {
 	/**
 	 * An explicit opt-out must apply even when the form's availability check is stale.
 	 */
-	public function save_toggle( bool $enabled ): void {
-		if ( ! $enabled || $this->is_available() ) {
-			$this->set_enabled( $enabled );
+	public function save_toggle( bool $enabled ): bool {
+		if ( $enabled && ! $this->is_available() ) {
+			return $this->is_enabled();
 		}
+		$this->set_enabled( $enabled );
+		return true;
 	}
 
 	public function after_switch( string $mode ): void {
@@ -206,6 +209,10 @@ class AgentRegistration {
 		return __( 'Agent sales could not be turned off at MONEI. Revoke the key in the MONEI Dashboard.', 'monei' );
 	}
 
+	public function take_disable_warning(): bool {
+		return $this->options->delete( self::DISABLE_WARNING );
+	}
+
 	public function errors(): array {
 		$messages = array();
 		foreach ( self::MODES as $mode ) {
@@ -262,6 +269,7 @@ class AgentRegistration {
 		$result                       = $this->write_registration( $state, $enabled && '' === $secret ? '' : $key, $enabled );
 		$status                       = $result['status'];
 		$body                         = $result['body'];
+		$possibly_applied             = ( $status >= 200 && $status <= 299 ) || self::retryable_status( $status );
 
 		if ( $result['ok'] ) {
 			$state = array(
@@ -277,7 +285,9 @@ class AgentRegistration {
 			unset( $state['pending'], $state['disconnectKey'], $state['generation'] );
 			$state['httpStatus'] = $status;
 			if ( self::retryable_status( $status ) ) {
-				$state['pending']         = $enabled;
+				$state['pending'] = $enabled;
+			}
+			if ( $possibly_applied ) {
 				$state['mayBeRegistered'] = true;
 				$state['installPrefix']   = $result['prefix'];
 			}
@@ -298,13 +308,16 @@ class AgentRegistration {
 				return 'saved';
 			}
 		);
-		if ( 'retired' === $publication && $enabled && ( $result['ok'] || self::retryable_status( $status ) ) ) {
+		if ( 'retired' === $publication && $enabled && $possibly_applied ) {
 			// The enable may have reached MONEI after Disconnect already cleared the local state.
 			$this->with_mode_lock(
 				$mode,
 				function () use ( $mode, $key, $result ) {
 					if ( ! $this->is_enabled() || in_array( $this->state( $mode )['httpStatus'] ?? null, array( 401, 403 ), true ) ) {
-						$this->write_registration( array( 'installPrefix' => $result['prefix'] ), $key, false );
+						$disabled = $this->write_registration( array( 'installPrefix' => $result['prefix'] ), $key, false );
+						if ( ! $disabled['ok'] ) {
+							$this->options->set( self::DISABLE_WARNING, 'yes', false );
+						}
 					}
 				}
 			);

@@ -203,8 +203,9 @@ class MoneiSettings extends WC_Settings_Page {
 		$connect->forget_secrets_of_changed_keys( $keys_before );
 		$this->apiKeyService->update_keys();
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified the settings form nonce.
-		if ( isset( $_POST['monei_agent_settings_present'] ) && ( ! $changed || ! isset( $_POST['monei_agent_enabled'] ) ) ) {
-			$registration->save_toggle( isset( $_POST['monei_agent_enabled'] ) );
+		if ( isset( $_POST['monei_agent_settings_present'] ) && ( ! $changed || ! isset( $_POST['monei_agent_enabled'] ) )
+			&& ! $registration->save_toggle( isset( $_POST['monei_agent_enabled'] ) ) ) {
+			WC_Admin_Settings::add_error( __( 'Agent sales could not be turned on. Refresh AI agent availability and try again.', 'monei' ) );
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		// A saved key is the merchant's fix; make the next request try it.
@@ -219,6 +220,9 @@ class MoneiSettings extends WC_Settings_Page {
 		}
 		$refresh_url = wp_nonce_url( ConnectHandler::settings_url(), 'monei_agent_refresh', 'monei_agent_refresh' );
 		echo '<p><a href="' . esc_url( $refresh_url ) . '">' . esc_html__( 'Refresh AI agent availability', 'monei' ) . '</a></p>';
+		if ( $registration->take_disable_warning() ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html( AgentRegistration::disable_warning() ) . '</p></div>';
+		}
 		foreach ( $registration->errors() as $error ) {
 			echo '<div class="notice notice-error inline"><p>' . esc_html( $error ) . '</p></div>';
 		}

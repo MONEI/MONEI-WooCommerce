@@ -194,6 +194,14 @@ class AgentOrder {
 		if ( $order && $order->is_paid() ) {
 			return self::refusal( 'already_paid', (string) $order->get_id() );
 		}
+		if ( $order && 'cancelled' === $order->get_status() ) {
+			// A cancelled shop order is a final local refusal, so there is no provider error to return.
+			return array(
+				'error'      => 'create_failed',
+				'code'       => null,
+				'statusCode' => null,
+			);
+		}
 		if ( $latest && $order ) {
 			// A duplicate refusal can be replayed for the same attempt if its predecessor has cleared.
 			$prior = (int) $latest['attempt'] === $attempt ? $this->attempts->latest( $checkout, $attempt ) : $latest;

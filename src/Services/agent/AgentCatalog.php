@@ -145,7 +145,9 @@ class AgentCatalog {
 		$shipping_cost  = 0;
 		$price_decimals = wc_get_price_decimals();
 		$selected       = $request['selectedShipping'] ?? '';
-		if ( $shipping_items && '' !== $shipping_address['country'] && wc_shipping_enabled() && wc_get_shipping_method_count( true ) > 0 ) {
+		$shipping_on    = wc_shipping_enabled();
+		$needs_shipping = $shipping_on && (bool) $shipping_items;
+		if ( $needs_shipping && '' !== $shipping_address['country'] && wc_get_shipping_method_count( true ) > 0 ) {
 			$cost  = array_sum( array_column( $shipping_items, 'line_total' ) );
 			$rates = $this->shipping_rates(
 				$order,
@@ -175,7 +177,7 @@ class AgentCatalog {
 			$item = new WC_Order_Item_Shipping();
 			$item->set_shipping_rate( $rates[ $selected ] );
 			$order->add_item( $item );
-		} elseif ( '' !== $selected || ( $shipping_items && '' !== $shipping_address['country'] && ! $rates ) ) {
+		} elseif ( $shipping_on && ( '' !== $selected || ( $needs_shipping && '' !== $shipping_address['country'] && ! $rates ) ) ) {
 			$messages[] = array( 'code' => 'no_shipping' );
 		}
 
@@ -219,7 +221,7 @@ class AgentCatalog {
 
 		return array(
 			'order'         => $order,
-			'needsShipping' => (bool) $shipping_items,
+			'needsShipping' => $needs_shipping,
 			'quote'         => array(
 				'lines'           => $lines,
 				'shippingOptions' => $shipping,
