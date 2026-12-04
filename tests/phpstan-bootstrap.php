@@ -13,6 +13,7 @@ define('MONEI_WEB', 'https://monei.com');
 define('MONEI_SUPPORT', 'https://support.monei.com');
 define('MONEI_REVIEW', 'https://wordpress.org/support/plugin/monei/reviews/');
 define('MONEI_GATEWAY_ID', 'monei');
+define('DB_NAME', 'wordpress');
 
 // Define WordPress constants if not already defined
 if (!defined('ABSPATH')) {
@@ -196,6 +197,8 @@ if (!class_exists('WC_Monei_IPN')) {
 			// Stub implementation - parameter kept for signature compatibility
 			unset($logging);
 		}
+		protected function handle_valid_ipn($payload, $payment = null) {}
+
 	}
 }
 

@@ -34,3 +34,6 @@ LICENSE.md
 # Playwright generated artifacts
 tests/playwright/playwright-report/
 tests/playwright/test-results/
+
+# Mirrored MONEI shop contract
+/docs/plans/20261130-agent-shop-contract.md

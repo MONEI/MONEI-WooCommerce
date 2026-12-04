@@ -2,7 +2,9 @@
 
 namespace Monei\Services\payment;
 
+use Monei\Services\agent\AgentOrder;
 use Monei\Services\sdk\MoneiSdkClientFactory;
+use WC_Order;
 
 /**
  * API Helper Class
@@ -39,13 +41,14 @@ class MoneiPaymentServices {
 	/**
 	 * https://docs.monei.com/api/#operation/payments_create
 	 *
-	 * @param array $payload
+	 * @param array|\Monei\Model\CreatePaymentRequest $payload
+	 * @param string|null                          $mode The explicit agent checkout mode.
 	 *
 	 * @return \Monei\Model\Payment
 	 * @throws \Monei\ApiException
 	 */
-	public function create_payment( $payload ) {
-		$client = $this->client->get_client();
+	public function create_payment( $payload, ?string $mode = null ) {
+		$client = null === $mode ? $this->client->get_client() : $this->client->get_client_for_mode( $mode );
 		return $client->payments->create( $payload );
 	}
 
@@ -73,7 +76,10 @@ class MoneiPaymentServices {
 	 * @throws \Monei\ApiException
 	 */
 	public function get_payment( $payment_id ) {
-		$client = $this->client->get_client();
+		$mode   = $this->order instanceof WC_Order ? $this->order->get_meta( AgentOrder::MODE_META, true ) : '';
+		$client = in_array( $mode, array( 'live', 'test' ), true )
+			? $this->client->get_client_for_mode( $mode )
+			: $this->client->get_client();
 		return $client->payments->get( $payment_id );
 	}
 

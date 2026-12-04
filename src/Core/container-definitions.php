@@ -18,6 +18,14 @@ use Monei\Gateways\PaymentMethods\WCGatewayMoneiMultibanco;
 use Monei\Gateways\PaymentMethods\WCGatewayMoneiPaypal;
 use Monei\Helpers\CardBrandHelper;
 use Monei\Repositories\PaymentMethodsRepository;
+use Monei\Services\agent\AgentAttempts;
+use Monei\Services\agent\AgentCatalog;
+use Monei\Services\agent\AgentFeed;
+use Monei\Services\agent\AgentLock;
+use Monei\Services\agent\AgentOrder;
+use Monei\Services\agent\AgentRegistration;
+use Monei\Services\agent\AgentRoutes;
+use Monei\Services\agent\AgentSignature;
 use Monei\Services\ApiKeyService;
 use Monei\Services\BlockSupportService;
 use Monei\Services\CustomerService;
@@ -30,6 +38,7 @@ use Monei\Services\payment\MoneiPaymentServices;
 use Monei\Services\PaymentMethodFormatter;
 use Monei\Services\PaymentMethodsService;
 use Monei\Services\sdk\MoneiSdkClientFactory;
+use Monei\Services\WpOptionStore;
 use Monei\Templates\NoticeAdminDependency;
 use Monei\Templates\NoticeAdminNewInstall;
 use Monei\Templates\NoticeApiKeyRejected;
@@ -98,6 +107,36 @@ return array(
 	SubscriptionService::class              => fn( Container $c ) => new SubscriptionService(
 		$c->get( WooCommerceSubscriptionsHandler::class ),
 		$c->get( YithSubscriptionPluginHandler::class )
+	),
+
+	AgentLock::class                        => fn() => new AgentLock( $GLOBALS['wpdb'] ),
+	AgentRegistration::class                => fn( Container $c ) => new AgentRegistration(
+		new WpOptionStore(),
+		array( AgentRegistration::class, 'wordpress_request' ),
+		'home_url',
+		function () {
+			if ( ! wp_next_scheduled( AgentRegistration::RETRY_HOOK ) ) {
+				wp_schedule_single_event( time() + MINUTE_IN_SECONDS, AgentRegistration::RETRY_HOOK );
+			}
+		},
+		$c->get( AgentLock::class )
+	),
+	AgentSignature::class                   => fn( Container $c ) => new AgentSignature( $c->get( AgentRegistration::class ), 'time' ),
+	AgentCatalog::class                     => fn() => new AgentCatalog(),
+	AgentAttempts::class                    => fn( Container $c ) => new AgentAttempts( $GLOBALS['wpdb'], $c->get( AgentLock::class ) ),
+	AgentOrder::class                       => fn( Container $c ) => new AgentOrder(
+		$c->get( AgentAttempts::class ),
+		$c->get( AgentCatalog::class ),
+		$c->get( MoneiPaymentServices::class ),
+		'time'
+	),
+	AgentFeed::class                        => fn( Container $c ) => new AgentFeed( $c->get( AgentCatalog::class ), $c->get( AgentLock::class ) ),
+	AgentRoutes::class                      => fn( Container $c ) => new AgentRoutes(
+		$c->get( AgentRegistration::class ),
+		$c->get( AgentSignature::class ),
+		$c->get( AgentCatalog::class ),
+		$c->get( AgentOrder::class ),
+		$c->get( AgentFeed::class )
 	),
 
 	// ========== GATEWAYS ==========

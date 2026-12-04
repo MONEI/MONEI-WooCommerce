@@ -41,6 +41,37 @@ class ConnectWiringTest extends TestCase {
 		$this->assertLessThan( $then_at, $first_at, $message );
 	}
 
+	public function test_agent_registration_runs_with_apple_pay_off_and_deregisters_before_keys_are_cleared() {
+		$this->assertBefore(
+			'self::agent_registration()->after_switch($mode);',
+			'continue;',
+			$this->method( self::HANDLER, 'after_switch' ),
+			'Agent key rotation must run when Apple Pay is disabled.'
+		);
+		$this->assertBefore(
+			'self::agent_registration()->disconnect($connect->api_keys());',
+			'$connect->disconnect();',
+			$this->method( self::HANDLER, 'disconnect' ),
+			'Deregistration must still have the integration keys.'
+		);
+	}
+
+	public function test_availability_hides_both_the_toggle_and_reconnect_prompt() {
+		$body = $this->method( self::SETTINGS, 'render_agent_settings' );
+		$this->assertBefore(
+			'if(!$registration->is_available()){return;}',
+			"esc_html_e('Sell through AI agents','monei')",
+			$body,
+			'An unavailable service must hide the toggle.'
+		);
+		$this->assertBefore(
+			'if(!$registration->is_available()){return;}',
+			'$registration->needs_reconnect()',
+			$body,
+			'An unavailable service must hide the reconnect prompt.'
+		);
+	}
+
 	/**
 	 * Bug: the order changes from the request body instead of the payment the verifier proved or fetched.
 	 */
@@ -79,7 +110,7 @@ class ConnectWiringTest extends TestCase {
 		$body       = $this->method( self::IPN, 'handle_valid_ipn' );
 		$authorized = substr( $body, (int) strpos( $body, 'if(\'AUTHORIZED\'===$status){' ) );
 		$succeeded  = substr( $body, (int) strpos( $body, 'if(\'SUCCEEDED\'===$status){' ) );
-		$check      = 'if($this->hold_on_amount_mismatch($order,$amount)){return;}';
+		$check      = 'if(!$is_agent&&$this->hold_on_amount_mismatch($order,$amount)){return;}';
 
 		$this->assertStringStartsWith( 'if(\'AUTHORIZED\'===$status){' . $check, $authorized );
 		$this->assertStringStartsWith( 'if(\'SUCCEEDED\'===$status){' . $check, $succeeded );

@@ -118,8 +118,12 @@ development broker, define `MONEI_CONNECT_BASE_URL` in `wp-config.php` or set
 it as an environment variable of the PHP process:
 
 ```php
-define( 'MONEI_CONNECT_BASE_URL', 'https://oauth.example-dev.monei.com' );
+define( 'MONEI_CONNECT_BASE_URL', 'https://oauth.monei-dev.com' );
+define( 'MONEI_API_ENVIRONMENT', 'dev' );
 ```
+
+`MONEI_API_ENVIRONMENT=dev` points the SDK and agent-shop registration at
+`https://api.monei-dev.com/v1`. Set both overrides on a dev tunnel shop.
 
 The broker accepts only a public HTTPS callback URL, so a local shop needs a
 tunnel. On an `http` shop the settings page shows "Use manual keys" instead of

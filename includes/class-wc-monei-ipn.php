@@ -2,6 +2,10 @@
 
 use Monei\Core\ContainerProvider;
 use Monei\ApiException;
+use Monei\Services\agent\AgentAttempts;
+use Monei\Services\agent\AgentCatalog;
+use Monei\Services\agent\AgentOrder;
+use Monei\Services\agent\AgentRoutes;
 use Monei\Services\CallbackVerifier;
 use Monei\Services\payment\MoneiPaymentServices;
 use Monei\Services\WpOptionStore;
@@ -48,6 +52,7 @@ class WC_Monei_IPN {
 					return null;
 				}
 				return array(
+					'agentMode'     => (string) $order->get_meta( AgentOrder::MODE_META, true ),
 					'paymentId'     => (string) $order->get_meta( '_payment_order_number_monei', true ),
 					'paymentStatus' => (string) $order->get_meta( '_payment_order_status_monei', true ),
 					'paid'          => $order->is_paid(),
@@ -121,8 +126,17 @@ class WC_Monei_IPN {
 		$this->logging && WC_Monei_Logger::logDebug( array_intersect_key( $payload, array_flip( array( 'id', 'orderId', 'status', 'statusCode', 'amount', 'currency', 'livemode' ) ) ) );
 
 		try {
-			$this->handle_valid_ipn( $payload, $decision['model'] );
-			do_action( 'woocommerce_monei_handle_valid_ipn', $payload );
+			$process  = function () use ( $payload, $decision ) {
+				$this->handle_valid_ipn( $payload, $decision['model'] );
+				do_action( 'woocommerce_monei_handle_valid_ipn', $payload );
+			};
+			$metadata = (array) ( $payload['metadata'] ?? array() );
+			$checkout = $metadata['agentCheckoutId'] ?? null;
+			if ( AgentRoutes::valid_checkout_id( $checkout ) ) {
+				ContainerProvider::getContainer()->get( AgentAttempts::class )->with_lock( $checkout, $process );
+			} else {
+				$process();
+			}
 			http_response_code( 200 );
 			header( 'Content-Type: text/plain; charset=utf-8' );
 			echo 'OK';
@@ -162,6 +176,87 @@ class WC_Monei_IPN {
 			return;
 		}
 
+		$failed = in_array( $status, array( 'FAILED', 'CANCELED' ), true );
+		if ( $failed && $order->is_paid() ) {
+			return;
+		}
+
+		$is_agent = (bool) $order->get_meta( AgentOrder::CHECKOUT_META, true );
+		if ( $is_agent ) {
+			$agent_order = ContainerProvider::getContainer()->get( AgentOrder::class );
+			$attempt     = $agent_order->callback_attempt( $order, $payload );
+			if ( ! $attempt ) {
+				return;
+			}
+			$agent_order->remember_callback( $attempt, $payload );
+			$winning_id = $order->get_meta( '_payment_order_number_monei', true );
+			if ( $order->is_paid() && ( $monei_id !== $winning_id || in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED', 'PENDING', 'EXPIRED' ), true ) ) ) {
+				if ( 'SUCCEEDED' === $status && $monei_id !== $winning_id ) {
+					$order->add_order_note(
+						sprintf(
+							/* translators: %s: MONEI payment ID. */
+							__( 'An additional MONEI payment (%s) succeeded on this paid order. Review for a possible duplicate charge and refund.', 'monei' ),
+							$monei_id
+						)
+					);
+				}
+				return;
+			}
+			if ( (int) $attempt['attempt'] !== (int) $order->get_meta( AgentOrder::ATTEMPT_META, true ) ) {
+				if ( in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true ) ) {
+					$this->hold_agent_order(
+						$order,
+						sprintf(
+							/* translators: %s: MONEI payment ID. */
+							__( 'MONEI payment %s succeeded or was authorized for an earlier checkout attempt. Review it against the current order before fulfillment.', 'monei' ),
+							$monei_id
+						)
+					);
+				}
+				return;
+			}
+			if ( AgentOrder::releases_stock( $status ) ) {
+				wc_release_stock_for_order( $order );
+			}
+			if ( 'cancelled' === $order->get_status() ) {
+				if ( in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true ) ) {
+					$order->add_order_note(
+						sprintf(
+							/* translators: %s: MONEI payment ID. */
+							__( 'MONEI payment %s succeeded or was authorized after this order was cancelled. Review the payment and refund if needed.', 'monei' ),
+							$monei_id
+						)
+					);
+				}
+				return;
+			}
+			if ( $order->get_meta( AgentOrder::REVIEW_META, true ) ) {
+				if ( in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true ) ) {
+					$order->add_order_note(
+						sprintf(
+							/* translators: %s: MONEI payment ID. */
+							__( 'MONEI payment %s received while the order is held for review. Review the payments before fulfillment.', 'monei' ),
+							$monei_id
+						)
+					);
+				}
+				return;
+			}
+			if ( in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true )
+				&& ( $order->get_currency() !== $attempt['currency']
+					|| AgentCatalog::minor( $order->get_total(), $order->get_currency() ) !== (int) $attempt['amount'] ) ) {
+				$this->hold_agent_order(
+					$order,
+					sprintf(
+						/* translators: %s: MONEI payment ID. */
+						__( 'MONEI payment %s differs from the current order total or currency. Review it before fulfillment.', 'monei' ),
+						$monei_id
+					)
+				);
+				return;
+			}
+		}
+
 		/** Saving related information into order meta. */
 		$order->update_meta_data( '_payment_order_number_monei', $monei_id );
 		$order->update_meta_data( '_payment_order_status_monei', $status );
@@ -190,7 +285,10 @@ class WC_Monei_IPN {
 			$order_note .= __( 'MONEI Transaction id: ', 'monei' ) . $monei_id . '. <br><br>';
 			$order_note .= __( 'MONEI Status Message: ', 'monei' ) . $status_message;
 			$order->add_order_note( $order_note );
-			$order->update_status( 'on-hold', __( 'Payment pending confirmation', 'monei' ) );
+			// WooCommerce reduces stock and releases the reservation on an on-hold transition.
+			if ( ! $is_agent ) {
+				$order->update_status( 'on-hold', __( 'Payment pending confirmation', 'monei' ) );
+			}
 			return;
 		}
 
@@ -206,7 +304,8 @@ class WC_Monei_IPN {
 			$order->add_order_note( __( 'HTTP Notification received - <strong>Payment Cancelled</strong> ', 'monei' ) . $status );
 			$message = __( 'Cancelled by MONEI: ', 'monei' ) . $status_message;
 			$order->add_order_note( $message );
-			$order->update_status( 'cancelled', $message );
+			// A cancelled agent payment can be retried on the same WooCommerce order.
+			$order->update_status( $is_agent ? 'failed' : 'cancelled', $message );
 			return;
 		}
 
@@ -220,7 +319,7 @@ class WC_Monei_IPN {
 		}
 
 		if ( 'AUTHORIZED' === $status ) {
-			if ( $this->hold_on_amount_mismatch( $order, $amount ) ) {
+			if ( ! $is_agent && $this->hold_on_amount_mismatch( $order, $amount ) ) {
 				return;
 			}
 			// We save is a non captured order.
@@ -235,7 +334,7 @@ class WC_Monei_IPN {
 		}
 
 		if ( 'SUCCEEDED' === $status ) {
-			if ( $this->hold_on_amount_mismatch( $order, $amount ) ) {
+			if ( ! $is_agent && $this->hold_on_amount_mismatch( $order, $amount ) ) {
 				return;
 			}
 
@@ -275,6 +374,13 @@ class WC_Monei_IPN {
 			// The order remains in its current status with a note about the partial refund.
 			return;
 		}
+	}
+
+	private function hold_agent_order( WC_Order $order, string $note ): void {
+		$order->update_meta_data( AgentOrder::REVIEW_META, 'yes' );
+		$order->save();
+		$order->add_order_note( $note );
+		$order->update_status( 'on-hold' );
 	}
 
 	/**

@@ -4,6 +4,8 @@ namespace Monei\Settings;
 
 use Monei\Core\Container;
 use Monei\Repositories\PaymentMethodsRepository;
+use Monei\Services\agent\AgentRegistration;
+use Monei\Services\agent\AgentRoutes;
 use Monei\Services\ApiKeyService;
 use WC_Admin_Settings;
 use WC_Settings_Page;
@@ -154,6 +156,7 @@ class MoneiSettings extends WC_Settings_Page {
 		$this->render_connect_section();
 		$settings = $this->get_settings();
 		WC_Admin_Settings::output_fields( $settings );
+		$this->render_agent_settings();
 	}
 
 	public function save() {
@@ -188,10 +191,61 @@ class MoneiSettings extends WC_Settings_Page {
 			}
 		);
 		WC_Admin_Settings::save_fields( $settings );
+		$registration = $this->container->get( AgentRegistration::class );
+		$registration->clear_availability();
+		$keys_after = $connect->api_keys();
+		foreach ( $keys_before as $mode => $old_key ) {
+			if ( 0 === strpos( $old_key, 'mk_' ) && $old_key !== $keys_after[ $mode ]
+				&& ! $registration->retire_mode( $mode, $old_key, true ) ) {
+				WC_Admin_Settings::add_error( AgentRegistration::disable_warning() );
+			}
+		}
 		$connect->forget_secrets_of_changed_keys( $keys_before );
 		$this->apiKeyService->update_keys();
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified the settings form nonce.
+		if ( isset( $_POST['monei_agent_settings_present'] ) && ( ! $changed || ! isset( $_POST['monei_agent_enabled'] ) )
+			&& ! $registration->save_toggle( isset( $_POST['monei_agent_enabled'] ) ) ) {
+			WC_Admin_Settings::add_error( __( 'Agent sales could not be turned on. Refresh AI agent availability and try again.', 'monei' ) );
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		// A saved key is the merchant's fix; make the next request try it.
 		delete_option( PaymentMethodsRepository::BACKOFF_OPTION );
+	}
+
+	private function render_agent_settings(): void {
+		$registration = $this->container->get( AgentRegistration::class );
+		if ( isset( $_GET['monei_agent_refresh'] ) && current_user_can( 'manage_woocommerce' )
+			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['monei_agent_refresh'] ) ), 'monei_agent_refresh' ) ) {
+			$registration->clear_availability();
+		}
+		$refresh_url = wp_nonce_url( ConnectHandler::settings_url(), 'monei_agent_refresh', 'monei_agent_refresh' );
+		echo '<p><a href="' . esc_url( $refresh_url ) . '">' . esc_html__( 'Refresh AI agent availability', 'monei' ) . '</a></p>';
+		if ( $registration->take_disable_warning() ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html( AgentRegistration::disable_warning() ) . '</p></div>';
+		}
+		foreach ( $registration->errors() as $error ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html( $error ) . '</p></div>';
+		}
+		if ( ! $registration->is_available() ) {
+			return;
+		}
+		$state = $registration->state( $registration->mode() );
+		?>
+		<input type="hidden" name="monei_agent_settings_present" value="1">
+		<p>
+			<label for="monei_agent_enabled">
+				<input type="checkbox" id="monei_agent_enabled" name="monei_agent_enabled" value="1" <?php checked( $registration->is_enabled() ); ?>>
+				<?php esc_html_e( 'Sell through AI agents', 'monei' ); ?>
+			</label>
+		</p>
+		<?php if ( $registration->needs_reconnect() ) : ?>
+			<p class="notice notice-warning inline"><?php esc_html_e( 'Reconnect with MONEI', 'monei' ); ?></p>
+		<?php endif; ?>
+		<?php if ( $registration->is_registered( $registration->mode() ) ) : ?>
+			<p><a href="<?php echo esc_url( $state['profileUrl'] ); ?>"><?php esc_html_e( 'Agent shop profile', 'monei' ); ?></a></p>
+			<p><a href="<?php echo esc_url( AgentRoutes::feed_url() ); ?>"><?php esc_html_e( 'OpenAI product feed', 'monei' ); ?></a></p>
+		<?php endif; ?>
+		<?php
 	}
 
 	/**
