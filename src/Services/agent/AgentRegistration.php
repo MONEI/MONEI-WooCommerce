@@ -4,12 +4,15 @@ namespace Monei\Services\agent;
 
 use Monei\Services\OptionStore;
 use Monei\Services\sdk\MoneiSdkClientFactory;
+use Throwable;
 
 class AgentRegistration {
 	public const ENABLED_OPTION = 'monei_agent_enabled';
 	public const RETRY_HOOK     = 'monei_agent_retry_registration';
 
-	private const MODES = array( 'test', 'live' );
+	private const MODES              = array( 'test', 'live' );
+	private const AVAILABILITY_CACHE = 'monei_agent_availability';
+	private const ADMIN_RETRY_CACHE  = 'monei_agent_admin_retry';
 
 	private OptionStore $options;
 	private ?bool $available = null;
@@ -46,9 +49,19 @@ class AgentRegistration {
 
 	public function is_available(): bool {
 		if ( null === $this->available ) {
-			$this->available = 200 === ( $this->request )( '/agent-shops/availability', array( 'method' => 'GET' ) )['status'];
+			$cache = get_transient( self::AVAILABILITY_CACHE );
+			if ( false === $cache ) {
+				$cache = 200 === ( $this->request )( '/agent-shops/availability', array( 'method' => 'GET' ) )['status'] ? 'yes' : 'no';
+				set_transient( self::AVAILABILITY_CACHE, $cache, HOUR_IN_SECONDS );
+			}
+			$this->available = 'yes' === $cache;
 		}
 		return $this->available;
+	}
+
+	public function clear_availability(): void {
+		$this->available = null;
+		delete_transient( self::AVAILABILITY_CACHE );
 	}
 
 	public function is_enabled(): bool {
@@ -63,19 +76,24 @@ class AgentRegistration {
 		return (array) $this->options->get( "monei_agent_registration_{$mode}", array() );
 	}
 
+	public function is_registered( string $mode ): bool {
+		$state = $this->state( $mode );
+		return $this->is_enabled() && ! empty( $state['enabled'] ) && ! empty( $state['agentShopId'] );
+	}
+
 	public function set_enabled( bool $enabled ): void {
 		$changed = $enabled !== $this->is_enabled();
 		$this->options->set( self::ENABLED_OPTION, $enabled ? 'yes' : 'no', false );
 		if ( $enabled ) {
 			$mode  = $this->mode();
 			$state = $this->state( $mode );
-			if ( $changed || empty( $state['enabled'] ) ) {
+			if ( $changed || ( empty( $state['enabled'] ) && ! isset( $state['httpStatus'] ) ) ) {
 				$this->sync( $mode, true );
 			}
 		} elseif ( $changed ) {
 			foreach ( self::MODES as $mode ) {
 				$state = $this->state( $mode );
-				if ( ! empty( $state['enabled'] ) || isset( $state['pending'] ) ) {
+				if ( $this->may_be_registered( $state ) ) {
 					$this->sync( $mode, false );
 				}
 			}
@@ -85,17 +103,49 @@ class AgentRegistration {
 	public function after_switch( string $mode ): void {
 		if ( $this->is_enabled() ) {
 			$this->sync( $mode, true );
-		} elseif ( isset( $this->state( $mode )['pending'] ) ) {
+		} elseif ( $this->may_be_registered( $this->state( $mode ) ) ) {
 			$this->sync( $mode, false );
 		}
 	}
 
-	public function disconnect( array $keys ): void {
+	public function disconnect( array $keys ): bool {
 		$this->options->set( self::ENABLED_OPTION, 'no', false );
-		foreach ( $keys as $mode => $key ) {
-			$state = $this->state( $mode );
-			if ( ! empty( $state['enabled'] ) || isset( $state['pending'] ) ) {
-				$this->sync( $mode, false, 0 === strpos( $key, 'mk_' ) ? $key : null );
+		$disabled = true;
+		foreach ( self::MODES as $mode ) {
+			if ( ! $this->retire_mode( $mode, $keys[ $mode ] ?? '' ) ) {
+				$disabled = false;
+			}
+			$this->options->delete( "monei_{$mode}_signing_secret" );
+		}
+		return $disabled;
+	}
+
+	public function retire_mode( string $mode, string $key ): bool {
+		$state = $this->state( $mode );
+		try {
+			// A legacy pending Disconnect may still have the key used for its one disable call.
+			$key = $key ?: ( $state['disconnectKey'] ?? '' );
+			return ! $this->may_be_registered( $state ) || $this->write_registration( $state, $key, false )['ok'];
+		} catch ( Throwable $e ) {
+			return false;
+		} finally {
+			$this->options->delete( "monei_agent_registration_{$mode}" );
+		}
+	}
+
+	private function may_be_registered( array $state ): bool {
+		return ! empty( $state['enabled'] ) || isset( $state['pending'] ) || ! empty( $state['mayBeRegistered'] );
+	}
+
+	public function retry_on_admin_load(): void {
+		if ( wp_doing_ajax() || ! current_user_can( 'manage_woocommerce' ) || get_transient( self::ADMIN_RETRY_CACHE ) ) {
+			return;
+		}
+		foreach ( self::MODES as $mode ) {
+			if ( $this->can_retry( $this->state( $mode ) ) ) {
+				set_transient( self::ADMIN_RETRY_CACHE, 'yes', MINUTE_IN_SECONDS );
+				$this->retry();
+				return;
 			}
 		}
 	}
@@ -103,10 +153,43 @@ class AgentRegistration {
 	public function retry(): void {
 		foreach ( self::MODES as $mode ) {
 			$state = $this->state( $mode );
-			if ( isset( $state['pending'] ) ) {
-				$this->sync( $mode, $state['pending'] && $this->is_enabled(), $state['disconnectKey'] ?? null );
+			if ( isset( $state['disconnectKey'] ) ) {
+				// Earlier versions retained credentials after Disconnect. Purge them on upgrade.
+				$this->options->delete( "monei_agent_registration_{$mode}" );
+				continue;
+			}
+			if ( $this->can_retry( $state ) ) {
+				$this->sync( $mode, $state['pending'] && $this->is_enabled() );
 			}
 		}
+	}
+
+	private function can_retry( array $state ): bool {
+		return isset( $state['disconnectKey'] )
+			|| ( isset( $state['pending'], $state['httpStatus'] ) && self::retryable_status( $state['httpStatus'] ) );
+	}
+
+	private static function retryable_status( int $status ): bool {
+		return 0 === $status || ( $status >= 500 && $status <= 599 );
+	}
+
+	public static function disable_warning(): string {
+		return __( 'Agent sales could not be turned off at MONEI. Revoke the key in the MONEI Dashboard.', 'monei' );
+	}
+
+	public function errors(): array {
+		$messages = array();
+		foreach ( self::MODES as $mode ) {
+			$status = $this->state( $mode )['httpStatus'] ?? null;
+			if ( 400 === $status ) {
+				$messages[] = __( 'MONEI rejected the agent shop registration. Check the storefront address.', 'monei' );
+			} elseif ( 409 === $status ) {
+				$messages[] = __( 'This storefront is registered to another MONEI account. Contact MONEI support.', 'monei' );
+			} elseif ( $status && ! self::retryable_status( $status ) && ! in_array( $status, array( 401, 403 ), true ) ) {
+				$messages[] = __( 'MONEI could not update the agent shop registration.', 'monei' );
+			}
+		}
+		return array_unique( $messages );
 	}
 
 	public function needs_reconnect(): bool {
@@ -121,21 +204,49 @@ class AgentRegistration {
 	public function signing_secret( string $mode ): string {
 		$state = $this->state( $mode );
 		// During a rotation MONEI continues signing with the last registered key.
-		if ( true === ( $state['pending'] ?? null ) && ! empty( $state['signingSecret'] ) ) {
-			return $state['signingSecret'];
-		}
-		return (string) $this->options->get( "monei_{$mode}_signing_secret", '' );
+		return $state['signingSecret'] ?? (string) $this->options->get( "monei_{$mode}_signing_secret", '' );
 	}
 
-	private function sync( string $mode, bool $enabled, ?string $disconnect_key = null ): void {
-		$state       = $this->state( $mode );
-		$key         = $disconnect_key ?? (string) $this->options->get( "monei_{$mode}_apikey", '' );
-		$home        = ( $this->home )();
-		$prefix      = rtrim( (string) parse_url( $home, PHP_URL_PATH ), '/' );
-		$secret      = (string) $this->options->get( "monei_{$mode}_signing_secret", '' );
-		$destination = $enabled ? $prefix : ( $state['installPrefix'] ?? $prefix );
+	private function sync( string $mode, bool $enabled ): void {
+		$state  = $this->state( $mode );
+		$key    = (string) $this->options->get( "monei_{$mode}_apikey", '' );
+		$secret = (string) $this->options->get( "monei_{$mode}_signing_secret", '' );
+		$result = $this->write_registration( $state, $enabled && '' === $secret ? '' : $key, $enabled );
+		$status = $result['status'];
+		$body   = $result['body'];
 
-		$result = '' === $key
+		if ( $result['ok'] ) {
+			$state = array(
+				'agentShopId'   => $body['agentShopId'],
+				'profileUrl'    => $body['profileUrl'],
+				'enabled'       => $enabled,
+				'installPrefix' => $result['prefix'],
+			);
+			if ( $enabled ) {
+				$state['signingSecret'] = $secret;
+			}
+		} else {
+			unset( $state['pending'], $state['disconnectKey'] );
+			$state['httpStatus'] = $status;
+			if ( self::retryable_status( $status ) ) {
+				$state['pending']         = $enabled;
+				$state['mayBeRegistered'] = true;
+				$state['installPrefix']   = $result['prefix'];
+			}
+			if ( ! $enabled ) {
+				unset( $state['signingSecret'] );
+			}
+		}
+		$this->options->set( "monei_agent_registration_{$mode}", $state, false );
+		if ( isset( $state['pending'] ) ) {
+			( $this->schedule )();
+		}
+	}
+
+	private function write_registration( array $state, string $key, bool $enabled ): array {
+		$prefix      = rtrim( (string) wp_parse_url( ( $this->home )(), PHP_URL_PATH ), '/' );
+		$destination = $enabled ? $prefix : ( $state['installPrefix'] ?? $prefix );
+		$result      = '' === $key || ( $enabled && 0 !== strpos( $key, 'mk_' ) )
 			? array(
 				'status' => 401,
 				'body'   => array(),
@@ -156,28 +267,12 @@ class AgentRegistration {
 					),
 				)
 			);
-		$body   = $result['body'];
-
-		if ( 200 === $result['status'] && ( $body['enabled'] ?? null ) === $enabled
-			&& is_string( $body['agentShopId'] ?? null ) && '' !== $body['agentShopId']
-			&& is_string( $body['profileUrl'] ?? null ) ) {
-			$state = array(
-				'agentShopId'   => $body['agentShopId'],
-				'profileUrl'    => $body['profileUrl'],
-				'enabled'       => $enabled,
-				'installPrefix' => $destination,
-				'signingSecret' => $disconnect_key ? '' : $secret,
-			);
-		} else {
-			$state['pending']    = $enabled;
-			$state['httpStatus'] = $result['status'];
-			unset( $state['disconnectKey'] );
-			if ( $disconnect_key ) {
-				// Keep the credential only for the pending remote disable, outside the active credentials.
-				$state['disconnectKey'] = $disconnect_key;
-			}
-			( $this->schedule )();
-		}
-		$this->options->set( "monei_agent_registration_{$mode}", $state, false );
+		$body        = $result['body'];
+		return $result + array(
+			'prefix' => $destination,
+			'ok'     => 200 === $result['status'] && ( $body['enabled'] ?? null ) === $enabled
+				&& is_string( $body['agentShopId'] ?? null ) && '' !== $body['agentShopId']
+				&& is_string( $body['profileUrl'] ?? null ),
+		);
 	}
 }

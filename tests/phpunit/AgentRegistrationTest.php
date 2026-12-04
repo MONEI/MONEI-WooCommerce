@@ -23,6 +23,8 @@ class AgentRegistrationTest extends TestCase {
 		$this->responses = array();
 		$this->requests  = array();
 		$this->scheduled = 0;
+		$GLOBALS['agent_fixture_transients'] = array();
+		$GLOBALS['agent_fixture_ajax']       = false;
 		foreach ( array( 'live', 'test' ) as $mode ) {
 			$this->options->set( "monei_{$mode}_apikey", "mk_{$mode}" );
 			$this->options->set( "monei_{$mode}_signing_secret", self::SECRET );
@@ -63,8 +65,11 @@ class AgentRegistrationTest extends TestCase {
 		$this->assertSame( 1, $this->scheduled );
 
 		$this->responses = array( $this->response( 503 ), $this->response( 200, true ) );
-		$this->registration->retry(); // Admin page load.
+		$this->registration->retry_on_admin_load(); // Admin page load.
 		$this->assertSame( 2, $this->scheduled );
+		$this->registration->retry_on_admin_load();
+		$this->assertSame( 2, $this->scheduled );
+		$this->assertSame( 60, $GLOBALS['agent_fixture_transients']['monei_agent_admin_retry']['ttl'] );
 		$this->assertSame( self::SECRET, $this->registration->signing_secret( 'test' ) );
 		$this->registration->retry(); // WP cron.
 		$this->registration->retry();
@@ -82,7 +87,10 @@ class AgentRegistrationTest extends TestCase {
 		$this->responses[] = $this->response( $status );
 		$this->registration->set_enabled( true );
 		$this->assertTrue( $this->registration->needs_reconnect() );
-		$this->assertSame( 1, $this->scheduled );
+		$this->registration->retry_on_admin_load();
+		$this->registration->retry();
+		$this->assertSame( 0, $this->scheduled );
+		$this->assertCount( 1, $this->requests );
 	}
 
 	public function rejected_statuses(): array {
@@ -98,10 +106,10 @@ class AgentRegistrationTest extends TestCase {
 		$this->assert_put( 3, 'mk_live', false );
 		$this->assertFalse( $this->registration->is_enabled() );
 
-		$this->responses = array( $this->response( 200, true ), $this->response( 200, true ), $this->response( 503 ), $this->response( 200 ), $this->response( 200 ) );
+		$this->responses = array( $this->response( 200, true ), $this->response( 200, true ), $this->response( 503 ), $this->response( 200 ) );
 		$this->registration->set_enabled( true );
 		$this->registration->after_switch( 'live' );
-		$this->registration->disconnect(
+		$disabled = $this->registration->disconnect(
 			array(
 				'test' => 'mk_test',
 				'live' => 'mk_live',
@@ -109,10 +117,91 @@ class AgentRegistrationTest extends TestCase {
 		);
 		$this->assert_put( 6, 'mk_test', false );
 		$this->assert_put( 7, 'mk_live', false );
-		$this->options->delete( 'monei_test_apikey' );
+		$this->assertFalse( $disabled );
 		$this->registration->retry();
-		$this->assert_put( 8, 'mk_test', false );
-		$this->assertArrayNotHasKey( 'disconnectKey', $this->registration->state( 'test' ) );
+		$this->assertCount( 8, $this->requests );
+		$this->assertSame( 0, $this->scheduled );
+		foreach ( array( 'test', 'live' ) as $mode ) {
+			$this->assertSame( array(), $this->registration->state( $mode ) );
+			$this->assertSame( '', $this->registration->signing_secret( $mode ) );
+		}
+	}
+
+	public function test_availability_is_cached_for_an_hour_and_an_explicit_refresh_fetches_fresh_status(): void {
+		$this->responses = array( $this->response( 404 ), $this->response( 200 ) );
+		$this->assertFalse( $this->registration->is_available() );
+		$this->assertSame( 3600, $GLOBALS['agent_fixture_transients']['monei_agent_availability']['ttl'] );
+		$cached = new AgentRegistration( $this->options, fn() => $this->fail( 'Availability should use the transient.' ), 'home_url', fn() => null );
+		$this->assertFalse( $cached->is_available() );
+		$this->registration->clear_availability();
+		$this->assertTrue( $this->registration->is_available() );
+		$this->assertCount( 2, $this->requests );
+	}
+
+	public function test_heartbeat_cannot_retry_registration_but_cron_can_retry_a_transport_failure(): void {
+		$this->responses = array( $this->response( 0 ), $this->response( 200, true ) );
+		$this->registration->set_enabled( true );
+		$GLOBALS['agent_fixture_ajax'] = true;
+		$this->registration->retry_on_admin_load();
+		$this->assertCount( 1, $this->requests );
+		$this->registration->retry();
+		$this->assertTrue( $this->registration->is_registered( 'test' ) );
+		$this->assertCount( 2, $this->requests );
+	}
+
+	/** @dataProvider final_registration_failures */
+	public function test_a_final_registration_error_stays_visible_without_admin_or_cron_retries( int $status ): void {
+		$this->responses[] = $this->response( $status );
+		$this->registration->set_enabled( true );
+		$this->registration->retry_on_admin_load();
+		$this->registration->retry();
+		$this->registration->set_enabled( true );
+		$this->assertCount( 1, $this->requests );
+		$this->assertSame( 0, $this->scheduled );
+		$this->assertCount( 1, $this->registration->errors() );
+	}
+
+	public function final_registration_failures(): array {
+		return array( array( 400 ), array( 409 ) );
+	}
+
+	public function test_replacing_a_connected_key_deregisters_with_the_old_key_and_purges_its_registration(): void {
+		$this->responses = array( $this->response( 200, true ), $this->response( 503 ) );
+		$this->registration->set_enabled( true );
+		$this->options->set( 'monei_test_apikey', 'pk_manual' );
+		$this->assertFalse( $this->registration->retire_mode( 'test', 'mk_test' ) );
+		$this->assert_put( 1, 'mk_test', false );
+		$this->assertFalse( $this->registration->is_registered( 'test' ) );
+		$this->assertSame( array(), $this->registration->state( 'test' ) );
+		$this->assertSame( 0, $this->scheduled );
+	}
+
+	public function test_switching_to_a_previously_disabled_mode_registers_it_when_the_toggle_is_already_on(): void {
+		$this->responses = array(
+			$this->response( 200, true ),
+			$this->response( 200 ),
+			$this->response( 200, true ),
+			$this->response( 200, true ),
+		);
+		$this->registration->set_enabled( true );
+		$this->registration->set_enabled( false );
+		$this->options->set( 'monei_apikey_mode', 'live' );
+		$this->registration->set_enabled( true );
+		$this->options->set( 'monei_apikey_mode', 'test' );
+		$this->registration->set_enabled( true );
+		$this->assert_put( 3, 'mk_test', true );
+		$this->assertTrue( $this->registration->is_registered( 'test' ) );
+	}
+
+	public function test_toggling_off_never_copies_the_signing_secret_even_when_deregistration_fails(): void {
+		$this->responses = array( $this->response( 200, true ), $this->response( 503 ), $this->response( 200 ) );
+		$this->registration->set_enabled( true );
+		$this->assertArrayHasKey( 'signingSecret', $this->registration->state( 'test' ) );
+		$this->registration->set_enabled( false );
+		$this->assertArrayNotHasKey( 'signingSecret', $this->registration->state( 'test' ) );
+		$this->registration->retry();
+		$this->assertArrayNotHasKey( 'signingSecret', $this->registration->state( 'test' ) );
+		$this->assert_put( 2, 'mk_test', false );
 	}
 
 	public function test_sdk_accepts_the_exact_typescript_utf8_v2_vector(): void {

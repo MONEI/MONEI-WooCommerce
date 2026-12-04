@@ -6,10 +6,27 @@ use Generator;
 use WC_Product;
 
 class AgentFeed {
+	private const CACHE = 'monei_agent_feed';
 	private AgentCatalog $catalog;
 
 	public function __construct( AgentCatalog $catalog ) {
 		$this->catalog = $catalog;
+	}
+
+	public function body(): string {
+		$cached = get_transient( self::CACHE );
+		if ( is_string( $cached ) ) {
+			return $cached;
+		}
+		$body = '';
+		foreach ( $this->rows() as $row ) {
+			$line = wp_json_encode( $row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+			if ( false !== $line ) {
+				$body .= $line . "\n";
+			}
+		}
+		set_transient( self::CACHE, $body, MINUTE_IN_SECONDS );
+		return $body;
 	}
 
 	public function rows(): Generator {

@@ -5,6 +5,7 @@ namespace Monei\Services\agent;
 use Monei\ApiException;
 use Monei\Model\CreatePaymentRequest;
 use Monei\Model\PaymentCustomer;
+use Monei\Model\PaymentNextAction;
 use Monei\Model\PaymentPaymentMethodBizumInput;
 use Monei\Model\PaymentPaymentMethodInput;
 use Monei\Services\payment\MoneiPaymentServices;
@@ -96,7 +97,10 @@ class AgentOrder {
 		$metadata = (array) ( $payment['metadata'] ?? array() );
 		$checkout = (string) $order->get_meta( self::CHECKOUT_META, true );
 		$attempt  = $metadata['attempt'] ?? null;
-		$mode     = $order->get_meta( self::MODE_META, true );
+		if ( is_string( $attempt ) && preg_match( '/^[0-9]+\z/', $attempt ) ) {
+			$attempt = filter_var( ltrim( $attempt, '0' ), FILTER_VALIDATE_INT );
+		}
+		$mode = $order->get_meta( self::MODE_META, true );
 		if ( $checkout !== ( $metadata['agentCheckoutId'] ?? null ) || ! is_int( $attempt ) || $attempt < 1
 			|| ( 'live' === $mode ) !== ( $payment['livemode'] ?? null ) ) {
 			return null;
@@ -141,9 +145,6 @@ class AgentOrder {
 		if ( $latest && $request['mode'] !== $latest['mode'] ) {
 			return array( 'error' => 'mode' );
 		}
-		if ( $latest && 'creating' === $latest['state'] && $this->still_creating( $latest ) ) {
-			return self::refusal( 'in_flight', (string) $latest['order_id'] );
-		}
 
 		// The deterministic, private order key also recovers a Woo order saved before the reservation was inserted.
 		$digest    = hash_hmac( 'sha256', $checkout, wp_salt( 'auth' ), true );
@@ -156,12 +157,28 @@ class AgentOrder {
 		if ( $order && $request['mode'] !== $order->get_meta( self::MODE_META, true ) ) {
 			return array( 'error' => 'mode' );
 		}
+		if ( $latest && (int) $latest['attempt'] > $attempt ) {
+			return self::refusal( $order && $order->is_paid() ? 'already_paid' : 'pending_processing', (string) $order_id );
+		}
+		if ( $latest && 'creating' === $latest['state'] && $this->still_creating( $latest ) ) {
+			return self::refusal( 'in_flight', (string) $latest['order_id'] );
+		}
 		if ( ( $this->clock )() >= $request['submitBefore'] ) {
 			$order = $order ?: $this->new_order( $request, $order_key );
 			return self::refusal( 'unknown', (string) $order->get_id() );
 		}
 		if ( $order && $order->is_paid() ) {
 			return self::refusal( 'already_paid', (string) $order->get_id() );
+		}
+		if ( $latest && $order ) {
+			// A duplicate refusal can be replayed for the same attempt if its predecessor has cleared.
+			$prior = (int) $latest['attempt'] === $attempt ? $this->attempts->latest( $checkout, $attempt ) : $latest;
+			if ( $prior ) {
+				$refusal = $this->earlier_payment_refusal( $order, $prior );
+				if ( $refusal ) {
+					return self::refusal( $refusal, (string) $order_id );
+				}
+			}
 		}
 
 		$calculated = $this->catalog->calculate( array( 'orderId' => $order_id ) + $request );
@@ -205,6 +222,37 @@ class AgentOrder {
 			return $this->replay( $this->attempts->find( $checkout, $attempt ), $request['mode'] ) ?? self::refusal( 'unknown', $order_ref );
 		}
 		return array( 'payload' => $payload );
+	}
+
+	private function earlier_payment_refusal( WC_Order $order, array $prior ): ?string {
+		if ( in_array( $prior['state'], array( 'creating', 'unknown', 'blocked' ), true ) ) {
+			return 'pending_processing';
+		}
+
+		$result = json_decode( (string) $prior['result'], true );
+		$id     = $result['paymentId'] ?? null;
+		if ( ! $id ) {
+			return 'create_failed' === ( $result['error'] ?? null ) ? null : 'pending_processing';
+		}
+
+		try {
+			$this->payments->set_order( $order );
+			$payment = $this->payments->get_payment( $id );
+		} catch ( Throwable $e ) {
+			return 'pending_processing';
+		}
+		$status = (string) $payment->getStatus();
+		if ( in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED', 'PAID_OUT' ), true ) ) {
+			return 'already_paid';
+		}
+		if ( in_array( $status, array( 'FAILED', 'CANCELED', 'EXPIRED', 'REFUNDED', 'PARTIALLY_REFUNDED' ), true ) ) {
+			return null;
+		}
+		// Payments-service permits replacement of an unconfirmed PENDING payment.
+		if ( 'PENDING' === $status && PaymentNextAction::TYPE_CONFIRM === $payment->getNextAction()?->getType() ) {
+			return null;
+		}
+		return 'pending_processing';
 	}
 
 	private function new_order( array $request, string $order_key ): WC_Order {

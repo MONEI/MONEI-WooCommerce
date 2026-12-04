@@ -180,16 +180,37 @@ class WC_Monei_IPN {
 			return;
 		}
 
-		$agent_order = null;
-		$attempt     = null;
 		if ( $order->get_meta( AgentOrder::CHECKOUT_META, true ) ) {
 			$agent_order = ContainerProvider::getContainer()->get( AgentOrder::class );
 			$attempt     = $agent_order->callback_attempt( $order, $payload );
-			if ( ! $attempt || ( $order->is_paid() && $monei_id !== $order->get_meta( '_payment_order_number_monei', true ) ) ) {
+			if ( ! $attempt ) {
 				return;
 			}
 			$agent_order->remember_callback( $attempt, $payload );
-			if ( $failed && (int) $attempt['attempt'] !== (int) $order->get_meta( AgentOrder::ATTEMPT_META, true ) ) {
+			$winning_id = $order->get_meta( '_payment_order_number_monei', true );
+			if ( $order->is_paid() && ( $monei_id !== $winning_id || in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED', 'PENDING', 'EXPIRED' ), true ) ) ) {
+				if ( 'SUCCEEDED' === $status && $monei_id !== $winning_id ) {
+					$order->add_order_note(
+						sprintf(
+							/* translators: %s: MONEI payment ID. */
+							__( 'An additional MONEI payment (%s) succeeded on this paid order. Review for a possible duplicate charge and refund.', 'monei' ),
+							$monei_id
+						)
+					);
+				}
+				return;
+			}
+			if ( (int) $attempt['attempt'] !== (int) $order->get_meta( AgentOrder::ATTEMPT_META, true ) ) {
+				if ( in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true ) ) {
+					$order->add_order_note(
+						sprintf(
+							/* translators: %s: MONEI payment ID. */
+							__( 'MONEI payment %s succeeded or was authorized for an earlier checkout attempt. Review it against the current order before fulfillment.', 'monei' ),
+							$monei_id
+						)
+					);
+					$order->update_status( 'on-hold' );
+				}
 				return;
 			}
 		}

@@ -28,14 +28,7 @@ class AgentRoutes {
 		add_action( 'woocommerce_api_' . self::ORDER, fn() => $this->signed_route( 'agent.order' ) );
 		add_action( 'woocommerce_api_' . self::FEED, array( $this, 'feed' ) );
 		add_action( AgentRegistration::RETRY_HOOK, array( $this->registration, 'retry' ) );
-		add_action(
-			'admin_init',
-			function () {
-				if ( current_user_can( 'manage_woocommerce' ) ) {
-					$this->registration->retry();
-				}
-			}
-		);
+		add_action( 'admin_init', array( $this->registration, 'retry_on_admin_load' ) );
 	}
 
 	private function signed_route( string $type ): void {
@@ -65,7 +58,7 @@ class AgentRoutes {
 			);
 		}
 		$mode    = $this->registration->mode();
-		$enabled = $this->registration->is_enabled() && ! empty( $this->registration->state( $mode )['enabled'] );
+		$enabled = $this->registration->is_registered( $mode );
 		if ( 'agent.quote' === $type && ( ! $enabled || $mode !== $data['mode'] ) ) {
 			return array(
 				'status' => 404,
@@ -97,11 +90,18 @@ class AgentRoutes {
 			header( 'Allow: GET' );
 			wp_send_json( array( 'error' => 'method' ), 405 );
 		}
-		header( 'Content-Type: application/x-ndjson; charset=UTF-8' );
-		foreach ( $this->feed->rows() as $row ) {
-			echo wp_json_encode( $row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . "\n";
+		$body = $this->feed_body();
+		if ( null === $body ) {
+			wp_send_json( array( 'error' => 'not_found' ), 404 );
 		}
+		header( 'Content-Type: application/x-ndjson; charset=UTF-8' );
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The feed body is already JSON-encoded.
+		echo $body;
 		exit;
+	}
+
+	public function feed_body(): ?string {
+		return $this->registration->is_registered( $this->registration->mode() ) ? $this->feed->body() : null;
 	}
 
 	private static function valid_input( array $data ): bool {

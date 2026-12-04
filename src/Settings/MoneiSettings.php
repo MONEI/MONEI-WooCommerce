@@ -191,10 +191,17 @@ class MoneiSettings extends WC_Settings_Page {
 			}
 		);
 		WC_Admin_Settings::save_fields( $settings );
+		$registration = $this->container->get( AgentRegistration::class );
+		$registration->clear_availability();
+		$keys_after = $connect->api_keys();
+		foreach ( $keys_before as $mode => $old_key ) {
+			if ( 0 === strpos( $old_key, 'mk_' ) && $old_key !== $keys_after[ $mode ]
+				&& ! $registration->retire_mode( $mode, $old_key ) ) {
+				WC_Admin_Settings::add_error( AgentRegistration::disable_warning() );
+			}
+		}
 		$connect->forget_secrets_of_changed_keys( $keys_before );
 		$this->apiKeyService->update_keys();
-
-		$registration = $this->container->get( AgentRegistration::class );
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified the settings form nonce.
 		if ( ! $changed && isset( $_POST['monei_agent_settings_present'] ) && $registration->is_available() ) {
 			$registration->set_enabled( isset( $_POST['monei_agent_enabled'] ) );
@@ -206,6 +213,15 @@ class MoneiSettings extends WC_Settings_Page {
 
 	private function render_agent_settings(): void {
 		$registration = $this->container->get( AgentRegistration::class );
+		if ( isset( $_GET['monei_agent_refresh'] ) && current_user_can( 'manage_woocommerce' )
+			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['monei_agent_refresh'] ) ), 'monei_agent_refresh' ) ) {
+			$registration->clear_availability();
+		}
+		$refresh_url = wp_nonce_url( ConnectHandler::settings_url(), 'monei_agent_refresh', 'monei_agent_refresh' );
+		echo '<p><a href="' . esc_url( $refresh_url ) . '">' . esc_html__( 'Refresh AI agent availability', 'monei' ) . '</a></p>';
+		foreach ( $registration->errors() as $error ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html( $error ) . '</p></div>';
+		}
 		if ( ! $registration->is_available() ) {
 			return;
 		}
@@ -221,7 +237,7 @@ class MoneiSettings extends WC_Settings_Page {
 		<?php if ( $registration->needs_reconnect() ) : ?>
 			<p class="notice notice-warning inline"><?php esc_html_e( 'Reconnect with MONEI', 'monei' ); ?></p>
 		<?php endif; ?>
-		<?php if ( $registration->is_enabled() && ! empty( $state['enabled'] ) ) : ?>
+		<?php if ( $registration->is_registered( $registration->mode() ) ) : ?>
 			<p><a href="<?php echo esc_url( $state['profileUrl'] ); ?>"><?php esc_html_e( 'Agent shop profile', 'monei' ); ?></a></p>
 			<p><a href="<?php echo esc_url( AgentRoutes::feed_url() ); ?>"><?php esc_html_e( 'OpenAI product feed', 'monei' ); ?></a></p>
 		<?php endif; ?>

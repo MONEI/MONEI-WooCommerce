@@ -66,9 +66,12 @@ class AgentAttempts {
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
-	public function latest( string $checkout ): ?array {
+	public function latest( string $checkout, ?int $before = null ): ?array {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Plugin-owned table with the current site prefix.
-		return $this->db->get_row( $this->db->prepare( "SELECT * FROM {$this->table} WHERE checkout_id = %s ORDER BY attempt DESC LIMIT 1", $checkout ), ARRAY_A );
+		$query = null === $before
+			? $this->db->prepare( "SELECT * FROM {$this->table} WHERE checkout_id = %s ORDER BY attempt DESC LIMIT 1", $checkout )
+			: $this->db->prepare( "SELECT * FROM {$this->table} WHERE checkout_id = %s AND attempt < %d ORDER BY attempt DESC LIMIT 1", $checkout, $before );
+		return $this->db->get_row( $query, ARRAY_A );
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 

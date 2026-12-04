@@ -188,14 +188,14 @@ class ConnectHandler {
 			wp_die( esc_html__( 'You are not allowed to disconnect MONEI.', 'monei' ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( 'monei_disconnect', '_monei_disconnect_nonce' );
-		$connect = self::connect_service();
-		self::agent_registration()->disconnect( $connect->api_keys() );
+		$connect        = self::connect_service();
+		$agent_disabled = self::agent_registration()->disconnect( $connect->api_keys() );
 		$connect->disconnect();
-		update_option(
-			self::MESSAGES_OPTION,
-			array( __( 'MONEI disconnected. The keys stay active until you revoke them in the MONEI Dashboard.', 'monei' ) ),
-			false
-		);
+		$messages = array( __( 'MONEI disconnected. The keys stay active until you revoke them in the MONEI Dashboard.', 'monei' ) );
+		if ( ! $agent_disabled ) {
+			$messages[] = AgentRegistration::disable_warning();
+		}
+		update_option( self::MESSAGES_OPTION, $messages, false );
 		wp_safe_redirect( self::settings_url() );
 		exit;
 	}

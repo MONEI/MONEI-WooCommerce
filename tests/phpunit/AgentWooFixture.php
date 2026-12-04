@@ -6,6 +6,8 @@
 
 namespace {
 	define( 'MONEI_GATEWAY_ID', 'monei' );
+	define( 'MINUTE_IN_SECONDS', 60 );
+	define( 'HOUR_IN_SECONDS', 3600 );
 
 	class WC_Order {
 		public static array $orders = array();
@@ -16,6 +18,7 @@ namespace {
 		private string $key = '';
 		private array $addresses = array();
 		private array $meta = array();
+		public array $notes = array();
 		private array $items = array();
 		private string $status = 'pending';
 		private float $total = 0;
@@ -48,7 +51,7 @@ namespace {
 		public function payment_complete() {
 			$this->set_status( 'processing' );
 		}
-		public function add_order_note( $note ) {}
+		public function add_order_note( $note ) { $this->notes[] = $note; }
 		public function set_address( $value, $type ) { $this->addresses[ $type ] = $value; }
 		public function get_address( $type ) { return $this->addresses[ $type ]; }
 		public function set_billing_first_name( $name ) { $this->addresses['billing']['first_name'] = $name; }
@@ -145,6 +148,19 @@ namespace {
 	function __( $message, $domain ) { return $message; }
 	function add_action( $hook, $callback, $priority = 10, $accepted_args = 1 ) { $GLOBALS['agent_fixture_hooks'][ $hook ] = $callback; }
 	function wp_json_encode( $data, $flags = 0, $depth = 512 ) { return json_encode( $data, $flags, $depth ); }
+	function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
+	function get_transient( $key ) { return $GLOBALS['agent_fixture_transients'][ $key ]['value'] ?? false; }
+	function set_transient( $key, $value, $expiration = 0 ) {
+		$GLOBALS['agent_fixture_transients'][ $key ] = array( 'value' => $value, 'ttl' => $expiration );
+		return true;
+	}
+	function delete_transient( $key ) {
+		unset( $GLOBALS['agent_fixture_transients'][ $key ] );
+		return true;
+	}
+	function wp_doing_ajax() { return $GLOBALS['agent_fixture_ajax'] ?? false; }
+	function current_user_can( $capability, ...$args ) { return 'manage_woocommerce' === $capability; }
+
 	function wp_salt( $type ) { return 'unit-test-only'; }
 	function is_email( $email ) { return filter_var( $email, FILTER_VALIDATE_EMAIL ); }
 	function wc_clean( $value ) { return trim( $value ); }
