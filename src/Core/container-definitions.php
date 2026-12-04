@@ -21,6 +21,7 @@ use Monei\Repositories\PaymentMethodsRepository;
 use Monei\Services\agent\AgentAttempts;
 use Monei\Services\agent\AgentCatalog;
 use Monei\Services\agent\AgentFeed;
+use Monei\Services\agent\AgentLock;
 use Monei\Services\agent\AgentOrder;
 use Monei\Services\agent\AgentRegistration;
 use Monei\Services\agent\AgentRoutes;
@@ -108,7 +109,8 @@ return array(
 		$c->get( YithSubscriptionPluginHandler::class )
 	),
 
-	AgentRegistration::class                => fn() => new AgentRegistration(
+	AgentLock::class                        => fn() => new AgentLock( $GLOBALS['wpdb'] ),
+	AgentRegistration::class                => fn( Container $c ) => new AgentRegistration(
 		new WpOptionStore(),
 		array( AgentRegistration::class, 'wordpress_request' ),
 		'home_url',
@@ -116,18 +118,19 @@ return array(
 			if ( ! wp_next_scheduled( AgentRegistration::RETRY_HOOK ) ) {
 				wp_schedule_single_event( time() + MINUTE_IN_SECONDS, AgentRegistration::RETRY_HOOK );
 			}
-		}
+		},
+		$c->get( AgentLock::class )
 	),
 	AgentSignature::class                   => fn( Container $c ) => new AgentSignature( $c->get( AgentRegistration::class ), 'time' ),
 	AgentCatalog::class                     => fn() => new AgentCatalog(),
-	AgentAttempts::class                    => fn() => new AgentAttempts( $GLOBALS['wpdb'] ),
+	AgentAttempts::class                    => fn( Container $c ) => new AgentAttempts( $GLOBALS['wpdb'], $c->get( AgentLock::class ) ),
 	AgentOrder::class                       => fn( Container $c ) => new AgentOrder(
 		$c->get( AgentAttempts::class ),
 		$c->get( AgentCatalog::class ),
 		$c->get( MoneiPaymentServices::class ),
 		'time'
 	),
-	AgentFeed::class                        => fn( Container $c ) => new AgentFeed( $c->get( AgentCatalog::class ) ),
+	AgentFeed::class                        => fn( Container $c ) => new AgentFeed( $c->get( AgentCatalog::class ), $c->get( AgentLock::class ) ),
 	AgentRoutes::class                      => fn( Container $c ) => new AgentRoutes(
 		$c->get( AgentRegistration::class ),
 		$c->get( AgentSignature::class ),

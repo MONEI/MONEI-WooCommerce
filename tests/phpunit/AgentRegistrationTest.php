@@ -3,6 +3,7 @@
 namespace Monei\Tests;
 
 use Monei\Services\agent\AgentRegistration;
+use Monei\Services\agent\AgentLock;
 use Monei\Services\agent\AgentSignature;
 use Monei\Services\ApiKeyService;
 use Monei\Services\sdk\MoneiSdkClientFactory;
@@ -11,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 class AgentRegistrationTest extends TestCase {
 	private MemoryOptionStore $options;
 	private AgentRegistration $registration;
+	private AgentLock $lock;
 	private array $responses;
 	private array $requests;
 	private int $scheduled;
@@ -23,6 +25,8 @@ class AgentRegistrationTest extends TestCase {
 		$this->responses = array();
 		$this->requests  = array();
 		$this->scheduled = 0;
+		$this->lock = $this->createMock( AgentLock::class );
+		$this->lock->method( 'run' )->willReturnCallback( fn( $name, $work ) => $work() );
 		$GLOBALS['agent_fixture_transients'] = array();
 		$GLOBALS['agent_fixture_ajax']       = false;
 		foreach ( array( 'live', 'test' ) as $mode ) {
@@ -33,12 +37,14 @@ class AgentRegistrationTest extends TestCase {
 			$this->options,
 			function ( $path, $args ) {
 				$this->requests[] = array( $path, $args );
-				return array_shift( $this->responses );
+				$response = array_shift( $this->responses );
+				return is_callable( $response ) ? $response() : $response;
 			},
 			fn() => 'https://store.example/shop/path/',
 			function () {
 				++$this->scheduled;
-			}
+			},
+			$this->lock
 		);
 	}
 
@@ -131,7 +137,7 @@ class AgentRegistrationTest extends TestCase {
 		$this->responses = array( $this->response( 404 ), $this->response( 200 ) );
 		$this->assertFalse( $this->registration->is_available() );
 		$this->assertSame( 3600, $GLOBALS['agent_fixture_transients']['monei_agent_availability']['ttl'] );
-		$cached = new AgentRegistration( $this->options, fn() => $this->fail( 'Availability should use the transient.' ), 'home_url', fn() => null );
+		$cached = new AgentRegistration( $this->options, fn() => $this->fail( 'Availability should use the transient.' ), 'home_url', fn() => null, $this->lock );
 		$this->assertFalse( $cached->is_available() );
 		$this->registration->clear_availability();
 		$this->assertTrue( $this->registration->is_available() );
@@ -169,11 +175,47 @@ class AgentRegistrationTest extends TestCase {
 		$this->responses = array( $this->response( 200, true ), $this->response( 503 ) );
 		$this->registration->set_enabled( true );
 		$this->options->set( 'monei_test_apikey', 'pk_manual' );
-		$this->assertFalse( $this->registration->retire_mode( 'test', 'mk_test' ) );
+		$this->assertFalse( $this->registration->retire_mode( 'test', 'mk_test', true ) );
 		$this->assert_put( 1, 'mk_test', false );
 		$this->assertFalse( $this->registration->is_registered( 'test' ) );
-		$this->assertSame( array(), $this->registration->state( 'test' ) );
+		$this->assertSame( array( 'httpStatus' => 401 ), $this->registration->state( 'test' ) );
+		$this->assertTrue( $this->registration->needs_reconnect() );
 		$this->assertSame( 0, $this->scheduled );
+	}
+
+	public function test_opt_out_does_not_depend_on_availability_and_retries_deregistration(): void {
+		$this->responses = array( $this->response( 200, true ), $this->response( 503 ), $this->response( 200 ) );
+		$this->registration->set_enabled( true );
+		$this->registration->save_toggle( false );
+		$this->assertFalse( $this->registration->is_enabled() );
+		$this->assertSame( 1, $this->scheduled );
+		$this->assert_put( 1, 'mk_test', false );
+		$this->registration->retry();
+		$this->assert_put( 2, 'mk_test', false );
+	}
+
+	public function test_rate_limiting_does_not_permanently_stop_registration(): void {
+		$this->responses = array( $this->response( 429 ), $this->response( 200, true ) );
+		$this->registration->set_enabled( true );
+		$this->assertSame( 1, $this->scheduled );
+		$this->registration->retry();
+		$this->assertTrue( $this->registration->is_registered( 'test' ) );
+	}
+
+	public function test_disconnect_cannot_restore_a_secret_from_a_late_enable_response(): void {
+		$this->responses = array(
+			function () {
+				$this->assertTrue( $this->registration->disconnect( array( 'test' => 'mk_test', 'live' => 'mk_live' ) ) );
+				$this->options->delete( 'monei_test_apikey' );
+				return $this->response( 200, true );
+			},
+			$this->response( 200 ),
+		);
+		$this->registration->set_enabled( true );
+		$this->assertSame( array(), $this->registration->state( 'test' ) );
+		$this->assertSame( '', $this->registration->signing_secret( 'test' ) );
+		$this->assertFalse( $this->registration->is_enabled() );
+		$this->assert_put( 1, 'mk_test', false );
 	}
 
 	public function test_switching_to_a_previously_disabled_mode_registers_it_when_the_toggle_is_already_on(): void {

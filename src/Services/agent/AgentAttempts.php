@@ -10,10 +10,12 @@ class AgentAttempts {
 
 	private wpdb $db;
 	private string $table;
+	private AgentLock $lock;
 
-	public function __construct( wpdb $db ) {
+	public function __construct( wpdb $db, AgentLock $lock ) {
 		$this->db    = $db;
 		$this->table = $db->prefix . 'monei_agent_attempts';
+		$this->lock  = $lock;
 	}
 
 	public function install(): void {
@@ -47,17 +49,7 @@ class AgentAttempts {
 	 * The database reservation stays held after this lock is released and while the SDK request runs.
 	 */
 	public function with_lock( string $checkout, callable $work ) {
-		$lock = hash( 'sha256', DB_NAME . ':' . $this->table . ':' . $checkout );
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Locks and attempt state must be read from the database.
-		if ( '1' !== (string) $this->db->get_var( $this->db->prepare( 'SELECT GET_LOCK(%s, 4)', $lock ) ) ) {
-			throw new RuntimeException( 'Cannot lock the MONEI agent order.' );
-		}
-		try {
-			return $work();
-		} finally {
-			$this->db->get_var( $this->db->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
-		}
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return $this->lock->run( $this->table . ':' . $checkout, $work );
 	}
 
 	public function find( string $checkout, int $attempt ): ?array {

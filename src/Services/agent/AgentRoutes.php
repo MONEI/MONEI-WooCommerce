@@ -92,7 +92,11 @@ class AgentRoutes {
 		}
 		$body = $this->feed_body();
 		if ( null === $body ) {
-			wp_send_json( array( 'error' => 'not_found' ), 404 );
+			if ( ! $this->registration->is_registered( $this->registration->mode() ) ) {
+				wp_send_json( array( 'error' => 'not_found' ), 404 );
+			}
+			header( 'Retry-After: 1' );
+			wp_send_json( array( 'error' => 'unavailable' ), 503 );
 		}
 		header( 'Content-Type: application/x-ndjson; charset=UTF-8' );
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The feed body is already JSON-encoded.

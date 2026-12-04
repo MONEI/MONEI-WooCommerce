@@ -110,7 +110,7 @@ class ConnectWiringTest extends TestCase {
 		$body       = $this->method( self::IPN, 'handle_valid_ipn' );
 		$authorized = substr( $body, (int) strpos( $body, 'if(\'AUTHORIZED\'===$status){' ) );
 		$succeeded  = substr( $body, (int) strpos( $body, 'if(\'SUCCEEDED\'===$status){' ) );
-		$check      = 'if($this->hold_on_amount_mismatch($order,$amount)){return;}';
+		$check      = 'if(!$is_agent&&$this->hold_on_amount_mismatch($order,$amount)){return;}';
 
 		$this->assertStringStartsWith( 'if(\'AUTHORIZED\'===$status){' . $check, $authorized );
 		$this->assertStringStartsWith( 'if(\'SUCCEEDED\'===$status){' . $check, $succeeded );

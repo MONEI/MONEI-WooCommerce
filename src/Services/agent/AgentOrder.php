@@ -2,6 +2,7 @@
 
 namespace Monei\Services\agent;
 
+use Automattic\WooCommerce\Checkout\Helpers\ReserveStockException;
 use Monei\ApiException;
 use Monei\Model\CreatePaymentRequest;
 use Monei\Model\PaymentCustomer;
@@ -17,6 +18,7 @@ class AgentOrder {
 	public const CHECKOUT_META = '_monei_agent_checkout_id';
 	public const MODE_META     = '_monei_agent_mode';
 	public const ATTEMPT_META  = '_monei_agent_attempt';
+	public const REVIEW_META   = '_monei_agent_payment_review';
 
 	private const CREATE_WINDOW = 40;
 
@@ -34,18 +36,14 @@ class AgentOrder {
 	}
 
 	public function submit( array $request, string $mode, bool $enabled ): array {
-		if ( $mode !== $request['mode'] ) {
-			return array( 'error' => 'mode' );
-		}
-
 		$this->attempts->install();
 		$checkout = $request['agentCheckoutId'];
 		$attempt  = $request['attempt'];
-		$existing = $this->replay( $this->attempts->find( $checkout, $attempt ), $mode );
+		$existing = $this->replay( $this->attempts->find( $checkout, $attempt ), $request['mode'] );
 		if ( $existing ) {
 			return $existing;
 		}
-		if ( ! $enabled ) {
+		if ( ! $enabled || $mode !== $request['mode'] ) {
 			return array( 'error' => 'mode' );
 		}
 		$prepared = $this->attempts->with_lock( $checkout, fn() => $this->prepare( $request ) );
@@ -57,12 +55,14 @@ class AgentOrder {
 		$order_ref = $payload->getOrderId();
 		if ( ( $this->clock )() >= $request['submitBefore'] ) {
 			$result = self::refusal( 'unknown', $order_ref );
-			$this->attempts->finish( $checkout, $attempt, 'unknown', $result );
+			$this->finish_and_release_stock( $checkout, $attempt, 'unknown', $result, $order_ref );
 			return $result;
 		}
+		$release_stock = false;
 		try {
-			$payment = $this->payments->create_payment( $payload, $mode );
-			$result  = $payment->getId()
+			$payment       = $this->payments->create_payment( $payload, $mode );
+			$release_stock = self::releases_stock( (string) $payment->getStatus() );
+			$result        = $payment->getId()
 				? array(
 					'paymentId' => $payment->getId(),
 					'amount'    => $payment->getAmount(),
@@ -82,12 +82,33 @@ class AgentOrder {
 		} elseif ( in_array( $result['error'] ?? null, array( 'already_paid', 'pending_processing' ), true ) ) {
 			$state = 'blocked';
 		}
-		$this->attempts->finish( $checkout, $attempt, $state, $result );
+		if ( $release_stock || 'create_failed' === ( $result['error'] ?? null ) ) {
+			$this->finish_and_release_stock( $checkout, $attempt, $state, $result, $order_ref );
+		} else {
+			$this->attempts->finish( $checkout, $attempt, $state, $result );
+		}
 		// A fast IPN can settle a payment before the create response reaches us.
 		$stored = $this->attempts->find( $checkout, $attempt );
 		return 'finished' === ( $stored['state'] ?? null )
 			? $this->replay( $stored, $mode )
 			: $this->order_details( $result );
+	}
+
+	public static function releases_stock( string $status ): bool {
+		return in_array( $status, array( 'FAILED', 'CANCELED', 'EXPIRED' ), true );
+	}
+
+	private function finish_and_release_stock( string $checkout, int $attempt, string $state, array $result, string $order_ref ): void {
+		$this->attempts->with_lock(
+			$checkout,
+			function () use ( $checkout, $attempt, $state, $result, $order_ref ) {
+				$record = $this->attempts->find( $checkout, $attempt );
+				if ( 'creating' === ( $record['state'] ?? null ) ) {
+					$this->attempts->finish( $checkout, $attempt, $state, $result );
+					wc_release_stock_for_order( (int) $order_ref );
+				}
+			}
+		);
 	}
 
 	/**
@@ -157,6 +178,9 @@ class AgentOrder {
 		if ( $order && $request['mode'] !== $order->get_meta( self::MODE_META, true ) ) {
 			return array( 'error' => 'mode' );
 		}
+		if ( $order && $order->get_meta( self::REVIEW_META, true ) && ! $order->is_paid() ) {
+			return self::refusal( 'pending_processing', (string) $order_id );
+		}
 		if ( $latest && (int) $latest['attempt'] > $attempt ) {
 			return self::refusal( $order && $order->is_paid() ? 'already_paid' : 'pending_processing', (string) $order_id );
 		}
@@ -211,6 +235,14 @@ class AgentOrder {
 		if ( $now >= $request['submitBefore'] ) {
 			return self::refusal( 'unknown', $order_ref );
 		}
+		try {
+			wc_reserve_stock_for_order( $order );
+		} catch ( ReserveStockException $e ) {
+			return array(
+				'error'   => 'out_of_stock',
+				'message' => $e->getMessage(),
+			);
+		}
 		$values = array(
 			'order_id'   => $order->get_id(),
 			'mode'       => $request['mode'],
@@ -219,6 +251,7 @@ class AgentOrder {
 			'started_at' => $now,
 		);
 		if ( ! $this->attempts->reserve( $checkout, $attempt, $values, null !== $record ) ) {
+			wc_release_stock_for_order( $order );
 			return $this->replay( $this->attempts->find( $checkout, $attempt ), $request['mode'] ) ?? self::refusal( 'unknown', $order_ref );
 		}
 		return array( 'payload' => $payload );

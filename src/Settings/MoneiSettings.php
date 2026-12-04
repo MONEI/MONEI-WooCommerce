@@ -196,15 +196,15 @@ class MoneiSettings extends WC_Settings_Page {
 		$keys_after = $connect->api_keys();
 		foreach ( $keys_before as $mode => $old_key ) {
 			if ( 0 === strpos( $old_key, 'mk_' ) && $old_key !== $keys_after[ $mode ]
-				&& ! $registration->retire_mode( $mode, $old_key ) ) {
+				&& ! $registration->retire_mode( $mode, $old_key, true ) ) {
 				WC_Admin_Settings::add_error( AgentRegistration::disable_warning() );
 			}
 		}
 		$connect->forget_secrets_of_changed_keys( $keys_before );
 		$this->apiKeyService->update_keys();
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- WooCommerce verified the settings form nonce.
-		if ( ! $changed && isset( $_POST['monei_agent_settings_present'] ) && $registration->is_available() ) {
-			$registration->set_enabled( isset( $_POST['monei_agent_enabled'] ) );
+		if ( isset( $_POST['monei_agent_settings_present'] ) && ( ! $changed || ! isset( $_POST['monei_agent_enabled'] ) ) ) {
+			$registration->save_toggle( isset( $_POST['monei_agent_enabled'] ) );
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		// A saved key is the merchant's fix; make the next request try it.

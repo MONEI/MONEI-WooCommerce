@@ -3,10 +3,12 @@
 namespace Monei\Services\agent;
 
 use Monei\Services\express\ExpressCheckoutAjaxHandler;
+use WC_Cart;
 use WC_Order;
 use WC_Order_Item_Product;
 use WC_Order_Item_Shipping;
 use WC_Product;
+use WC_Session_Handler;
 
 class AgentCatalog {
 	public function product( string $id ): ?WC_Product {
@@ -38,6 +40,10 @@ class AgentCatalog {
 	public static function minor( $amount, string $currency ): int {
 		// JOD is MONEI's three-decimal currency.
 		return 'JOD' === $currency ? (int) round( (float) $amount * 1000 ) : ExpressCheckoutAjaxHandler::to_minor_units( $amount, $currency );
+	}
+
+	public static function decimals( string $currency ): int {
+		return 'JOD' === $currency ? 3 : ( 1 === self::minor( 1, $currency ) ? 0 : 2 );
 	}
 
 	public static function address( array $address ): array {
@@ -87,7 +93,7 @@ class AgentCatalog {
 		$items            = array();
 		$stock_quantities = array();
 		$shipping_items   = array();
-		$can_ship         = wc_shipping_enabled() && wc_get_shipping_method_count( true ) > 0;
+		$cart_items       = array();
 		foreach ( $quantities as $id => $quantity ) {
 			$product = $this->product( (string) $id );
 			if ( ! $product ) {
@@ -121,15 +127,16 @@ class AgentCatalog {
 			$item->set_subtotal( $subtotal );
 			$item->set_total( $subtotal );
 			$order->add_item( $item );
-			if ( $product->needs_shipping() && $can_ship ) {
-				$shipping_items[ $id ] = array(
-					'data'          => $product,
-					'product_id'    => $product->get_parent_id() ?: $product->get_id(),
-					'variation_id'  => $product->get_parent_id() ? $product->get_id() : 0,
-					'quantity'      => $quantity,
-					'line_total'    => $subtotal,
-					'line_subtotal' => $subtotal,
-				);
+			$cart_items[ $id ] = array(
+				'data'          => $product,
+				'product_id'    => $product->get_parent_id() ?: $product->get_id(),
+				'variation_id'  => $product->get_parent_id() ? $product->get_id() : 0,
+				'quantity'      => $quantity,
+				'line_total'    => $subtotal,
+				'line_subtotal' => $subtotal,
+			);
+			if ( $product->needs_shipping() ) {
+				$shipping_items[ $id ] = $cart_items[ $id ];
 			}
 		}
 
@@ -138,9 +145,11 @@ class AgentCatalog {
 		$shipping_cost  = 0;
 		$price_decimals = wc_get_price_decimals();
 		$selected       = $request['selectedShipping'] ?? '';
-		if ( $shipping_items && '' !== $shipping_address['country'] ) {
-			$cost    = array_sum( array_column( $shipping_items, 'line_total' ) );
-			$package = WC()->shipping()->calculate_shipping_for_package(
+		if ( $shipping_items && '' !== $shipping_address['country'] && wc_shipping_enabled() && wc_get_shipping_method_count( true ) > 0 ) {
+			$cost  = array_sum( array_column( $shipping_items, 'line_total' ) );
+			$rates = $this->shipping_rates(
+				$order,
+				$cart_items,
 				array(
 					'contents'        => $shipping_items,
 					'contents_cost'   => $cost,
@@ -150,7 +159,6 @@ class AgentCatalog {
 					'destination'     => $shipping_address + array( 'address' => $shipping_address['address_1'] ),
 				)
 			);
-			$rates   = $package['rates'] ?? array();
 			foreach ( $rates as $rate ) {
 				$amount     = self::minor( round( (float) $rate->get_cost(), $price_decimals ), $currency );
 				$shipping[] = array(
@@ -225,5 +233,33 @@ class AgentCatalog {
 				'messages'        => $messages,
 			),
 		);
+	}
+
+	private function shipping_rates( WC_Order $order, array $items, array $package ): array {
+		$woo     = WC();
+		$cart    = $woo->cart;
+		$session = $woo->session;
+		// Avoid WC_Cart's session hooks. The signed basket is local to this calculation.
+		$basket = new class() extends WC_Cart {
+			public function __construct() {}
+
+			public function get_cart() {
+				return $this->get_cart_contents();
+			}
+		};
+		$order->calculate_taxes();
+		$subtotal = array_sum( array_column( $items, 'line_subtotal' ) );
+		$basket->set_cart_contents( $items );
+		$basket->set_subtotal( $subtotal );
+		$basket->set_subtotal_tax( (float) $order->get_cart_tax() );
+		$package['cart_subtotal'] = $basket->get_displayed_subtotal();
+		$woo->cart                = $basket;
+		$woo->session             = new WC_Session_Handler();
+		try {
+			return $woo->shipping()->calculate_shipping_for_package( $package )['rates'] ?? array();
+		} finally {
+			$woo->cart    = $cart;
+			$woo->session = $session;
+		}
 	}
 }

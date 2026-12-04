@@ -15,6 +15,7 @@ class AgentRegistration {
 	private const ADMIN_RETRY_CACHE  = 'monei_agent_admin_retry';
 
 	private OptionStore $options;
+	private AgentLock $lock;
 	private ?bool $available = null;
 
 	/** @var callable(string, array): array{status: int, body: array} */
@@ -24,11 +25,12 @@ class AgentRegistration {
 	/** @var callable(): void */
 	private $schedule;
 
-	public function __construct( OptionStore $options, callable $request, callable $home, callable $schedule ) {
+	public function __construct( OptionStore $options, callable $request, callable $home, callable $schedule, AgentLock $lock ) {
 		$this->options  = $options;
 		$this->request  = $request;
 		$this->home     = $home;
 		$this->schedule = $schedule;
+		$this->lock     = $lock;
 	}
 
 	public static function wordpress_request( string $path, array $args ): array {
@@ -100,6 +102,15 @@ class AgentRegistration {
 		}
 	}
 
+	/**
+	 * An explicit opt-out must apply even when the form's availability check is stale.
+	 */
+	public function save_toggle( bool $enabled ): void {
+		if ( ! $enabled || $this->is_available() ) {
+			$this->set_enabled( $enabled );
+		}
+	}
+
 	public function after_switch( string $mode ): void {
 		if ( $this->is_enabled() ) {
 			$this->sync( $mode, true );
@@ -120,16 +131,34 @@ class AgentRegistration {
 		return $disabled;
 	}
 
-	public function retire_mode( string $mode, string $key ): bool {
-		$state = $this->state( $mode );
+	public function retire_mode( string $mode, string $key, bool $replacement = false ): bool {
+		$name = "monei_agent_registration_{$mode}";
+		try {
+			$state = $this->with_mode_lock(
+				$mode,
+				function () use ( $mode, $name, $replacement ) {
+					$state = $this->state( $mode );
+					$this->options->delete( $name );
+					if ( $replacement && $this->is_enabled() ) {
+						$this->options->set( $name, array( 'httpStatus' => 401 ), false );
+					}
+					return $state;
+				}
+			);
+		} catch ( Throwable $e ) {
+			// A lock failure cannot leave a local copy of a retired signing secret.
+			$this->options->delete( $name );
+			if ( $replacement && $this->is_enabled() ) {
+				$this->options->set( $name, array( 'httpStatus' => 401 ), false );
+			}
+			return false;
+		}
 		try {
 			// A legacy pending Disconnect may still have the key used for its one disable call.
 			$key = $key ?: ( $state['disconnectKey'] ?? '' );
 			return ! $this->may_be_registered( $state ) || $this->write_registration( $state, $key, false )['ok'];
 		} catch ( Throwable $e ) {
 			return false;
-		} finally {
-			$this->options->delete( "monei_agent_registration_{$mode}" );
 		}
 	}
 
@@ -170,7 +199,7 @@ class AgentRegistration {
 	}
 
 	private static function retryable_status( int $status ): bool {
-		return 0 === $status || ( $status >= 500 && $status <= 599 );
+		return 0 === $status || 429 === $status || ( $status >= 500 && $status <= 599 );
 	}
 
 	public static function disable_warning(): string {
@@ -208,12 +237,31 @@ class AgentRegistration {
 	}
 
 	private function sync( string $mode, bool $enabled ): void {
-		$state  = $this->state( $mode );
-		$key    = (string) $this->options->get( "monei_{$mode}_apikey", '' );
-		$secret = (string) $this->options->get( "monei_{$mode}_signing_secret", '' );
-		$result = $this->write_registration( $state, $enabled && '' === $secret ? '' : $key, $enabled );
-		$status = $result['status'];
-		$body   = $result['body'];
+		$name       = "monei_agent_registration_{$mode}";
+		$key_option = "monei_{$mode}_apikey";
+		$generation = wp_generate_uuid4();
+		$operation  = $this->with_mode_lock(
+			$mode,
+			function () use ( $name, $key_option, $mode, $generation, $enabled ) {
+				if ( $enabled !== $this->is_enabled() ) {
+					return null;
+				}
+				$state = $this->state( $mode );
+				$this->options->set( $name, array( 'generation' => $generation ) + $state, false );
+				return array(
+					$state,
+					(string) $this->options->get( $key_option, '' ),
+					(string) $this->options->get( "monei_{$mode}_signing_secret", '' ),
+				);
+			}
+		);
+		if ( null === $operation ) {
+			return;
+		}
+		list( $state, $key, $secret ) = $operation;
+		$result                       = $this->write_registration( $state, $enabled && '' === $secret ? '' : $key, $enabled );
+		$status                       = $result['status'];
+		$body                         = $result['body'];
 
 		if ( $result['ok'] ) {
 			$state = array(
@@ -226,7 +274,7 @@ class AgentRegistration {
 				$state['signingSecret'] = $secret;
 			}
 		} else {
-			unset( $state['pending'], $state['disconnectKey'] );
+			unset( $state['pending'], $state['disconnectKey'], $state['generation'] );
 			$state['httpStatus'] = $status;
 			if ( self::retryable_status( $status ) ) {
 				$state['pending']         = $enabled;
@@ -237,10 +285,46 @@ class AgentRegistration {
 				unset( $state['signingSecret'] );
 			}
 		}
-		$this->options->set( "monei_agent_registration_{$mode}", $state, false );
-		if ( isset( $state['pending'] ) ) {
+		$publication = $this->with_mode_lock(
+			$mode,
+			function () use ( $mode, $name, $key_option, $generation, $key, $enabled, $state ) {
+				$current = $this->state( $mode );
+				$wanted  = $this->is_enabled();
+				if ( ( $current['generation'] ?? null ) !== $generation || $enabled !== $wanted
+					|| $key !== $this->options->get( $key_option, '' ) ) {
+					return $wanted && ! in_array( $current['httpStatus'] ?? null, array( 401, 403 ), true ) ? 'superseded' : 'retired';
+				}
+				$this->options->set( $name, $state, false );
+				return 'saved';
+			}
+		);
+		if ( 'retired' === $publication && $enabled && ( $result['ok'] || self::retryable_status( $status ) ) ) {
+			// The enable may have reached MONEI after Disconnect already cleared the local state.
+			$this->with_mode_lock(
+				$mode,
+				function () use ( $mode, $key, $result ) {
+					if ( ! $this->is_enabled() || in_array( $this->state( $mode )['httpStatus'] ?? null, array( 401, 403 ), true ) ) {
+						$this->write_registration( array( 'installPrefix' => $result['prefix'] ), $key, false );
+					}
+				}
+			);
+		}
+		if ( 'saved' === $publication && isset( $state['pending'] ) ) {
 			( $this->schedule )();
 		}
+	}
+
+	private function with_mode_lock( string $mode, callable $work ) {
+		return $this->lock->run(
+			'registration:' . get_current_blog_id() . ':' . $mode,
+			function () use ( $mode, $work ) {
+				// Reads on either side of the HTTP call can cross another PHP worker's save.
+				foreach ( array( 'alloptions', 'notoptions', self::ENABLED_OPTION, "monei_agent_registration_{$mode}", "monei_{$mode}_apikey", "monei_{$mode}_signing_secret" ) as $option ) {
+					wp_cache_delete( $option, 'options' );
+				}
+				return $work();
+			}
+		);
 	}
 
 	private function write_registration( array $state, string $key, bool $enabled ): array {

@@ -3,30 +3,53 @@
 namespace Monei\Services\agent;
 
 use Generator;
+use RuntimeException;
 use WC_Product;
 
 class AgentFeed {
 	private const CACHE = 'monei_agent_feed';
+	private const STALE = 'monei_agent_feed_stale';
 	private AgentCatalog $catalog;
+	private AgentLock $lock;
 
-	public function __construct( AgentCatalog $catalog ) {
+	public function __construct( AgentCatalog $catalog, AgentLock $lock ) {
 		$this->catalog = $catalog;
+		$this->lock    = $lock;
 	}
 
-	public function body(): string {
+	public function body(): ?string {
 		$cached = get_transient( self::CACHE );
 		if ( is_string( $cached ) ) {
 			return $cached;
 		}
-		$body = '';
-		foreach ( $this->rows() as $row ) {
-			$line = wp_json_encode( $row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
-			if ( false !== $line ) {
-				$body .= $line . "\n";
-			}
+		try {
+			return $this->lock->run(
+				'feed:' . get_current_blog_id(),
+				function () {
+					wp_cache_delete( 'notoptions', 'options' );
+					wp_cache_delete( '_transient_' . self::CACHE, 'options' );
+					wp_cache_delete( '_transient_timeout_' . self::CACHE, 'options' );
+					$cached = get_transient( self::CACHE );
+					if ( is_string( $cached ) ) {
+						return $cached;
+					}
+					$body = '';
+					foreach ( $this->rows() as $row ) {
+						$line = wp_json_encode( $row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+						if ( false !== $line ) {
+							$body .= $line . "\n";
+						}
+					}
+					set_transient( self::STALE, $body, 5 * MINUTE_IN_SECONDS );
+					set_transient( self::CACHE, $body, MINUTE_IN_SECONDS );
+					return $body;
+				},
+				0
+			);
+		} catch ( RuntimeException $e ) {
+			$stale = get_transient( self::STALE );
+			return is_string( $stale ) ? $stale : null;
 		}
-		set_transient( self::CACHE, $body, MINUTE_IN_SECONDS );
-		return $body;
 	}
 
 	public function rows(): Generator {
@@ -75,7 +98,7 @@ class AgentFeed {
 					'url'              => $url,
 					'image_url'        => $image,
 					'availability'     => $this->availability( $item ),
-					'price'            => number_format( (float) wc_get_price_to_display( $item ), 2, '.', '' ) . ' ' . $currency,
+					'price'            => number_format( (float) wc_get_price_to_display( $item ), AgentCatalog::decimals( $currency ), '.', '' ) . ' ' . $currency,
 					'target_countries' => array_keys( $item->needs_shipping() && wc_shipping_enabled() ? $countries->get_shipping_countries() : $countries->get_allowed_countries() ),
 					'store_country'    => $countries->get_base_country(),
 				);

@@ -3,6 +3,7 @@
 use Monei\Core\ContainerProvider;
 use Monei\ApiException;
 use Monei\Services\agent\AgentAttempts;
+use Monei\Services\agent\AgentCatalog;
 use Monei\Services\agent\AgentOrder;
 use Monei\Services\agent\AgentRoutes;
 use Monei\Services\CallbackVerifier;
@@ -180,7 +181,8 @@ class WC_Monei_IPN {
 			return;
 		}
 
-		if ( $order->get_meta( AgentOrder::CHECKOUT_META, true ) ) {
+		$is_agent = (bool) $order->get_meta( AgentOrder::CHECKOUT_META, true );
+		if ( $is_agent ) {
 			$agent_order = ContainerProvider::getContainer()->get( AgentOrder::class );
 			$attempt     = $agent_order->callback_attempt( $order, $payload );
 			if ( ! $attempt ) {
@@ -202,15 +204,43 @@ class WC_Monei_IPN {
 			}
 			if ( (int) $attempt['attempt'] !== (int) $order->get_meta( AgentOrder::ATTEMPT_META, true ) ) {
 				if ( in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true ) ) {
-					$order->add_order_note(
+					$this->hold_agent_order(
+						$order,
 						sprintf(
 							/* translators: %s: MONEI payment ID. */
 							__( 'MONEI payment %s succeeded or was authorized for an earlier checkout attempt. Review it against the current order before fulfillment.', 'monei' ),
 							$monei_id
 						)
 					);
-					$order->update_status( 'on-hold' );
 				}
+				return;
+			}
+			if ( AgentOrder::releases_stock( $status ) ) {
+				wc_release_stock_for_order( $order );
+			}
+			if ( $order->get_meta( AgentOrder::REVIEW_META, true ) ) {
+				if ( in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true ) ) {
+					$order->add_order_note(
+						sprintf(
+							/* translators: %s: MONEI payment ID. */
+							__( 'MONEI payment %s received while the order is held for review. Review the payments before fulfillment.', 'monei' ),
+							$monei_id
+						)
+					);
+				}
+				return;
+			}
+			if ( in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true )
+				&& ( $order->get_currency() !== $attempt['currency']
+					|| AgentCatalog::minor( $order->get_total(), $order->get_currency() ) !== (int) $attempt['amount'] ) ) {
+				$this->hold_agent_order(
+					$order,
+					sprintf(
+						/* translators: %s: MONEI payment ID. */
+						__( 'MONEI payment %s differs from the current order total or currency. Review it before fulfillment.', 'monei' ),
+						$monei_id
+					)
+				);
 				return;
 			}
 		}
@@ -243,7 +273,10 @@ class WC_Monei_IPN {
 			$order_note .= __( 'MONEI Transaction id: ', 'monei' ) . $monei_id . '. <br><br>';
 			$order_note .= __( 'MONEI Status Message: ', 'monei' ) . $status_message;
 			$order->add_order_note( $order_note );
-			$order->update_status( 'on-hold', __( 'Payment pending confirmation', 'monei' ) );
+			// WooCommerce reduces stock and releases the reservation on an on-hold transition.
+			if ( ! $is_agent ) {
+				$order->update_status( 'on-hold', __( 'Payment pending confirmation', 'monei' ) );
+			}
 			return;
 		}
 
@@ -273,7 +306,7 @@ class WC_Monei_IPN {
 		}
 
 		if ( 'AUTHORIZED' === $status ) {
-			if ( $this->hold_on_amount_mismatch( $order, $amount ) ) {
+			if ( ! $is_agent && $this->hold_on_amount_mismatch( $order, $amount ) ) {
 				return;
 			}
 			// We save is a non captured order.
@@ -288,7 +321,7 @@ class WC_Monei_IPN {
 		}
 
 		if ( 'SUCCEEDED' === $status ) {
-			if ( $this->hold_on_amount_mismatch( $order, $amount ) ) {
+			if ( ! $is_agent && $this->hold_on_amount_mismatch( $order, $amount ) ) {
 				return;
 			}
 
@@ -330,6 +363,13 @@ class WC_Monei_IPN {
 		}
 	}
 
+	private function hold_agent_order( WC_Order $order, string $note ): void {
+		$order->update_meta_data( AgentOrder::REVIEW_META, 'yes' );
+		$order->save();
+		$order->add_order_note( $note );
+		$order->update_status( 'on-hold' );
+	}
+
 	/**
 	 * If amounts don't match (within 1 cent tolerance), mark order on-hold for manual validation.
 	 * Absolute difference check allows subscription validation (0 EUR + 1 cent) while preventing
@@ -340,10 +380,6 @@ class WC_Monei_IPN {
 	 * @return bool Whether the amounts differ.
 	 */
 	private function hold_on_amount_mismatch( $order, $amount ): bool {
-		if ( $order->get_meta( AgentOrder::CHECKOUT_META, true ) ) {
-			// The exact reserved amount and currency were checked before any payment writes.
-			return false;
-		}
 		$expected_amount = monei_price_format( $order->get_total() );
 		if ( abs( (int) $amount - $expected_amount ) <= 1 ) {
 			return false;

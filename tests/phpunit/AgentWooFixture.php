@@ -4,6 +4,14 @@
  * The database reservation and real price rounding belong to WooCommerce integration testing.
  */
 
+namespace Automattic\WooCommerce\Checkout\Helpers {
+	class ReserveStockException extends \Exception {}
+}
+
+namespace Monei\Services\agent {
+	function wp_cache_delete( $key, $group = '' ) { return true; }
+}
+
 namespace {
 	define( 'MONEI_GATEWAY_ID', 'monei' );
 	define( 'MINUTE_IN_SECONDS', 60 );
@@ -14,6 +22,8 @@ namespace {
 		public static ?float $adjust_saved_total = null;
 		public static string $store_currency = 'EUR';
 		public static array $shipping_rates = array();
+		public static array $stock_holds = array();
+		public static ?float $minimum_shipping_subtotal = null;
 
 		private int $id = 0;
 		private string $key = '';
@@ -87,6 +97,8 @@ namespace {
 			$this->save();
 		}
 		public function get_total() { return $this->total; }
+		public function calculate_taxes() {}
+		public function get_cart_tax() { return $this->get_total_tax(); }
 		public function set_total( $total ) { $this->total = $total; }
 		public static function round_item_subtotal( $value ) { return round( $value ); }
 		public function get_total_tax() {
@@ -150,6 +162,7 @@ namespace {
 		private float $total;
 
 		public function set_product( $product ) { $this->product = $product; }
+		public function get_product() { return $this->product; }
 		public function set_quantity( $quantity ) { $this->quantity = $quantity; }
 		public function set_subtotal( $subtotal ) {}
 		public function set_total( $total ) { $this->total = $total; }
@@ -176,6 +189,18 @@ namespace {
 		public function get_total_tax() { return array_sum( $this->rate->get_taxes() ); }
 	}
 
+	class WC_Cart {
+		private array $contents = array();
+		private float $subtotal = 0;
+		public function set_cart_contents( $items ) { $this->contents = $items; }
+		public function get_cart_contents() { return $this->contents; }
+		public function set_subtotal( $subtotal ) { $this->subtotal = $subtotal; }
+		public function set_subtotal_tax( $tax ) {}
+		public function get_displayed_subtotal() { return $this->subtotal; }
+	}
+
+	class WC_Session_Handler {}
+
 	function home_url( $path = '' ) { return 'https://store.example/shop' . $path; }
 	function __( $message, $domain ) { return $message; }
 	function add_action( $hook, $callback, $priority = 10, $accepted_args = 1 ) { $GLOBALS['agent_fixture_hooks'][ $hook ] = $callback; }
@@ -192,6 +217,8 @@ namespace {
 	}
 	function wp_doing_ajax() { return $GLOBALS['agent_fixture_ajax'] ?? false; }
 	function current_user_can( $capability, ...$args ) { return 'manage_woocommerce' === $capability; }
+	function get_current_blog_id() { return 1; }
+	function wp_generate_uuid4() { return bin2hex( random_bytes( 16 ) ); }
 
 	function wp_salt( $type ) { return 'unit-test-only'; }
 	function is_email( $email ) { return filter_var( $email, FILTER_VALIDATE_EMAIL ); }
@@ -213,6 +240,22 @@ namespace {
 	function wc_shipping_enabled() { return (bool) WC_Order::$shipping_rates; }
 	function wc_get_shipping_method_count( $enabled_only = false ) { return count( WC_Order::$shipping_rates ); }
 	function wc_get_held_stock_quantity( $product, $exclude ) { return 0; }
+	function wc_reserve_stock_for_order( $order ) {
+		$hold = array();
+		foreach ( $order->get_items() as $item ) {
+			$product = $item->get_product();
+			$id = $product->get_stock_managed_by_id();
+			$hold[ $id ] = ( $hold[ $id ] ?? 0 ) + $item->get_quantity();
+			$reserved = array_sum( array_column( array_diff_key( WC_Order::$stock_holds, array( $order->get_id() => true ) ), $id ) );
+			if ( ! $product->has_enough_stock( $reserved + $hold[ $id ] ) ) {
+				throw new \Automattic\WooCommerce\Checkout\Helpers\ReserveStockException( 'No stock remaining' );
+			}
+		}
+		WC_Order::$stock_holds[ $order->get_id() ] = $hold;
+	}
+	function wc_release_stock_for_order( $order ) {
+		unset( WC_Order::$stock_holds[ $order instanceof WC_Order ? $order->get_id() : (int) $order ] );
+	}
 	function wc_get_product( $id ) { return WC_Product::$products[ $id ] ?? false; }
 	function wc_get_products( $args ) { return array_filter( WC_Product::$products, fn( $item ) => $item->is_type( $args['type'] ) ); }
 	function wc_get_price_excluding_tax( $product, $args ) { return $product->get_price() * $args['qty']; }
@@ -231,10 +274,14 @@ namespace {
 		};
 	}
 	function WC() {
-		return new class() {
+		return $GLOBALS['agent_fixture_woo'] ??= new class() {
 			public $countries;
+			public $cart;
+			public $session;
 
 			public function __construct() {
+				$this->cart = new WC_Cart();
+				$this->session = new WC_Session_Handler();
 				$this->countries = new class() {
 					public function get_allowed_countries() { return array( 'ES' => 'Spain' ); }
 					public function get_shipping_countries() { return $this->get_allowed_countries(); }
@@ -245,6 +292,9 @@ namespace {
 			public function shipping() {
 				return new class() {
 					public function calculate_shipping_for_package( $package = array(), $package_key = 0 ) {
+						if ( null !== WC_Order::$minimum_shipping_subtotal && WC()->cart->get_displayed_subtotal() < WC_Order::$minimum_shipping_subtotal ) {
+							return $package + array( 'rates' => array() );
+						}
 						return $package + array( 'rates' => WC_Order::$shipping_rates );
 					}
 				};
