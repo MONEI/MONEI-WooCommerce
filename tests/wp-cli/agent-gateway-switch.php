@@ -92,16 +92,16 @@ foreach ( $options as $name => $value ) {
 
 $fails = array();
 try {
-	$answers  = json_decode(
-		(string) WP_CLI::runcommand(
-			'eval-file ' . escapeshellarg( __FILE__ ) . ' dispatch',
-			array(
-				'launch' => true,
-				'return' => true,
-			)
-		),
-		true
+	// With exit_error, a failed child would halt this process before `finally` restores the options.
+	$child    = WP_CLI::runcommand(
+		'eval-file ' . escapeshellarg( __FILE__ ) . ' dispatch',
+		array(
+			'launch'     => true,
+			'return'     => 'all',
+			'exit_error' => false,
+		)
 	);
+	$answers  = json_decode( $child->stdout, true );
 	$expected = array(
 		// Contract v1.2, "Example answers": `method_unavailable`, with no new order and no reservation.
 		'bizum' => array(
@@ -118,7 +118,10 @@ try {
 			'attempts' => 0,
 		),
 	);
-	foreach ( $expected as $name => $answer ) {
+	if ( 0 !== $child->return_code ) {
+		$fails[] = 'the dispatch process failed: ' . trim( $child->stderr );
+	}
+	foreach ( $fails ? array() : $expected as $name => $answer ) {
 		if ( ( $answers[ $name ] ?? null ) !== $answer ) {
 			$fails[] = "$name answers " . wp_json_encode( $answers[ $name ] ?? null );
 		}
