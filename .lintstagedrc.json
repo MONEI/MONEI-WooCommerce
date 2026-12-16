@@ -1,5 +1,9 @@
 {
-	"*.php": [ "composer phpcbf --", "composer phpstan --" ],
+	"!(AgentContractTest).php": [ "composer phpcbf --", "composer phpstan --" ],
+	"AgentContractTest.php": [
+		"composer phpcbf --",
+		"composer phpstan -- tests/phpunit/AgentWooFixture.php"
+	],
 	"*.{js,jsx}": [ "wp-scripts lint-js --fix", "wp-scripts format" ],
 	"*.{css,scss}": [ "wp-scripts lint-style --fix", "wp-scripts format" ],
 	"*.{json,yml,yaml,md}": [ "wp-scripts format" ]

@@ -3,11 +3,14 @@
 namespace Monei\Services\agent;
 
 use RuntimeException;
+use WC_Monei_Logger;
 
 class AgentRoutes {
 	public const QUOTE = 'monei_agent_quote';
 	public const ORDER = 'monei_agent_order';
 	public const FEED  = 'monei_agent_feed';
+	// Contract "Product feed": the path ends with `.jsonl.gz`, or OpenAI Business Hub refuses the URL.
+	private const FEED_FILE = 'monei-agent-feed.jsonl.gz';
 
 	private AgentRegistration $registration;
 	private AgentSignature $signature;
@@ -27,6 +30,7 @@ class AgentRoutes {
 		add_action( 'woocommerce_api_' . self::QUOTE, fn() => $this->signed_route( 'agent.quote' ) );
 		add_action( 'woocommerce_api_' . self::ORDER, fn() => $this->signed_route( 'agent.order' ) );
 		add_action( 'woocommerce_api_' . self::FEED, array( $this, 'feed' ) );
+		add_action( 'parse_request', array( $this, 'feed_on_path' ), 0 );
 		add_action( AgentRegistration::RETRY_HOOK, array( $this->registration, 'retry' ) );
 		add_action( 'admin_init', array( $this->registration, 'retry_on_admin_load' ) );
 	}
@@ -81,27 +85,126 @@ class AgentRoutes {
 		);
 	}
 
+	/**
+	 * Plain permalinks have no rewrite to the bare path, so the settings link shows the `index.php` fallback.
+	 */
 	public static function feed_url(): string {
-		return home_url( '/?wc-api=' . self::FEED );
+		global $wp_rewrite;
+		$pretty = $wp_rewrite->using_permalinks() && ! $wp_rewrite->using_index_permalinks();
+		return home_url( '/' . ( $pretty ? '' : 'index.php/' ) . self::FEED_FILE );
+	}
+
+	private static function is_feed_path( string $request_uri, string $home_url ): bool {
+		$home = rtrim( (string) wp_parse_url( $home_url, PHP_URL_PATH ), '/' );
+		$path = explode( '?', $request_uri, 2 )[0];
+		return in_array( $path, array( $home . '/' . self::FEED_FILE, $home . '/index.php/' . self::FEED_FILE ), true );
+	}
+
+	public function feed_on_path(): void {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared exactly with two fixed paths, never output.
+		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+		if ( is_string( $request_uri ) && self::is_feed_path( $request_uri, home_url() ) ) {
+			$this->feed();
+		}
 	}
 
 	public function feed(): void {
-		if ( 'GET' !== sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) {
-			header( 'Allow: GET' );
-			wp_send_json( array( 'error' => 'method' ), 405 );
+		// The removal loop below stops at the topmost buffer it cannot remove, so any such buffer stays.
+		$unremovable = self::find_unremovable_buffer( ob_get_status( true ) );
+		if ( null !== $unremovable ) {
+			WC_Monei_Logger::logError( sprintf( 'MONEI agent feed: the output buffer "%s" cannot be removed, so the feed answers 503.', $unremovable ) );
 		}
+		$response = $this->feed_response( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ), $unremovable );
+		// phpcs:ignore WordPress.PHP.IniSet.Risky -- A compressed stream would gzip the gzip file again.
+		ini_set( 'zlib.output_compression', '0' );
+		// The `wc-api` alias runs inside a WooCommerce output buffer.
+		// ob_end_clean() on a buffer started without the removable flag sends a notice into the body, so stop there.
+		while ( ob_get_level() > 0 && ( ob_get_status()['flags'] & PHP_OUTPUT_HANDLER_REMOVABLE ) ) {
+			ob_end_clean();
+		}
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		header_remove( 'Content-Encoding' );
+		// The alias got nocache_headers(), which a 200 must not keep beside its public Cache-Control.
+		header_remove( 'Expires' );
+		header_remove( 'Pragma' );
+		status_header( $response['status'] );
+		foreach ( $response['headers'] as $name => $value ) {
+			header( $name . ': ' . $value );
+		}
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The gzip bytes or a JSON-encoded error.
+		echo $response['body'];
+		exit;
+	}
+
+	/**
+	 * @param string|null $unremovable_buffer The handler name of an output buffer the answer must pass through.
+	 * @return array{status: int, headers: array<string, string>, body: string} HEAD gets the GET headers and no body.
+	 */
+	public function feed_response( string $method, ?string $unremovable_buffer = null ): array {
+		$response = 'GET' === $method || 'HEAD' === $method
+			? $this->feed_get()
+			: self::feed_refusal( 405, 'method', array( 'Allow' => 'GET, HEAD' ) );
+		if ( null !== $unremovable_buffer ) {
+			// The buffer can change the bytes: the gzip file could reach the client compressed again or cut by its byte count.
+			if ( 200 === $response['status'] ) {
+				$response = self::feed_refusal( 503, 'unavailable', array( 'Retry-After' => '3600' ) );
+			}
+			unset( $response['headers']['Content-Length'] );
+		}
+		if ( 'HEAD' === $method ) {
+			$response['body'] = '';
+		}
+		return $response;
+	}
+
+	private function feed_get(): array {
 		$body = $this->feed_body();
 		if ( null === $body ) {
-			if ( ! $this->registration->is_registered( $this->registration->mode() ) ) {
-				wp_send_json( array( 'error' => 'not_found' ), 404 );
-			}
-			header( 'Retry-After: 1' );
-			wp_send_json( array( 'error' => 'unavailable' ), 503 );
+			return $this->registration->is_registered( $this->registration->mode() )
+				? self::feed_refusal( 503, 'unavailable', array( 'Retry-After' => '1' ) )
+				: self::feed_refusal( 404, 'not_found' );
 		}
-		header( 'Content-Type: application/x-ndjson; charset=UTF-8' );
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The feed body is already JSON-encoded.
-		echo $body;
-		exit;
+		$gzip = gzencode( $body );
+		if ( false === $gzip ) {
+			return self::feed_refusal( 503, 'unavailable', array( 'Retry-After' => '1' ) );
+		}
+		return array(
+			'status'  => 200,
+			'headers' => array(
+				'Content-Type'   => 'application/gzip',
+				'Content-Length' => (string) strlen( $gzip ),
+				'Cache-Control'  => 'public, max-age=60',
+			),
+			'body'    => $gzip,
+		);
+	}
+
+	private static function feed_refusal( int $status, string $error, array $headers = array() ): array {
+		$body = (string) wp_json_encode( array( 'error' => $error ) );
+		return array(
+			'status'  => $status,
+			'headers' => $headers + array(
+				'Content-Type'   => 'application/json; charset=UTF-8',
+				'Content-Length' => (string) strlen( $body ),
+				'Cache-Control'  => 'no-store',
+			),
+			'body'    => $body,
+		);
+	}
+
+	/**
+	 * @param array<int, array{name?: string, flags?: int}> $levels ob_get_status( true ), outermost first.
+	 * @return string|null The handler name of the topmost buffer that cannot be removed.
+	 */
+	public static function find_unremovable_buffer( array $levels ): ?string {
+		foreach ( array_reverse( $levels ) as $level ) {
+			if ( ! ( ( $level['flags'] ?? 0 ) & PHP_OUTPUT_HANDLER_REMOVABLE ) ) {
+				return (string) ( $level['name'] ?? '' );
+			}
+		}
+		return null;
 	}
 
 	public function feed_body(): ?string {

@@ -20,6 +20,8 @@ namespace {
 	class WC_Order {
 		public static array $orders = array();
 		public static ?float $adjust_saved_total = null;
+		/** Runs when a saved order recalculates its totals, as a slow WooCommerce save would let time pass. */
+		public static ?\Closure $on_saved_totals = null;
 		public static string $store_currency = 'EUR';
 		public static array $shipping_rates = array();
 		public static array $stock_holds = array();
@@ -27,6 +29,8 @@ namespace {
 		public static int $orphan_tax_saves = 0;
 		public static bool $display_prices_with_tax = false;
 		public static bool $shipping_enabled = true;
+		/** @var array<string, string> The merchant's `enabled` setting of each gateway. */
+		public static array $gateways = array();
 
 		private int $id = 0;
 		private string $key = '';
@@ -98,6 +102,9 @@ namespace {
 			$this->total = round( $net + $this->get_shipping_total() + $this->get_total_tax(), wc_get_price_decimals() );
 			if ( $this->id ) {
 				$this->total += self::$adjust_saved_total ?? 0;
+				if ( self::$on_saved_totals ) {
+					( self::$on_saved_totals )();
+				}
 			}
 			$this->save();
 		}
@@ -140,6 +147,7 @@ namespace {
 				'stock'    => 5,
 				'children' => array(),
 				'parent'   => 0,
+				'name'     => 'Item ' . $id,
 			);
 			self::$products[ $id ] = $this;
 		}
@@ -151,7 +159,7 @@ namespace {
 		public function is_visible() { return $this->data['visible']; }
 		public function password() { return $this->data['password']; }
 		public function is_purchasable() { return null !== $this->data['price']; }
-		public function get_name() { return 'Item ' . $this->id; }
+		public function get_name() { return $this->data['name']; }
 		public function get_description() { return 'Description of ' . $this->get_name(); }
 		public function get_short_description() { return ''; }
 		public function get_image_id() { return $this->id; }
@@ -187,19 +195,34 @@ namespace {
 		public function get_variation_id() { return $this->product->is_type( 'variation' ) ? $this->product->get_id() : 0; }
 	}
 
+	/** The argument order of WooCommerce's own constructor. */
 	class WC_Shipping_Rate {
-		public function get_id() { return 'flat_rate:1'; }
-		public function get_label() { return 'Standard delivery'; }
-		public function get_cost() { return 5.00; }
-		public function get_taxes() { return array( 1 => 1.05 ); }
+		public function __construct(
+			private string $id = 'flat_rate:1',
+			private string $label = 'Standard delivery',
+			private float $cost = 5.00,
+			private array $taxes = array( 1 => 1.05 ),
+			private string $method_id = 'flat_rate',
+			private int $instance_id = 1
+		) {}
+		public function get_id() { return $this->id; }
+		public function get_label() { return $this->label; }
+		public function get_cost() { return $this->cost; }
+		public function get_taxes() { return $this->taxes; }
+		public function get_method_id() { return $this->method_id; }
+		public function get_instance_id() { return $this->instance_id; }
 	}
 
+	/** Like WooCommerce, the item keeps the rate's method, instance and label (as its name). */
 	class WC_Order_Item_Shipping {
 		private WC_Shipping_Rate $rate;
 
 		public function set_shipping_rate( $rate ) { $this->rate = $rate; }
 		public function get_total() { return $this->rate->get_cost(); }
 		public function get_total_tax() { return array_sum( $this->rate->get_taxes() ); }
+		public function get_method_id() { return $this->rate->get_method_id(); }
+		public function get_instance_id() { return $this->rate->get_instance_id(); }
+		public function get_name() { return $this->rate->get_label(); }
 	}
 
 	class WC_Cart {
@@ -215,9 +238,20 @@ namespace {
 
 	class WC_Session_Handler {}
 
-	function home_url( $path = '' ) { return 'https://store.example/shop' . $path; }
+	class WP_Rewrite {
+		public $permalink_structure = '';
+
+		public function using_permalinks() { return ! empty( $this->permalink_structure ); }
+		public function using_index_permalinks() { return (bool) preg_match( '#^/*index.php#', $this->permalink_structure ); }
+	}
+
+	function home_url( $path = '' ) { return ( $GLOBALS['agent_fixture_home'] ?? 'https://store.example/shop' ) . $path; }
+	function wp_unslash( $value ) { return is_string( $value ) ? stripslashes( $value ) : $value; }
 	function __( $message, $domain ) { return $message; }
-	function add_action( $hook, $callback, $priority = 10, $accepted_args = 1 ) { $GLOBALS['agent_fixture_hooks'][ $hook ] = $callback; }
+	function add_action( $hook, $callback, $priority = 10, $accepted_args = 1 ) {
+		$GLOBALS['agent_fixture_hooks'][ $hook ]           = $callback;
+		$GLOBALS['agent_fixture_hook_priorities'][ $hook ] = $priority;
+	}
 	function wp_json_encode( $data, $flags = 0, $depth = 512 ) { return json_encode( $data, $flags, $depth ); }
 	function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
 	function get_transient( $key ) { return $GLOBALS['agent_fixture_transients'][ $key ]['value'] ?? false; }
@@ -321,6 +355,14 @@ namespace {
 					public function get_allowed_countries() { return array( 'ES' => 'Spain' ); }
 					public function get_shipping_countries() { return $this->get_allowed_countries(); }
 					public function get_base_country() { return 'ES'; }
+				};
+			}
+
+			public function payment_gateways() {
+				return new class() {
+					public function payment_gateways() {
+						return array_map( fn( $enabled ) => (object) array( 'enabled' => $enabled ), WC_Order::$gateways );
+					}
 				};
 			}
 

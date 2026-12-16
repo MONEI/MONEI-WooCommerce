@@ -103,6 +103,12 @@ This plugin is using [MONEI API](https://docs.monei.com/api/) to process payment
 
 By using this plugin you agree with MONEI [Terms of Service](https://monei.com/legal-notice/) and [Privacy Policy](https://monei.com/privacy-policy/)
 
+== Frequently Asked Questions ==
+
+= Which product feed URL do I give to OpenAI? =
+
+Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends with `.jsonl.gz`. The old URL `?wc-api=monei_agent_feed` still works, but it is deprecated. Agent sales support EUR, USD, GBP, CHF, SEK, DKK and PLN.
+
 == Screenshots ==
 
 1. Apple Pay, Bizum, PayPal, credit Card
