@@ -138,21 +138,24 @@ class AgentFeed {
 		// One minor-unit comparison, not is_on_sale(): pricing plugins and the scheduled-sale cron can disagree with the charged price.
 		$active       = (float) wc_get_price_to_display( $item );
 		$regular      = (float) wc_get_price_to_display( $item, array( 'price' => $item->get_regular_price() ) );
-		$active_minor = AgentCatalog::minor( $active, $currency );
+		$active_minor  = AgentCatalog::minor( $active, $currency );
+		$regular_minor = AgentCatalog::minor( $regular, $currency );
 		if ( $active_minor <= 0 ) {
 			return null;
 		}
-		if ( AgentCatalog::minor( $regular, $currency ) <= $active_minor ) {
-			return array( 'price' => $this->format_price( $active, $currency ) );
+		if ( $regular_minor <= $active_minor ) {
+			return array( 'price' => $this->format_price( $active_minor, $currency ) );
 		}
 		return array(
-			'price'      => $this->format_price( $regular, $currency ),
-			'sale_price' => $this->format_price( $active, $currency ),
+			'price'      => $this->format_price( $regular_minor, $currency ),
+			'sale_price' => $this->format_price( $active_minor, $currency ),
 		);
 	}
 
-	private function format_price( float $amount, string $currency ): string {
-		return number_format( $amount, AgentCatalog::decimals( $currency ), '.', '' ) . ' ' . $currency;
+	// Formats the charged minor units: a float of 1.005 charges 100 cents but number_format() shows 1.01.
+	private function format_price( int $minor, string $currency ): string {
+		$decimals = AgentCatalog::decimals( $currency );
+		return number_format( $minor / ( 10 ** $decimals ), $decimals, '.', '' ) . ' ' . $currency;
 	}
 
 	private function availability( WC_Product $product ): string {

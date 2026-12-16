@@ -581,6 +581,14 @@ class AgentContractTest extends TestCase {
 		$this->assertSame( array(), array_column( $rows, 'sale_price' ) );
 	}
 
+	public function test_feed_prices_are_the_minor_units_the_quote_charges(): void {
+		// 1.005 charges 100 cents; formatting the float would advertise 1.01.
+		new WC_Product( 42, array( 'regular_price' => 1.0051, 'price' => 1.005 ) );
+		$row = iterator_to_array( $this->feed->rows(), false )[0];
+		$this->assertSame( '1.01 EUR', $row['price'] );
+		$this->assertSame( '1.00 EUR', $row['sale_price'] );
+	}
+
 	public function test_feed_rows_carry_the_seller_page_and_the_published_privacy_and_terms_urls(): void {
 		$GLOBALS['agent_fixture_pages'] = array( 'privacy' => array( 3, 'publish' ), 'terms' => array( 7, 'publish' ) );
 		new WC_Product( 43 );
