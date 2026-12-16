@@ -53,6 +53,8 @@ class AgentContractTest extends TestCase {
 	private array $outcomes;
 	private array $payment_states;
 	private int $reserve_delay;
+	/** The AgentRoutes constructor arguments. */
+	private array $route_parts;
 
 	protected function setUp(): void {
 		WC_Order::$orders = array();
@@ -71,7 +73,7 @@ class AgentContractTest extends TestCase {
 		WC_Product::$products = array();
 		$GLOBALS['agent_fixture_hooks'] = array();
 		$GLOBALS['agent_fixture_hook_priorities'] = array();
-		unset( $GLOBALS['wp_rewrite'] );
+		unset( $GLOBALS['wp_rewrite'], $GLOBALS['agent_fixture_home'], $_SERVER['REQUEST_URI'] );
 		$GLOBALS['agent_fixture_transients'] = array();
 		new WC_Product( 42 );
 		$this->now      = 1796040000;
@@ -142,13 +144,14 @@ class AgentContractTest extends TestCase {
 		$catalog      = new AgentCatalog();
 		$this->orders = new AgentOrder( $attempts, $catalog, $this->payments, fn() => $this->now );
 		$this->feed   = new AgentFeed( $catalog, $lock );
-		$this->routes = new AgentRoutes(
+		$this->route_parts = array(
 			$registration,
 			new AgentSignature( $registration, fn() => $this->now ),
 			$catalog,
 			$this->orders,
-			$this->feed
+			$this->feed,
 		);
+		$this->routes      = new AgentRoutes( ...$this->route_parts );
 	}
 
 	public function test_signature_cannot_cross_the_time_route_or_shop_boundary(): void {
@@ -1058,7 +1061,22 @@ class AgentContractTest extends TestCase {
 
 	/** @dataProvider feed_paths */
 	public function test_only_the_two_feed_paths_under_the_home_path_serve_the_feed( string $request_uri, string $home_url, bool $serves ): void {
-		$this->assertSame( $serves, AgentRoutes::is_feed_path( $request_uri, $home_url ) );
+		$GLOBALS['agent_fixture_home'] = $home_url;
+		$this->assertSame( $serves, $this->serves_feed( $request_uri ) );
+	}
+
+	/** Whether `parse_request` serves the feed for the request URI. The real feed() sends and exits. */
+	private function serves_feed( string $request_uri ): bool {
+		$_SERVER['REQUEST_URI'] = $request_uri;
+		$routes = new class( ...$this->route_parts ) extends AgentRoutes {
+			public bool $served = false;
+
+			public function feed(): void {
+				$this->served = true;
+			}
+		};
+		$routes->feed_on_path();
+		return $routes->served;
 	}
 
 	public function test_the_feed_path_is_matched_before_wordpress_routes_the_request(): void {
@@ -1128,7 +1146,7 @@ class AgentContractTest extends TestCase {
 		$GLOBALS['wp_rewrite']                      = new WP_Rewrite();
 		$GLOBALS['wp_rewrite']->permalink_structure = $structure;
 		$this->assertSame( $url, AgentRoutes::feed_url() );
-		$this->assertTrue( AgentRoutes::is_feed_path( (string) parse_url( $url, PHP_URL_PATH ), home_url() ) );
+		$this->assertTrue( $this->serves_feed( (string) parse_url( $url, PHP_URL_PATH ) ) );
 	}
 
 	public static function permalink_structures(): array {

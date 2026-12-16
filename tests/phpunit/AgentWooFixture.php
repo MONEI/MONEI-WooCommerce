@@ -240,7 +240,8 @@ namespace {
 		public function using_index_permalinks() { return (bool) preg_match( '#^/*index.php#', $this->permalink_structure ); }
 	}
 
-	function home_url( $path = '' ) { return 'https://store.example/shop' . $path; }
+	function home_url( $path = '' ) { return ( $GLOBALS['agent_fixture_home'] ?? 'https://store.example/shop' ) . $path; }
+	function wp_unslash( $value ) { return is_string( $value ) ? stripslashes( $value ) : $value; }
 	function __( $message, $domain ) { return $message; }
 	function add_action( $hook, $callback, $priority = 10, $accepted_args = 1 ) {
 		$GLOBALS['agent_fixture_hooks'][ $hook ]           = $callback;

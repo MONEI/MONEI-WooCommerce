@@ -93,7 +93,7 @@ class AgentRoutes {
 		return home_url( '/' . ( $pretty ? '' : 'index.php/' ) . self::FEED_FILE );
 	}
 
-	public static function is_feed_path( string $request_uri, string $home_url ): bool {
+	private static function is_feed_path( string $request_uri, string $home_url ): bool {
 		$home = rtrim( (string) wp_parse_url( $home_url, PHP_URL_PATH ), '/' );
 		$path = explode( '?', $request_uri, 2 )[0];
 		return in_array( $path, array( $home . '/' . self::FEED_FILE, $home . '/index.php/' . self::FEED_FILE ), true );
@@ -112,14 +112,17 @@ class AgentRoutes {
 		// The `wc-api` alias runs inside a WooCommerce output buffer with no-cache headers.
 		// phpcs:ignore WordPress.PHP.IniSet.Risky -- A compressed stream would gzip the gzip file again.
 		ini_set( 'zlib.output_compression', '0' );
-		// A buffer started without the removable flag stays, so the loop runs once per level and never waits for 0.
-		for ( $level = ob_get_level(); $level > 0; $level-- ) {
+		// ob_end_clean() on a buffer started without the removable flag sends a notice into the body, so stop there.
+		while ( ob_get_level() > 0 && ( ob_get_status()['flags'] & PHP_OUTPUT_HANDLER_REMOVABLE ) ) {
 			ob_end_clean();
 		}
 		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 			define( 'DONOTCACHEPAGE', true );
 		}
 		header_remove( 'Content-Encoding' );
+		// The alias got nocache_headers(), which a 200 must not keep beside its public Cache-Control.
+		header_remove( 'Expires' );
+		header_remove( 'Pragma' );
 		status_header( $response['status'] );
 		foreach ( $response['headers'] as $name => $value ) {
 			header( $name . ': ' . $value );
@@ -133,18 +136,25 @@ class AgentRoutes {
 	 * @return array{status: int, headers: array<string, string>, body: string} HEAD gets the GET headers and no body.
 	 */
 	public function feed_response( string $method ): array {
-		if ( 'GET' !== $method && 'HEAD' !== $method ) {
-			return self::feed_refusal( $method, 405, 'method', array( 'Allow' => 'GET, HEAD' ) );
+		$response = 'GET' === $method || 'HEAD' === $method
+			? $this->feed_get()
+			: self::feed_refusal( 405, 'method', array( 'Allow' => 'GET, HEAD' ) );
+		if ( 'HEAD' === $method ) {
+			$response['body'] = '';
 		}
+		return $response;
+	}
+
+	private function feed_get(): array {
 		$body = $this->feed_body();
 		if ( null === $body ) {
 			return $this->registration->is_registered( $this->registration->mode() )
-				? self::feed_refusal( $method, 503, 'unavailable', array( 'Retry-After' => '1' ) )
-				: self::feed_refusal( $method, 404, 'not_found' );
+				? self::feed_refusal( 503, 'unavailable', array( 'Retry-After' => '1' ) )
+				: self::feed_refusal( 404, 'not_found' );
 		}
 		$gzip = gzencode( $body );
 		if ( false === $gzip ) {
-			return self::feed_refusal( $method, 503, 'unavailable', array( 'Retry-After' => '1' ) );
+			return self::feed_refusal( 503, 'unavailable', array( 'Retry-After' => '1' ) );
 		}
 		return array(
 			'status'  => 200,
@@ -153,11 +163,11 @@ class AgentRoutes {
 				'Content-Length' => (string) strlen( $gzip ),
 				'Cache-Control'  => 'public, max-age=60',
 			),
-			'body'    => 'HEAD' === $method ? '' : $gzip,
+			'body'    => $gzip,
 		);
 	}
 
-	private static function feed_refusal( string $method, int $status, string $error, array $headers = array() ): array {
+	private static function feed_refusal( int $status, string $error, array $headers = array() ): array {
 		$body = (string) wp_json_encode( array( 'error' => $error ) );
 		return array(
 			'status'  => $status,
@@ -166,7 +176,7 @@ class AgentRoutes {
 				'Content-Length' => (string) strlen( $body ),
 				'Cache-Control'  => 'no-store',
 			),
-			'body'    => 'HEAD' === $method ? '' : $body,
+			'body'    => $body,
 		);
 	}
 

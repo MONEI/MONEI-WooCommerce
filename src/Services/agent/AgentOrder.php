@@ -462,7 +462,7 @@ class AgentOrder {
 	 */
 	private static function matches_attempt_lines( WC_Order $order, int $attempt ): bool {
 		$stored = (string) $order->get_meta( self::LINES_META . $attempt, true );
-		return '' !== $stored && hash_equals( $stored, self::fingerprint_lines( $order ) );
+		return '' !== $stored && $stored === self::fingerprint_lines( $order );
 	}
 
 	/**
