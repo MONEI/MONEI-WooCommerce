@@ -23,6 +23,7 @@ class AgentOrder {
 	public const REVIEW_META   = '_monei_agent_payment_review';
 	// One key per attempt, so a later rebuild keeps the lines an earlier payment paid for.
 	private const LINES_META = '_monei_agent_lines_';
+	private const NOT_SENT   = 'notSent';
 
 	private const CALLBACK_IGNORE = 'ignore';
 	private const CALLBACK_NOTE   = 'note';
@@ -66,7 +67,7 @@ class AgentOrder {
 		$order_ref = $payload->getOrderId();
 		if ( ( $this->clock )() >= $request['submitBefore'] ) {
 			$result = self::refusal( 'unknown', $order_ref );
-			$this->finish_and_release_stock( $checkout, $attempt, 'unknown', $result + array( 'notSent' => true ), $order_ref );
+			$this->finish_and_release_stock( $checkout, $attempt, 'unknown', $result + array( self::NOT_SENT => true ), $order_ref );
 			return $result;
 		}
 		$release_stock = false;
@@ -163,7 +164,7 @@ class AgentOrder {
 		}
 
 		$winning_id = $order->get_meta( '_payment_order_number_monei', true );
-		if ( $order->is_paid() && ( $id !== $winning_id || in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED', 'PENDING', 'EXPIRED' ), true ) ) ) {
+		if ( $order->is_paid() && ( $id !== $winning_id || $is_success || in_array( $status, array( 'PENDING', 'EXPIRED' ), true ) ) ) {
 			return 'SUCCEEDED' === $status && $id !== $winning_id
 				? self::callback_with_note(
 					self::CALLBACK_NOTE,
@@ -326,13 +327,13 @@ class AgentOrder {
 			}
 		}
 		if ( $order && 'cancelled' === $order->get_status() ) {
-			return self::local_failure( 'order_cancelled' );
+			return self::create_failed( 'order_cancelled', 'order_cancelled' );
 		}
 		if ( ! AgentCatalog::is_supported_currency( $request['currency'] ) ) {
 			return array( 'error' => 'total_changed' );
 		}
 		if ( ! self::is_gateway_enabled( self::gateway_id( $request ) ) ) {
-			return self::local_failure( 'method_unavailable' );
+			return self::create_failed( 'method_unavailable', 'method_unavailable' );
 		}
 		if ( ( $this->clock )() >= $request['submitBefore'] ) {
 			$order = $order ?: $this->new_order( $request, $order_key );
@@ -393,7 +394,7 @@ class AgentOrder {
 
 	private function earlier_payment_refusal( WC_Order $order, array $prior ): ?string {
 		$result = json_decode( (string) $prior['result'], true );
-		if ( ! empty( $result['notSent'] ) ) {
+		if ( ! empty( $result[ self::NOT_SENT ] ) ) {
 			return null;
 		}
 		if ( in_array( $prior['state'], array( 'creating', 'unknown' ), true ) ) {
@@ -545,7 +546,7 @@ class AgentOrder {
 			return self::refusal( $this->still_creating( $record ) ? 'in_flight' : 'unknown', $order_ref );
 		}
 		$result = json_decode( (string) $record['result'], true ) ?: self::refusal( 'unknown', $order_ref );
-		unset( $result['notSent'] );
+		unset( $result[ self::NOT_SENT ] );
 		return $this->order_details( $result );
 	}
 
@@ -586,11 +587,11 @@ class AgentOrder {
 		);
 	}
 
-	private static function local_failure( string $code ): array {
+	private static function create_failed( string $code, string $status_code ): array {
 		return array(
 			'error'      => 'create_failed',
 			'code'       => $code,
-			'statusCode' => $code,
+			'statusCode' => $status_code,
 		);
 	}
 
@@ -610,10 +611,9 @@ class AgentOrder {
 			return self::refusal( 'pending_processing', $order_ref );
 		}
 		// Every other 4xx is final: a throttled or refused request creates no payment.
-		return array(
-			'error'      => 'create_failed',
-			'code'       => is_string( $body['status'] ?? null ) && '' !== $body['status'] ? $body['status'] : (string) $status,
-			'statusCode' => (string) $status,
+		return self::create_failed(
+			is_string( $body['status'] ?? null ) && '' !== $body['status'] ? $body['status'] : (string) $status,
+			(string) $status
 		);
 	}
 }
