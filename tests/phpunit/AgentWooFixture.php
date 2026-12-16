@@ -232,6 +232,13 @@ namespace {
 
 	class WC_Session_Handler {}
 
+	class WP_Rewrite {
+		public $permalink_structure = '';
+
+		public function using_permalinks() { return ! empty( $this->permalink_structure ); }
+		public function using_index_permalinks() { return (bool) preg_match( '#^/*index.php#', $this->permalink_structure ); }
+	}
+
 	function home_url( $path = '' ) { return 'https://store.example/shop' . $path; }
 	function __( $message, $domain ) { return $message; }
 	function add_action( $hook, $callback, $priority = 10, $accepted_args = 1 ) { $GLOBALS['agent_fixture_hooks'][ $hook ] = $callback; }

@@ -8,6 +8,8 @@ class AgentRoutes {
 	public const QUOTE = 'monei_agent_quote';
 	public const ORDER = 'monei_agent_order';
 	public const FEED  = 'monei_agent_feed';
+	// Contract "Product feed": the path ends with `.jsonl.gz`, or OpenAI Business Hub refuses the URL.
+	private const FEED_FILE = 'monei-agent-feed.jsonl.gz';
 
 	private AgentRegistration $registration;
 	private AgentSignature $signature;
@@ -27,6 +29,7 @@ class AgentRoutes {
 		add_action( 'woocommerce_api_' . self::QUOTE, fn() => $this->signed_route( 'agent.quote' ) );
 		add_action( 'woocommerce_api_' . self::ORDER, fn() => $this->signed_route( 'agent.order' ) );
 		add_action( 'woocommerce_api_' . self::FEED, array( $this, 'feed' ) );
+		add_action( 'parse_request', array( $this, 'feed_on_path' ), 0 );
 		add_action( AgentRegistration::RETRY_HOOK, array( $this->registration, 'retry' ) );
 		add_action( 'admin_init', array( $this->registration, 'retry_on_admin_load' ) );
 	}
@@ -81,27 +84,90 @@ class AgentRoutes {
 		);
 	}
 
+	/**
+	 * Plain permalinks have no rewrite to the bare path, so the settings link shows the `index.php` fallback.
+	 */
 	public static function feed_url(): string {
-		return home_url( '/?wc-api=' . self::FEED );
+		global $wp_rewrite;
+		$pretty = $wp_rewrite->using_permalinks() && ! $wp_rewrite->using_index_permalinks();
+		return home_url( '/' . ( $pretty ? '' : 'index.php/' ) . self::FEED_FILE );
+	}
+
+	public static function is_feed_path( string $request_uri, string $home_url ): bool {
+		$home = rtrim( (string) wp_parse_url( $home_url, PHP_URL_PATH ), '/' );
+		$path = explode( '?', $request_uri, 2 )[0];
+		return in_array( $path, array( $home . '/' . self::FEED_FILE, $home . '/index.php/' . self::FEED_FILE ), true );
+	}
+
+	public function feed_on_path(): void {
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Compared exactly with two fixed paths, never output.
+		$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+		if ( is_string( $request_uri ) && self::is_feed_path( $request_uri, home_url() ) ) {
+			$this->feed();
+		}
 	}
 
 	public function feed(): void {
-		if ( 'GET' !== sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) {
-			header( 'Allow: GET' );
-			wp_send_json( array( 'error' => 'method' ), 405 );
+		$response = $this->feed_response( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) );
+		// The `wc-api` alias runs inside a WooCommerce output buffer with no-cache headers.
+		// phpcs:ignore WordPress.PHP.IniSet.Risky -- A compressed stream would gzip the gzip file again.
+		ini_set( 'zlib.output_compression', '0' );
+		// A buffer started without the removable flag stays, so the loop runs once per level and never waits for 0.
+		for ( $level = ob_get_level(); $level > 0; $level-- ) {
+			ob_end_clean();
+		}
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		header_remove( 'Content-Encoding' );
+		status_header( $response['status'] );
+		foreach ( $response['headers'] as $name => $value ) {
+			header( $name . ': ' . $value );
+		}
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The gzip bytes or a JSON-encoded error.
+		echo $response['body'];
+		exit;
+	}
+
+	/**
+	 * @return array{status: int, headers: array<string, string>, body: string} HEAD gets the GET headers and no body.
+	 */
+	public function feed_response( string $method ): array {
+		if ( 'GET' !== $method && 'HEAD' !== $method ) {
+			return self::feed_refusal( $method, 405, 'method', array( 'Allow' => 'GET, HEAD' ) );
 		}
 		$body = $this->feed_body();
 		if ( null === $body ) {
-			if ( ! $this->registration->is_registered( $this->registration->mode() ) ) {
-				wp_send_json( array( 'error' => 'not_found' ), 404 );
-			}
-			header( 'Retry-After: 1' );
-			wp_send_json( array( 'error' => 'unavailable' ), 503 );
+			return $this->registration->is_registered( $this->registration->mode() )
+				? self::feed_refusal( $method, 503, 'unavailable', array( 'Retry-After' => '1' ) )
+				: self::feed_refusal( $method, 404, 'not_found' );
 		}
-		header( 'Content-Type: application/x-ndjson; charset=UTF-8' );
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- The feed body is already JSON-encoded.
-		echo $body;
-		exit;
+		$gzip = gzencode( $body );
+		if ( false === $gzip ) {
+			return self::feed_refusal( $method, 503, 'unavailable', array( 'Retry-After' => '1' ) );
+		}
+		return array(
+			'status'  => 200,
+			'headers' => array(
+				'Content-Type'   => 'application/gzip',
+				'Content-Length' => (string) strlen( $gzip ),
+				'Cache-Control'  => 'public, max-age=60',
+			),
+			'body'    => 'HEAD' === $method ? '' : $gzip,
+		);
+	}
+
+	private static function feed_refusal( string $method, int $status, string $error, array $headers = array() ): array {
+		$body = (string) wp_json_encode( array( 'error' => $error ) );
+		return array(
+			'status'  => $status,
+			'headers' => $headers + array(
+				'Content-Type'   => 'application/json; charset=UTF-8',
+				'Content-Length' => (string) strlen( $body ),
+				'Cache-Control'  => 'no-store',
+			),
+			'body'    => 'HEAD' === $method ? '' : $body,
+		);
 	}
 
 	public function feed_body(): ?string {

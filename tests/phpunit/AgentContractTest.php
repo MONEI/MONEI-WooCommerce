@@ -31,6 +31,7 @@ use WC_Monei_IPN;
 use WC_Order;
 use WC_Product;
 use WC_Shipping_Rate;
+use WP_Rewrite;
 
 class AgentContractTest extends TestCase {
 	private const SHOP     = '00000000-0000-4000-8000-000000000001';
@@ -824,7 +825,6 @@ class AgentContractTest extends TestCase {
 		}
 		$this->assertIsCallable( $GLOBALS['agent_fixture_hooks'][ AgentRegistration::RETRY_HOOK ] );
 		$this->assertIsCallable( $GLOBALS['agent_fixture_hooks']['admin_init'] );
-		$this->assertSame( 'https://store.example/shop/?wc-api=monei_agent_feed', AgentRoutes::feed_url() );
 
 		new WC_Product( 44, array( 'visible' => false ) );
 		new WC_Product( 45, array( 'status' => 'draft' ) );
@@ -914,6 +914,88 @@ class AgentContractTest extends TestCase {
 		$this->options->delete( 'monei_agent_registration_live' );
 		$this->options->set( 'monei_apikey_mode', 'live' );
 		$this->assertNull( $this->routes->feed_body() );
+	}
+
+	/** @dataProvider feed_paths */
+	public function test_only_the_two_feed_paths_under_the_home_path_serve_the_feed( string $request_uri, string $home_url, bool $serves ): void {
+		$this->assertSame( $serves, AgentRoutes::is_feed_path( $request_uri, $home_url ) );
+	}
+
+	public function test_the_feed_path_is_matched_before_wordpress_routes_the_request(): void {
+		$this->routes->init();
+		$this->assertSame( array( $this->routes, 'feed_on_path' ), $GLOBALS['agent_fixture_hooks']['parse_request'] );
+	}
+
+	public static function feed_paths(): array {
+		return array(
+			'root'                     => array( '/monei-agent-feed.jsonl.gz', 'https://store.example', true ),
+			'root fallback'            => array( '/index.php/monei-agent-feed.jsonl.gz', 'https://store.example/', true ),
+			'subdirectory, query'      => array( '/shop/monei-agent-feed.jsonl.gz?utm_source=openai', 'https://store.example/shop', true ),
+			'subdirectory fallback'    => array( '/shop/index.php/monei-agent-feed.jsonl.gz', 'https://store.example/shop', true ),
+			'outside the home path'    => array( '/monei-agent-feed.jsonl.gz', 'https://store.example/shop', false ),
+			'below another page'       => array( '/shop/blog/monei-agent-feed.jsonl.gz', 'https://store.example/shop', false ),
+			'plain JSON Lines name'    => array( '/shop/monei-agent-feed.jsonl', 'https://store.example/shop', false ),
+		);
+	}
+
+	public function test_the_feed_answer_is_a_gzip_file_that_nothing_decompresses_in_transit(): void {
+		// Contract v1.2, "Product feed": the file is the gzip, so a Content-Encoding header would make clients unpack it.
+		$get = $this->routes->feed_response( 'GET' );
+		$this->assertSame( 200, $get['status'] );
+		$this->assertSame(
+			array(
+				'Content-Type'   => 'application/gzip',
+				'Content-Length' => (string) strlen( $get['body'] ),
+				'Cache-Control'  => 'public, max-age=60',
+			),
+			$get['headers']
+		);
+		$lines = gzdecode( $get['body'] );
+		$this->assertSame( $this->routes->feed_body(), $lines );
+		$this->assertSame( '42', json_decode( explode( "\n", $lines )[0], true )['item_id'] );
+		$this->assertSame( array( 'status' => 200, 'headers' => $get['headers'], 'body' => '' ), $this->routes->feed_response( 'HEAD' ) );
+	}
+
+	public function test_feed_refusals_are_never_cached_and_head_gets_no_body(): void {
+		$this->assertSame(
+			array(
+				'status'  => 405,
+				'headers' => array(
+					'Allow'          => 'GET, HEAD',
+					'Content-Type'   => 'application/json; charset=UTF-8',
+					'Content-Length' => '18',
+					'Cache-Control'  => 'no-store',
+				),
+				'body'    => '{"error":"method"}',
+			),
+			$this->routes->feed_response( 'POST' )
+		);
+
+		$this->feed_locked = true;
+		$busy = $this->routes->feed_response( 'HEAD' );
+		$this->assertSame( array( 503, '1', 'no-store', '' ), array( $busy['status'], $busy['headers']['Retry-After'], $busy['headers']['Cache-Control'], $busy['body'] ) );
+
+		$this->options->set( AgentRegistration::ENABLED_OPTION, 'no' );
+		$off = $this->routes->feed_response( 'GET' );
+		$this->assertSame( array( 404, 'no-store', '{"error":"not_found"}' ), array( $off['status'], $off['headers']['Cache-Control'], $off['body'] ) );
+		$this->assertSame( '', $this->routes->feed_response( 'HEAD' )['body'] );
+	}
+
+	/** @dataProvider permalink_structures */
+	public function test_the_settings_link_shows_a_feed_url_that_routes_on_that_shop( string $structure, string $url ): void {
+		$GLOBALS['wp_rewrite']                      = new WP_Rewrite();
+		$GLOBALS['wp_rewrite']->permalink_structure = $structure;
+		$this->assertSame( $url, AgentRoutes::feed_url() );
+		$this->assertTrue( AgentRoutes::is_feed_path( (string) parse_url( $url, PHP_URL_PATH ), home_url() ) );
+	}
+
+	public static function permalink_structures(): array {
+		return array(
+			// A bare path needs the server rewrite that only pretty permalinks install.
+			'plain'    => array( '', 'https://store.example/shop/index.php/monei-agent-feed.jsonl.gz' ),
+			'pretty'   => array( '/%postname%/', 'https://store.example/shop/monei-agent-feed.jsonl.gz' ),
+			'PATHINFO' => array( '/index.php/%postname%/', 'https://store.example/shop/index.php/monei-agent-feed.jsonl.gz' ),
+		);
 	}
 
 	public function test_a_physical_order_without_a_shipping_method_cannot_start_payment(): void {
