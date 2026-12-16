@@ -72,18 +72,16 @@ class AgentFeed {
 	}
 
 	public function product_rows( array $products ): Generator {
-		$seller    = get_bloginfo( 'name' );
-		$urls      = array( 'seller_url' => home_url( '/' ) );
-		$privacy   = get_privacy_policy_url();
-		if ( $privacy ) {
-			$urls['seller_privacy_policy'] = $privacy;
-		}
-		// Not wc_get_page_permalink(): it gives the home URL when no terms page is set, and does not check that the page is published.
+		$seller   = get_bloginfo( 'name' );
 		$terms_id = wc_get_page_id( 'terms' );
-		$terms    = $terms_id > 0 && 'publish' === get_post_status( $terms_id ) ? get_permalink( $terms_id ) : '';
-		if ( $terms ) {
-			$urls['seller_tos'] = $terms;
-		}
+		$urls     = array_filter(
+			array(
+				'seller_url'            => home_url( '/' ),
+				'seller_privacy_policy' => get_privacy_policy_url(),
+				// Not wc_get_page_permalink(): it gives the home URL when no terms page is set, and does not check that the page is published.
+				'seller_tos'            => $terms_id > 0 && 'publish' === get_post_status( $terms_id ) ? get_permalink( $terms_id ) : '',
+			)
+		);
 		$currency  = get_woocommerce_currency();
 		$countries = WC()->countries;
 		foreach ( $products as $product ) {
@@ -98,12 +96,8 @@ class AgentFeed {
 				if ( ! $image || ! $url ) {
 					continue;
 				}
-				// One minor-unit comparison, not is_on_sale(): pricing plugins and the scheduled-sale cron can disagree with the charged price.
-				$active        = (float) wc_get_price_to_display( $item );
-				$regular       = (float) wc_get_price_to_display( $item, array( 'price' => $item->get_regular_price() ) );
-				$active_minor  = AgentCatalog::minor( $active, $currency );
-				$regular_minor = AgentCatalog::minor( $regular, $currency );
-				if ( $active_minor <= 0 ) {
+				$prices = $this->price_fields( $item, $currency );
+				if ( null === $prices ) {
 					continue;
 				}
 				$description = wp_strip_all_tags( $item->get_description() ?: $item->get_short_description() );
@@ -117,13 +111,9 @@ class AgentFeed {
 					'url'              => $url,
 					'image_url'        => $image,
 					'availability'     => $this->availability( $item ),
-					'price'            => $this->format_price( $regular_minor > $active_minor ? $regular : $active, $currency ),
 					'target_countries' => array_keys( $item->needs_shipping() && wc_shipping_enabled() ? $countries->get_shipping_countries() : $countries->get_allowed_countries() ),
 					'store_country'    => $countries->get_base_country(),
-				) + $urls;
-				if ( $regular_minor > $active_minor ) {
-					$row['sale_price'] = $this->format_price( $active, $currency );
-				}
+				) + $prices + $urls;
 				if ( $item->is_type( 'variation' ) ) {
 					$attributes = array();
 					foreach ( $item->get_attributes() as $name => $value ) {
@@ -137,6 +127,28 @@ class AgentFeed {
 				yield $row;
 			}
 		}
+	}
+
+	/**
+	 * The charged price as `price`, or the regular price as `price` and the charged one as `sale_price`. Null when the charged price is 0.
+	 *
+	 * @return array{price: string, sale_price?: string}|null
+	 */
+	private function price_fields( WC_Product $item, string $currency ): ?array {
+		// One minor-unit comparison, not is_on_sale(): pricing plugins and the scheduled-sale cron can disagree with the charged price.
+		$active       = (float) wc_get_price_to_display( $item );
+		$regular      = (float) wc_get_price_to_display( $item, array( 'price' => $item->get_regular_price() ) );
+		$active_minor = AgentCatalog::minor( $active, $currency );
+		if ( $active_minor <= 0 ) {
+			return null;
+		}
+		if ( AgentCatalog::minor( $regular, $currency ) <= $active_minor ) {
+			return array( 'price' => $this->format_price( $active, $currency ) );
+		}
+		return array(
+			'price'      => $this->format_price( $regular, $currency ),
+			'sale_price' => $this->format_price( $active, $currency ),
+		);
 	}
 
 	private function format_price( float $amount, string $currency ): string {

@@ -1,8 +1,12 @@
-const path = require( 'path' );
 const zlib = require( 'zlib' );
 const { test, expect } = require( '@playwright/test' );
-const { PLUGIN_ROOT, isWpEnv } = require( '../utils/env' );
-const { wpCli } = require( '../utils/wp-cli' );
+const {
+	activatePluginUnderTest,
+	readOptions,
+	toPhpValue,
+	writeOptions,
+	wpCli,
+} = require( '../utils/wp-cli' );
 
 /**
  * The agent feed prices a sale on the same tax basis as the charge.
@@ -25,32 +29,31 @@ const OPTIONS = [
 	'woocommerce_tax_display_shop',
 	'monei_agent_enabled',
 	'monei_agent_registration_test',
+	// The feed serves the registration of the selected mode.
+	'monei_apikey_mode',
 ];
 
-// Passed to `wp eval` as base64, so no value can break out of the PHP string.
-const toPhpValue = ( value ) =>
-	`json_decode( base64_decode( '${ Buffer.from(
-		JSON.stringify( value )
-	).toString( 'base64' ) }' ), true )`;
+const AGENT_SHOP_ID = 'e2e-agent-feed';
+// A class of its own: in the standard class a store's own rate of the same
+// priority would win over the spec's wildcard rate.
+const TAX_CLASS = { name: 'E2E agent feed', slug: 'e2e-agent-feed' };
 
 const DELETE_FEED_CACHE =
 	"delete_transient( 'monei_agent_feed' ); delete_transient( 'monei_agent_feed_stale' );";
 
 /**
- * Read the options this spec changes, absent ones included.
- * @return {Object} Option name to `{ exists, value }`
+ * Read the options this spec changes.
+ * @return {Object} Option name to value, or null when absent
  */
-const readOptions = () =>
-	JSON.parse(
-		wpCli( [
-			'eval',
-			`$missing = new stdClass(); $saved = array();` +
-				`foreach ( ${ toPhpValue(
-					OPTIONS
-				) } as $name ) { $value = get_option( $name, $missing ); $saved[ $name ] = array( 'exists' => $value !== $missing, 'value' => $value === $missing ? null : $value ); }` +
-				'echo wp_json_encode( $saved );',
-		] )
-	);
+const readSavedOptions = () => {
+	const saved = readOptions( OPTIONS );
+	// A fake left by an interrupted run is not the shop's own value. The tax
+	// options it left look like the shop's own, so they cannot be skipped.
+	if ( saved.monei_agent_registration_test?.agentShopId === AGENT_SHOP_ID ) {
+		saved.monei_agent_registration_test = null;
+	}
+	return saved;
+};
 
 /**
  * Parse a feed body, gzipped (contract v1.2 route) or plain JSON Lines (7.6.0).
@@ -70,45 +73,39 @@ const readFeedRows = async ( response ) => {
 };
 
 let savedOptions;
-let taxRateId;
 let imageId;
 let productId;
 
 test.describe( 'Agent feed price basis', () => {
 	test.beforeAll( () => {
 		// A fresh wp-env activates nothing; the seed is what normally does this.
-		if ( isWpEnv() ) {
-			wpCli( [
-				'plugin',
-				'activate',
-				'woocommerce',
-				`${ path.basename(
-					PLUGIN_ROOT
-				) }/woocommerce-gateway-monei.php`,
-			] );
-		}
-		savedOptions = readOptions();
+		activatePluginUnderTest();
+		savedOptions = readSavedOptions();
 
-		taxRateId = wpCli( [
-			'eval',
-			"echo WC_Tax::_insert_tax_rate( array( 'tax_rate_country' => '', 'tax_rate_state' => '', 'tax_rate' => '21.0000', 'tax_rate_name' => 'E2E agent feed', 'tax_rate_priority' => 1, 'tax_rate_compound' => 0, 'tax_rate_shipping' => 1, 'tax_rate_order' => 0, 'tax_rate_class' => '' ) );",
-		] );
-
+		// Deleting a class deletes its rates, so a class left by an interrupted
+		// run cannot add a second 21 %.
 		wpCli( [
 			'eval',
-			`foreach ( ${ toPhpValue( {
-				woocommerce_currency: 'EUR',
-				woocommerce_default_country: 'ES:M',
-				woocommerce_prices_include_tax: 'no',
-				woocommerce_calc_taxes: 'yes',
-				woocommerce_tax_display_shop: 'incl',
-				monei_agent_enabled: 'yes',
-				monei_agent_registration_test: {
-					agentShopId: 'e2e-agent-feed',
-					enabled: true,
-				},
-			} ) } as $name => $value ) { update_option( $name, $value ); }`,
+			`$class = ${ toPhpValue( TAX_CLASS ) };` +
+				"WC_Tax::delete_tax_class_by( 'slug', $class['slug'] );" +
+				"$created = WC_Tax::create_tax_class( $class['name'], $class['slug'] );" +
+				'if ( is_wp_error( $created ) ) { WP_CLI::error( $created->get_error_message() ); }' +
+				"WC_Tax::_insert_tax_rate( array( 'tax_rate_country' => '', 'tax_rate_state' => '', 'tax_rate' => '21.0000', 'tax_rate_name' => $class['name'], 'tax_rate_priority' => 1, 'tax_rate_compound' => 0, 'tax_rate_shipping' => 1, 'tax_rate_order' => 0, 'tax_rate_class' => $class['slug'] ) );",
 		] );
+
+		writeOptions( {
+			woocommerce_currency: 'EUR',
+			woocommerce_default_country: 'ES:M',
+			woocommerce_prices_include_tax: 'no',
+			woocommerce_calc_taxes: 'yes',
+			woocommerce_tax_display_shop: 'incl',
+			monei_agent_enabled: 'yes',
+			monei_agent_registration_test: {
+				agentShopId: AGENT_SHOP_ID,
+				enabled: true,
+			},
+			monei_apikey_mode: 'test',
+		} );
 
 		// The feed drops a row without an image URL. wp-env leaves
 		// `woocommerce_placeholder_image` at 0 because its CLI container cannot
@@ -134,6 +131,9 @@ test.describe( 'Agent feed price basis', () => {
 				"$product->set_status( 'publish' );" +
 				"$product->set_regular_price( '3.00' );" +
 				"$product->set_sale_price( '2.00' );" +
+				`$product->set_tax_class( ${ toPhpValue(
+					TAX_CLASS.slug
+				) } );` +
 				`$product->set_image_id( ${ Number( imageId ) } );` +
 				'echo $product->save();' +
 				DELETE_FEED_CACHE,
@@ -141,20 +141,24 @@ test.describe( 'Agent feed price basis', () => {
 	} );
 
 	test.afterAll( () => {
-		wpCli( [
-			'eval',
-			`$cleanup = ${ toPhpValue( {
-				productId: Number( productId ) || 0,
-				imageId: Number( imageId ) || 0,
-				taxRateId: Number( taxRateId ) || 0,
-				saved: savedOptions || {},
-			} ) };` +
-				"if ( $cleanup['productId'] ) { wp_delete_post( $cleanup['productId'], true ); }" +
-				"if ( $cleanup['imageId'] ) { wp_delete_attachment( $cleanup['imageId'], true ); }" +
-				"if ( $cleanup['taxRateId'] ) { WC_Tax::_delete_tax_rate( $cleanup['taxRateId'] ); }" +
-				"foreach ( $cleanup['saved'] as $name => $option ) { $option['exists'] ? update_option( $name, $option['value'] ) : delete_option( $name ); }" +
-				DELETE_FEED_CACHE,
-		] );
+		try {
+			wpCli( [
+				'eval',
+				`$cleanup = ${ toPhpValue( {
+					productId: Number( productId ) || 0,
+					imageId: Number( imageId ) || 0,
+					taxClassSlug: TAX_CLASS.slug,
+				} ) };` +
+					"if ( $cleanup['productId'] ) { wp_delete_post( $cleanup['productId'], true ); }" +
+					"if ( $cleanup['imageId'] ) { wp_delete_attachment( $cleanup['imageId'], true ); }" +
+					"WC_Tax::delete_tax_class_by( 'slug', $cleanup['taxClassSlug'] );" +
+					DELETE_FEED_CACHE,
+			] );
+		} finally {
+			if ( savedOptions ) {
+				writeOptions( savedOptions );
+			}
+		}
 	} );
 
 	test( 'sends the taxed regular price as price and the taxed sale as sale_price', async ( {

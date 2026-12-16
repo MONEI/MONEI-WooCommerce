@@ -536,7 +536,7 @@ class AgentContractTest extends TestCase {
 		new WC_Product( 50, array( 'password' => 'store-preview' ) );
 		new WC_Product( 48, array( 'type' => 'variable', 'children' => array( 49 ) ) );
 		new WC_Product( 49, array( 'type' => 'variation', 'parent' => 48, 'price' => 12 ) );
-		// 7.6.0 sent the sale price as the regular price.
+		// On sale: regular 3.00, charged 2.00.
 		new WC_Product( 51, array( 'regular_price' => 3, 'price' => 2 ) );
 
 		$rows = iterator_to_array( $this->feed->rows(), false );
@@ -571,15 +571,17 @@ class AgentContractTest extends TestCase {
 	public function test_feed_never_sends_a_zero_price_or_a_sale_price_that_is_not_lower(): void {
 		new WC_Product( 42, array( 'regular_price' => '', 'price' => 2 ) );
 		new WC_Product( 43, array( 'regular_price' => 2.004, 'price' => 2.001 ) );
-		new WC_Product( 44, array( 'price' => 0 ) );
+		// The charged price, not the regular one, decides that a row is free.
+		new WC_Product( 44, array( 'regular_price' => 3, 'price' => 0 ) );
+		// A pricing plugin can raise the charged price above the regular one.
+		new WC_Product( 45, array( 'regular_price' => 2, 'price' => 3 ) );
 		$rows = iterator_to_array( $this->feed->rows(), false );
-		$this->assertSame( array( '42', '43' ), array_column( $rows, 'item_id' ) );
-		$this->assertSame( array( '2.00 EUR', '2.00 EUR' ), array_column( $rows, 'price' ) );
+		$this->assertSame( array( '42', '43', '45' ), array_column( $rows, 'item_id' ) );
+		$this->assertSame( array( '2.00 EUR', '2.00 EUR', '3.00 EUR' ), array_column( $rows, 'price' ) );
 		$this->assertSame( array(), array_column( $rows, 'sale_price' ) );
 	}
 
 	public function test_feed_rows_carry_the_seller_page_and_the_published_privacy_and_terms_urls(): void {
-		// 7.6.0 sent no seller URLs.
 		$GLOBALS['agent_fixture_pages'] = array( 'privacy' => array( 3, 'publish' ), 'terms' => array( 7, 'publish' ) );
 		new WC_Product( 43 );
 		$rows = iterator_to_array( $this->feed->rows(), false );

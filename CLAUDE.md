@@ -346,6 +346,11 @@ Block checkout payment methods must implement:
 -   An extra SDK client (for a key that is not the main key) must get its own `new \Monei\Configuration()`. `MoneiClient` writes its key into its configuration, and the main client uses the shared default configuration. Use `MoneiSdkClientFactory::get_client_for_mode()`.
 -   Customer errors never stop a payment or a delete: every customer code path catches `\Throwable`.
 
+### MONEI Agent Checkout
+
+-   `src/Services/agent/` serves the AgentShop quote, order and product feed. `docs/plans/20261130-agent-shop-contract.md` sets the behaviour, and the PrestaShop and Magento plugins use the same file. Do not change the behaviour without a new contract version.
+-   Feed price rule: compare the regular and the charged display price in minor units with `AgentCatalog::minor()`, never with `is_on_sale()`. A feed amount must equal what `AgentCatalog::calculate()` charges.
+
 ## Testing
 
 Run the PHP unit tests with `composer test`. They do not need WordPress.
