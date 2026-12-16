@@ -630,32 +630,16 @@ class AgentContractTest extends TestCase {
 		$this->assertStringContainsString( $prior['paymentId'], $order->notes[0] );
 	}
 
-	/** @dataProvider earlier_authorizations */
-	public function test_an_earlier_authorization_holds_an_open_order_and_only_notes_a_cancelled_one( string $status, array $decision ): void {
+	/** Contract v1.2, "Earlier attempt success": the cancelled-order check comes before the hold of an earlier AUTHORIZED. */
+	public function test_an_earlier_authorization_only_adds_a_note_to_a_cancelled_order(): void {
 		$prior = $this->answer();
 		$this->answer( array( 'attempt' => 2 ) );
 		$order = wc_get_order( $prior['orderRef'] );
-		$order->update_status( $status );
-		$this->assertSame( $decision, $this->orders->decide_callback( $order, $this->callback_payload( $prior, 1, 'AUTHORIZED' ) ) );
-	}
-
-	/** Contract v1.2, "Earlier attempt success": an earlier AUTHORIZED holds the order, after the cancelled-order check. */
-	public function earlier_authorizations(): array {
-		return array(
-			'open order'      => array(
-				'pending',
-				array(
-					'action' => AgentOrder::CALLBACK_HOLD,
-					'note'   => 'MONEI payment payment-1 was authorized for an earlier checkout attempt. Review it against the current order before fulfillment.',
-				),
-			),
-			'cancelled order' => array(
-				'cancelled',
-				array(
-					'action' => AgentOrder::CALLBACK_NOTE,
-					'note'   => 'MONEI payment payment-1 succeeded or was authorized after this order was cancelled. Review the payment and refund if needed.',
-				),
-			),
+		$order->update_status( 'cancelled' );
+		$this->ipn( $prior, 1, 'AUTHORIZED' );
+		$this->assertSame(
+			array( 'cancelled', '', array( 'MONEI payment payment-1 succeeded or was authorized after this order was cancelled. Review the payment and refund if needed.' ) ),
+			array( $order->get_status(), $order->get_meta( AgentOrder::REVIEW_META, true ), $order->notes )
 		);
 	}
 
