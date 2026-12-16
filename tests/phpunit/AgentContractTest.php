@@ -474,6 +474,40 @@ class AgentContractTest extends TestCase {
 		$this->assertSame( 'payment-1', $this->answer( array( 'attempt' => 2 ) )['paymentId'] );
 	}
 
+	/**
+	 * A refusal after the rebuild leaves the order on the refused attempt's lines, so an earlier attempt's
+	 * late success still goes through the lines check instead of paying for lines the buyer did not buy.
+	 *
+	 * @dataProvider refusals_after_the_rebuild
+	 */
+	public function test_a_late_earlier_success_after_a_refusal_that_follows_the_rebuild_holds_the_order( array $next, string $answer ): void {
+		new WC_Product( 44, array( 'price' => 11 ) );
+		new WC_Product( 43, array( 'price' => $next['price'], 'stock' => 1 ) );
+		$this->outcomes[] = new ApiException( 'timeout', 0 );
+		$this->answer( array( 'expectedTotal' => 1100, 'lines' => array( array( 'id' => '44', 'quantity' => 1 ) ) ) );
+		$this->now += 600;
+		if ( 'out_of_stock' === $answer ) {
+			$this->answer( array( 'agentCheckoutId' => 'ucs_other_buyer', 'expectedTotal' => 1100, 'lines' => array( array( 'id' => '43', 'quantity' => 1 ) ) ) );
+		} else {
+			WC_Order::$adjust_saved_total = 1.0;
+		}
+		$refused = $this->answer( array( 'attempt' => 2, 'expectedTotal' => $next['expectedTotal'], 'lines' => array( array( 'id' => '43', 'quantity' => 1 ) ) ) );
+		WC_Order::$adjust_saved_total = null;
+		$this->assertSame( $answer, $refused['error'] );
+
+		$this->ipn( array( 'paymentId' => 'late-attempt-1', 'orderRef' => '100', 'amount' => 1100, 'currency' => 'EUR' ), 1, 'SUCCEEDED' );
+		// Contract v1.2, "Earlier attempt success": other lines hold the order.
+		$order = wc_get_order( 100 );
+		$this->assertSame( array( 'on-hold', false ), array( $order->get_status(), $order->is_paid() ) );
+	}
+
+	public function refusals_after_the_rebuild(): array {
+		return array(
+			'another buyer reserved the stock' => array( array( 'price' => 11, 'expectedTotal' => 1100 ), 'out_of_stock' ),
+			'the final save changed the total' => array( array( 'price' => 10, 'expectedTotal' => 1000 ), 'total_changed' ),
+		);
+	}
+
 	public function test_a_blocked_attempt_never_closes_by_time_and_the_attempt_before_it_decides(): void {
 		$open = $this->answer( array( 'bizumPhone' => '+34600000000', 'sessionId' => null ) );
 		$this->payment_states[ $open['paymentId'] ] = array(
