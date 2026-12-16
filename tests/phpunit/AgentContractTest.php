@@ -211,6 +211,8 @@ class AgentContractTest extends TestCase {
 		$this->assertSame( '{"error":"total_changed"}', json_encode( $this->answer( $order ) ) );
 		// Order rule 7: the refusal comes before the deadline's `unknown`, which saves an order.
 		$this->assertSame( '{"error":"total_changed"}', json_encode( $this->answer( $order + array( 'submitBefore' => $this->now - 1 ) ) ) );
+		// A quote accepted in EUR before the shop switched to this currency.
+		$this->assertSame( '{"error":"total_changed"}', json_encode( $this->answer( array( 'submitBefore' => $this->now - 1 ) ) ) );
 		$this->assertSame( array(), WC_Order::$orders );
 		$this->assertSame( array(), $this->records );
 		$this->assertSame( array(), $this->create );
@@ -390,6 +392,26 @@ class AgentContractTest extends TestCase {
 		$this->assertSame( $unsent, $this->answer() );
 		$this->assertSame( array(), $this->create );
 		$this->assertSame( 'payment-1', $this->answer( array( 'attempt' => 2 ) )['paymentId'] );
+	}
+
+	public function test_an_attempt_that_sent_no_create_cannot_hide_the_payment_before_it(): void {
+		$open = $this->answer();
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 2, 'submitBefore' => $this->now - 1 ) ) ) );
+		$this->payment_states[ $open['paymentId'] ] = array(
+			'status'      => 'PENDING',
+			'next_action' => new PaymentNextAction( array( 'type' => 'CHALLENGE' ) ),
+		);
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 3 ) ) ) );
+		$this->assertCount( 1, $this->create );
+	}
+
+	public function test_a_blocked_attempt_after_one_that_sent_no_create_keeps_new_attempts_waiting(): void {
+		$this->answer( array( 'submitBefore' => $this->now - 1 ) );
+		$this->outcomes[] = new ApiException( 'duplicate', 400, array(), json_encode( array( 'message' => 'The order "100" is pending processing' ) ) );
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 2 ) ) ) );
+		// Contract v1.2, "Closed attempt": every earlier attempt that could hold a payment is `blocked`.
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 3 ) ) ) );
+		$this->assertCount( 1, $this->create );
 	}
 
 	public function test_a_deadline_that_passes_while_the_order_is_rebuilt_records_an_attempt_that_sent_no_create(): void {
@@ -886,6 +908,17 @@ class AgentContractTest extends TestCase {
 		$replay = $this->answer( array( 'attempt' => 2 ) );
 		$this->assertSame( $current['paymentId'], $replay['paymentId'] );
 		$this->assertFalse( $replay['orderPaid'] );
+	}
+
+	public function test_a_replay_stays_unpaid_after_the_winning_payment_is_paid_out(): void {
+		$prior   = $this->answer();
+		$this->ipn( $prior, 1, 'FAILED' );
+		$current = $this->answer( array( 'attempt' => 2 ) );
+		$this->ipn( $current, 2, 'SUCCEEDED' );
+		$this->ipn( $current, 2, 'PAID_OUT' );
+		$this->assertSame( 'PAID_OUT', wc_get_order( $current['orderRef'] )->get_meta( '_payment_order_status_monei', true ) );
+		$this->assertFalse( $this->answer()['orderPaid'] );
+		$this->assertTrue( $this->answer( array( 'attempt' => 2 ) )['orderPaid'] );
 	}
 
 	public function test_a_replay_answers_paid_when_the_merchant_paid_the_order_by_hand(): void {

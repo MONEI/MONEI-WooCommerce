@@ -41,6 +41,11 @@ if [ -z "$root" ]; then
 	echo "agent feed: no tests WordPress root under $install" >&2
 	exit 1
 fi
+# The feed serves the registration of the active mode, and the script seeds the test one only.
+if pnpm exec wp-env run tests-cli wp option get monei_apikey_mode 2> /dev/null | tr -d '\r' | grep -qx live; then
+	echo "agent feed: monei_apikey_mode is live; this script only seeds a shop in test mode" >&2
+	exit 1
+fi
 for option in monei_agent_enabled monei_agent_registration_test; do
 	if wp option get "$option" 2> /dev/null; then
 		echo "agent feed: $option exists; this script only seeds a shop without agent options" >&2

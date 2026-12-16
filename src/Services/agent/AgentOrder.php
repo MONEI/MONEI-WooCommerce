@@ -322,8 +322,9 @@ class AgentOrder {
 			$prior   = (int) $latest['attempt'] === $attempt ? $this->attempts->latest( $checkout, $attempt ) : $latest;
 			$blocked = false;
 			// A blocked attempt was refused for a payment the shop has no record of, so it never closes.
-			while ( $prior && 'blocked' === $prior['state'] ) {
-				$blocked = true;
+			// An attempt that sent no create says nothing about the payments before it.
+			while ( $prior && ( 'blocked' === $prior['state'] || self::is_not_sent( $prior ) ) ) {
+				$blocked = $blocked || 'blocked' === $prior['state'];
 				$prior   = $this->attempts->latest( $checkout, (int) $prior['attempt'] );
 			}
 			$refusal = $prior ? $this->earlier_payment_refusal( $order, $prior ) : ( $blocked ? 'pending_processing' : null );
@@ -334,7 +335,7 @@ class AgentOrder {
 		if ( $order && 'cancelled' === $order->get_status() ) {
 			return self::create_failed( 'order_cancelled', 'order_cancelled' );
 		}
-		if ( ! AgentCatalog::is_supported_currency( $request['currency'] ) ) {
+		if ( ! AgentCatalog::is_supported_currency( $request['currency'] ) || ! AgentCatalog::is_supported_currency( get_woocommerce_currency() ) ) {
 			return array( 'error' => 'total_changed' );
 		}
 		if ( ! self::is_gateway_enabled( self::gateway_id( $request ) ) ) {
@@ -421,9 +422,6 @@ class AgentOrder {
 
 	private function earlier_payment_refusal( WC_Order $order, array $prior ): ?string {
 		$result = json_decode( (string) $prior['result'], true );
-		if ( ! empty( $result[ self::NOT_SENT ] ) ) {
-			return null;
-		}
 		if ( in_array( $prior['state'], array( 'creating', 'unknown' ), true ) ) {
 			return ( $this->clock )() >= (int) $prior['started_at'] + self::CLOSE_AFTER ? null : 'pending_processing';
 		}
@@ -451,6 +449,10 @@ class AgentOrder {
 			return null;
 		}
 		return 'pending_processing';
+	}
+
+	private static function is_not_sent( array $record ): bool {
+		return ! empty( json_decode( (string) $record['result'], true )[ self::NOT_SENT ] );
 	}
 
 	private function new_order( array $request, string $order_key ): WC_Order {
@@ -597,8 +599,8 @@ class AgentOrder {
 		if ( isset( $result['paymentId'], $result['orderRef'] ) ) {
 			$order = wc_get_order( (int) $result['orderRef'] );
 			if ( $order instanceof WC_Order ) {
-				// An order paid by hand records no succeeded payment, so any replay of it completes.
-				$is_paid_by_other    = 'SUCCEEDED' === $order->get_meta( '_payment_order_status_monei', true )
+				// An order paid by hand records no succeeded payment, so any replay of it completes. PAID_OUT follows SUCCEEDED.
+				$is_paid_by_other    = in_array( $order->get_meta( '_payment_order_status_monei', true ), array( 'SUCCEEDED', 'PAID_OUT' ), true )
 					&& $result['paymentId'] !== $order->get_meta( '_payment_order_number_monei', true );
 				$result['orderPaid'] = $order->is_paid() && ! $is_paid_by_other;
 				$result['orderUrl']  = $order->get_checkout_order_received_url();
