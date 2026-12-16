@@ -115,6 +115,8 @@ The WP-CLI checks in `tests/wp-cli/` need a real WordPress:
 
 ```bash
 pnpm exec wp-env run tests-cli wp plugin activate woocommerce "$(basename "$PWD")"
+pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/agent-attempts-unique.php
+pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/agent-redirect.php
 pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/agent-gateway-switch.php
 tests/wp-cli/agent-feed.sh http://localhost:8889
 ```
@@ -385,6 +387,7 @@ git push origin feat/my-feature
     - Creates installable plugin ZIP
 
 3. **Tests** (`.github/workflows/tests.yml`)
+
     - Triggers on every push
     - Runs the JavaScript and PHP unit tests and the WP-CLI checks in `tests/wp-cli/`
 
