@@ -109,9 +109,9 @@ class AgentRoutes {
 
 	public function feed(): void {
 		$response = $this->feed_response( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) );
-		// The `wc-api` alias runs inside a WooCommerce output buffer with no-cache headers.
 		// phpcs:ignore WordPress.PHP.IniSet.Risky -- A compressed stream would gzip the gzip file again.
 		ini_set( 'zlib.output_compression', '0' );
+		// The `wc-api` alias runs inside a WooCommerce output buffer.
 		// ob_end_clean() on a buffer started without the removable flag sends a notice into the body, so stop there.
 		while ( ob_get_level() > 0 && ( ob_get_status()['flags'] & PHP_OUTPUT_HANDLER_REMOVABLE ) ) {
 			ob_end_clean();
