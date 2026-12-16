@@ -188,7 +188,14 @@ class WC_Monei_IPN {
 			if ( ! $attempt ) {
 				return;
 			}
-			$agent_order->remember_callback( $attempt, $payload );
+			$matches_attempt = AgentOrder::matches_attempt_payment( $attempt, $payload );
+			// A payment that differs from its attempt can only hold the order, below.
+			if ( ! $matches_attempt && ! in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true ) ) {
+				return;
+			}
+			if ( $matches_attempt ) {
+				$agent_order->remember_callback( $attempt, $payload );
+			}
 			$winning_id = $order->get_meta( '_payment_order_number_monei', true );
 			if ( $order->is_paid() && ( $monei_id !== $winning_id || in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED', 'PENDING', 'EXPIRED' ), true ) ) ) {
 				if ( 'SUCCEEDED' === $status && $monei_id !== $winning_id ) {
@@ -246,13 +253,14 @@ class WC_Monei_IPN {
 				return;
 			}
 			if ( in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true )
-				&& ( $order->get_currency() !== $attempt['currency']
+				&& ( ! $matches_attempt
+					|| $order->get_currency() !== $attempt['currency']
 					|| AgentCatalog::minor( $order->get_total(), $order->get_currency() ) !== (int) $attempt['amount'] ) ) {
 				$this->hold_agent_order(
 					$order,
 					sprintf(
 						/* translators: %s: MONEI payment ID. */
-						__( 'MONEI payment %s differs from the current order total or currency. Review it before fulfillment.', 'monei' ),
+						__( 'MONEI payment %s differs from its checkout attempt or from the current order total or currency. Review it before fulfillment.', 'monei' ),
 						$monei_id
 					)
 				);

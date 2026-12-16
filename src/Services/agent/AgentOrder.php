@@ -118,7 +118,8 @@ class AgentOrder {
 	}
 
 	/**
-	 * Check the verified payment against its reservation, even when a later attempt repriced the order.
+	 * Find the reservation of the verified payment, even when a later attempt repriced the order.
+	 * The caller compares the payment's amount and currency with the reservation.
 	 */
 	public function callback_attempt( WC_Order $order, array $payment ): ?array {
 		$metadata = (array) ( $payment['metadata'] ?? array() );
@@ -135,12 +136,15 @@ class AgentOrder {
 		$record = $this->attempts->find( $checkout, $attempt );
 		$result = json_decode( (string) ( $record['result'] ?? '' ), true );
 		if ( ! $record || $mode !== $record['mode'] || $order->get_id() !== (int) $record['order_id']
-			|| (int) $record['amount'] !== ( $payment['amount'] ?? null )
-			|| $record['currency'] !== ( $payment['currency'] ?? null )
 			|| ( isset( $result['paymentId'] ) && $result['paymentId'] !== $payment['id'] ) ) {
 			return null;
 		}
 		return $record;
+	}
+
+	public static function matches_attempt_payment( array $record, array $payment ): bool {
+		return (int) $record['amount'] === ( $payment['amount'] ?? null )
+			&& $record['currency'] === ( $payment['currency'] ?? null );
 	}
 
 	public function remember_callback( array $record, array $payment ): void {
