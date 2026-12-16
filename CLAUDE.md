@@ -511,13 +511,11 @@ composer phpcbf -- src/Gateways/PaymentMethods/WCGatewayMoneiCC.php
 
 **CRITICAL**: NEVER use `--no-verify` to bypass git hooks!
 
--   Never skip the hook with `HUSKY=0` either.
--   Stage `tests/phpunit/AgentWooFixture.php` with `tests/phpunit/AgentContractTest.php`. The hook's phpstan reads only the staged files, and the test needs the fixture classes. A test change with no fixture change fails the hook, so commit it with a fixture change.
-
 -   Git hooks auto-fix issues and catch errors before they reach the repository
 -   If a hook fails, fix the actual errors instead of bypassing the check
 -   Using `--no-verify` can introduce bugs and break the build
 -   Pre-commit is fast (~0.9s) and only checks/fixes staged files
+-   Never skip the hook with `HUSKY=0` either.
 
 **Branch Protection**:
 
@@ -528,7 +526,7 @@ composer phpcbf -- src/Gateways/PaymentMethods/WCGatewayMoneiCC.php
 **Performance**:
 
 -   lint-staged only processes staged files, not the entire codebase
--   PHPStan analyzes only staged PHP files and their dependencies
+-   PHPStan analyzes only staged PHP files and their dependencies. A staged `AgentContractTest.php` is analyzed with `AgentWooFixture.php`, which defines its WooCommerce classes
 -   Pre-push hook is instant (only branch check)
 
 ### Common PHPStan Errors & Fixes

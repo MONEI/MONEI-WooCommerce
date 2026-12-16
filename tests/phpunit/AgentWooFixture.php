@@ -2,7 +2,6 @@
 /**
  * Minimal WooCommerce fixtures for exercising the agent services without WordPress.
  * The database reservation and real price rounding belong to WooCommerce integration testing.
- * Stage this file with AgentContractTest.php: the pre-commit phpstan reads only staged files, and the test needs these classes.
  */
 
 namespace Automattic\WooCommerce\Checkout\Helpers {
