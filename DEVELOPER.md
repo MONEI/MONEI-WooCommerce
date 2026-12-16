@@ -111,6 +111,17 @@ seed the site. To run against a store you already have instead, set
 `MONEI_E2E_WP_DIR` and `MONEI_E2E_BASE_URL` to that same site. See
 [tests/playwright/README.md](tests/playwright/README.md).
 
+The WP-CLI checks in `tests/wp-cli/` need a real WordPress:
+
+```bash
+pnpm exec wp-env run tests-cli wp plugin activate woocommerce "$(basename "$PWD")"
+pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/agent-gateway-switch.php
+tests/wp-cli/agent-feed.sh http://localhost:8889
+```
+
+**Warning:** run these checks in the wp-env tests environment (`tests-cli`, port 8889) only, never `cli`. The dev environment serves the tunnel shop, and the
+checks drop tables and seed options.
+
 ### Connect with MONEI against a development broker
 
 The Connect button talks to `https://oauth.monei.com`. To test against a
@@ -369,8 +380,13 @@ git push origin feat/my-feature
     - Attaches ZIP to GitHub release
 
 2. **Manual Package Creation** (`.github/workflows/create-package.yml`)
+
     - Manually triggered via Actions UI
     - Creates installable plugin ZIP
+
+3. **Tests** (`.github/workflows/tests.yml`)
+    - Triggers on every push
+    - Runs the JavaScript and PHP unit tests and the WP-CLI checks in `tests/wp-cli/`
 
 ## Contributing
 

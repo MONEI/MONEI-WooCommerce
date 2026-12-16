@@ -346,9 +346,22 @@ Block checkout payment methods must implement:
 -   An extra SDK client (for a key that is not the main key) must get its own `new \Monei\Configuration()`. `MoneiClient` writes its key into its configuration, and the main client uses the shared default configuration. Use `MoneiSdkClientFactory::get_client_for_mode()`.
 -   Customer errors never stop a payment or a delete: every customer code path catches `\Throwable`.
 
+### MONEI Agent Checkout
+
+-   `src/Services/agent/` serves the AgentShop quote, order and product feed. `docs/plans/20261130-agent-shop-contract.md` sets the behaviour, and the PrestaShop and Magento plugins use the same file. Do not change the behaviour without a new contract version.
+-   Feed price rule: compare the regular and the charged display price in minor units with `AgentCatalog::minor()`, never with `is_on_sale()`. A feed amount must equal what `AgentCatalog::calculate()` charges.
+-   Modules: `AgentRoutes` (the signed `agent.quote` and `agent.order` routes and the feed routes), `AgentSignature` (the signature check), `AgentCatalog` (quote lines and totals), `AgentOrder` (the order rules and the payment callback decision), `AgentAttempts` with `AgentLock` (the attempt table and its lock), `AgentFeed` (the feed file and its cache) and `AgentRegistration` (the AgentShop registration).
+-   The contract file is a byte copy of the file in MONEI/common. Never edit it here. Check it with `cmp` against the common file.
+-   Only the verified IPN pays an agent order: `WC_Monei_IPN` applies `AgentOrder::decide_callback()`. The buyer's return to `completeUrl` never pays it.
+-   A success of an earlier attempt pays the order only when that attempt's stored amount, currency and lines fingerprint (order meta `_monei_agent_lines_<attempt>`) equal the live order. Otherwise the order goes on-hold with a note.
+-   Feed routes: `{home path}/monei-agent-feed.jsonl.gz` and `{home path}/index.php/monei-agent-feed.jsonl.gz`, matched in `parse_request` at priority 0. `?wc-api=monei_agent_feed` is a deprecated alias with the same body.
+-   Supported currencies: EUR, USD, GBP, CHF, SEK, DKK and PLN. A shop in JPY or JOD gets `total_changed` on each order.
+
 ## Testing
 
 Run the PHP unit tests with `composer test`. They do not need WordPress.
+
+`tests/wp-cli/` holds the checks that need a real WordPress: the attempt table, the redirect, the gateway switch and the feed URLs. Run them in the wp-env tests environment only, never `cli`: the dev environment serves the tunnel shop, and the checks drop tables and seed options. Activate WooCommerce and the plugin first: `pnpm exec wp-env run tests-cli wp plugin activate woocommerce "$(basename "$PWD")"`. Then run a PHP check with `pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/<check>.php`, and the feed check with `tests/wp-cli/agent-feed.sh http://localhost:8889`. The `wp-cli` job of `.github/workflows/tests.yml` runs them all.
 
 WooCommerce Blocks checkout requires testing in WordPress with WooCommerce Blocks plugin activated. Classic checkout works with standard WooCommerce.
 
@@ -497,6 +510,9 @@ composer phpcbf -- src/Gateways/PaymentMethods/WCGatewayMoneiCC.php
 ### Git Hooks Best Practices
 
 **CRITICAL**: NEVER use `--no-verify` to bypass git hooks!
+
+-   Never skip the hook with `HUSKY=0` either.
+-   Stage `tests/phpunit/AgentWooFixture.php` with `tests/phpunit/AgentContractTest.php`. The hook's phpstan reads only the staged files, and the test needs the fixture classes. A test change with no fixture change fails the hook, so commit it with a fixture change.
 
 -   Git hooks auto-fix issues and catch errors before they reach the repository
 -   If a hook fails, fix the actual errors instead of bypassing the check
