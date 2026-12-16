@@ -3,7 +3,7 @@ Tags: woocommerce, credit card, payment gateway, payments, ecommerce
 Contributors: monei, furi3r
 Requires at least: 5.3
 Tested up to: 7.1
-Stable tag: 7.5.4
+Stable tag: 7.6.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -110,8 +110,11 @@ By using this plugin you agree with MONEI [Terms of Service](https://monei.com/l
 
 == Changelog ==
 
+= v7.6.0 - 2026-12-16 =
+* feat: add MONEI agent checkout for WooCommerce (#147) ([755f548](https://github.com/MONEI/MONEI-WooCommerce/commit/755f548)), closes [#147](https://github.com/MONEI/MONEI-WooCommerce/issues/147)
+
 = v7.5.4 - 2026-12-01 =
-* fix: pass WordPress Plugin Check and run it in CI (#146) ([2b75837](https://github.com/MONEI/MONEI-WooCommerce/commit/2b75837)), closes [#146](https://github.com/MONEI/MONEI-WooCommerce/issues/146)
+-   fix: pass WordPress Plugin Check and run it in CI (#146) ([2b75837](https://github.com/MONEI/MONEI-WooCommerce/commit/2b75837)), closes [#146](https://github.com/MONEI/MONEI-WooCommerce/issues/146)
 
 = v7.5.3 - 2026-11-30 =
 -   fix: drop php-di so an old global psr/container cannot crash the plugin (#145) ([c09b839](https://github.com/MONEI/MONEI-WooCommerce/commit/c09b839)), closes [#145](https://github.com/MONEI/MONEI-WooCommerce/issues/145)
@@ -148,7 +151,3 @@ By using this plugin you agree with MONEI [Terms of Service](https://monei.com/l
 = v7.3.7 - 2026-10-22 =
 -   fix(deps): update monei-php-sdk to 2.13 for bundled Guzzle security fixes (#131) ([adfdb48](https://github.com/MONEI/MONEI-WooCommerce/commit/adfdb48)), closes [#131](https://github.com/MONEI/MONEI-WooCommerce/issues/131)
 -   docs: regenerate readme changelog for 7.3.6 ([720369d](https://github.com/MONEI/MONEI-WooCommerce/commit/720369d))
-
-= v7.3.6 - 2026-10-21 =
--   fix: harden order verification on customer return (#130) ([90114b7](https://github.com/MONEI/MONEI-WooCommerce/commit/90114b7)), closes [#130](https://github.com/MONEI/MONEI-WooCommerce/issues/130)
--   docs: regenerate readme changelog for 7.3.5 ([dfcb63b](https://github.com/MONEI/MONEI-WooCommerce/commit/dfcb63b))
