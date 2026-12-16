@@ -67,7 +67,12 @@ class AgentOrder {
 		$order_ref = $payload->getOrderId();
 		if ( ( $this->clock )() >= $request['submitBefore'] ) {
 			$result = self::refusal( 'unknown', $order_ref );
-			$this->finish_and_release_stock( $checkout, $attempt, 'unknown', $result + array( self::NOT_SENT => true ), $order_ref );
+			if ( isset( $prepared['blocked'] ) ) {
+				// A blocked attempt is never closed, so it gets its duplicate refusal back, not a closed record.
+				$this->attempts->finish( $checkout, $attempt, 'blocked', $prepared['blocked'] );
+			} else {
+				$this->finish_and_release_stock( $checkout, $attempt, 'unknown', $result + array( self::NOT_SENT => true ), $order_ref );
+			}
 			return $result;
 		}
 		$release_stock = false;
@@ -393,7 +398,10 @@ class AgentOrder {
 			wc_release_stock_for_order( $order );
 			return $this->replay( $this->attempts->find( $checkout, $attempt ), $request['mode'] ) ?? self::refusal( 'unknown', $order_ref );
 		}
-		return array( 'payload' => $payload );
+		return array(
+			'payload' => $payload,
+			'blocked' => $record ? json_decode( (string) $record['result'], true ) : null,
+		);
 	}
 
 	private function earlier_payment_refusal( WC_Order $order, array $prior ): ?string {

@@ -430,6 +430,36 @@ class AgentContractTest extends TestCase {
 		$this->assertCount( 1, $this->create );
 	}
 
+	public function test_a_blocked_retry_whose_deadline_passes_after_its_reservation_stays_blocked(): void {
+		$this->outcomes[] = new ApiException( 'duplicate', 400, array(), json_encode( array( 'message' => 'The order "100" is pending processing' ) ) );
+		$this->answer();
+		$this->reserve_delay = 300;
+		// Contract v1.2, order rule 6: `unknown` with `orderRef`.
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $this->answer() ) );
+		$this->reserve_delay = 0;
+		// Contract v1.2, "Closed attempt": a `blocked` attempt is never closed.
+		$this->assertSame(
+			array( 'blocked', '{"error":"pending_processing","orderRef":"100"}' ),
+			array( $this->records[ self::CHECKOUT ][1]['state'], $this->records[ self::CHECKOUT ][1]['result'] )
+		);
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 2, 'submitBefore' => $this->now + 300 ) ) ) );
+		$this->assertCount( 1, $this->create );
+	}
+
+	public function test_a_blocked_retry_that_arrives_after_its_deadline_stays_blocked(): void {
+		$this->outcomes[] = new ApiException( 'duplicate', 400, array(), json_encode( array( 'message' => 'The order "100" is pending processing' ) ) );
+		$this->answer();
+		$this->now += 300;
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $this->answer( array( 'submitBefore' => $this->now - 1 ) ) ) );
+		// Contract v1.2, "Closed attempt": a `blocked` attempt is never closed.
+		$this->assertSame(
+			array( 'blocked', '{"error":"pending_processing","orderRef":"100"}' ),
+			array( $this->records[ self::CHECKOUT ][1]['state'], $this->records[ self::CHECKOUT ][1]['result'] )
+		);
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 2 ) ) ) );
+		$this->assertCount( 1, $this->create );
+	}
+
 	public function test_a_blocked_attempt_never_closes_by_time_and_the_attempt_before_it_decides(): void {
 		$open = $this->answer( array( 'bizumPhone' => '+34600000000', 'sessionId' => null ) );
 		$this->payment_states[ $open['paymentId'] ] = array(
