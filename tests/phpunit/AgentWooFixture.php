@@ -20,6 +20,8 @@ namespace {
 	class WC_Order {
 		public static array $orders = array();
 		public static ?float $adjust_saved_total = null;
+		/** Runs when a saved order recalculates its totals, as a slow WooCommerce save would let time pass. */
+		public static ?\Closure $on_saved_totals = null;
 		public static string $store_currency = 'EUR';
 		public static array $shipping_rates = array();
 		public static array $stock_holds = array();
@@ -100,6 +102,9 @@ namespace {
 			$this->total = round( $net + $this->get_shipping_total() + $this->get_total_tax(), wc_get_price_decimals() );
 			if ( $this->id ) {
 				$this->total += self::$adjust_saved_total ?? 0;
+				if ( self::$on_saved_totals ) {
+					( self::$on_saved_totals )();
+				}
 			}
 			$this->save();
 		}

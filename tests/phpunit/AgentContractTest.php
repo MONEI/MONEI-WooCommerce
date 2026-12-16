@@ -59,6 +59,7 @@ class AgentContractTest extends TestCase {
 	protected function setUp(): void {
 		WC_Order::$orders = array();
 		WC_Order::$adjust_saved_total = null;
+		WC_Order::$on_saved_totals = null;
 		WC_Order::$store_currency = 'EUR';
 		WC_Order::$shipping_rates = array();
 		WC_Order::$stock_holds = array();
@@ -389,6 +390,23 @@ class AgentContractTest extends TestCase {
 		$this->assertSame( $unsent, $this->answer() );
 		$this->assertSame( array(), $this->create );
 		$this->assertSame( 'payment-1', $this->answer( array( 'attempt' => 2 ) )['paymentId'] );
+	}
+
+	public function test_a_deadline_that_passes_while_the_order_is_rebuilt_records_an_attempt_that_sent_no_create(): void {
+		WC_Order::$on_saved_totals = function () {
+			$this->now += 300;
+		};
+		$unsent = $this->answer();
+		WC_Order::$on_saved_totals = null;
+		// Contract v1.2, order rule 6: `unknown` with `orderRef`, and the attempt records that it sent no create.
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $unsent ) );
+		$this->assertSame(
+			array( 'unknown', '{"error":"unknown","orderRef":"100","notSent":true}' ),
+			array( $this->records[ self::CHECKOUT ][1]['state'], $this->records[ self::CHECKOUT ][1]['result'] )
+		);
+		$this->assertSame( array(), WC_Order::$stock_holds );
+		$this->assertSame( array(), $this->create );
+		$this->assertSame( 'payment-1', $this->answer( array( 'attempt' => 2, 'submitBefore' => $this->now + 300 ) )['paymentId'] );
 	}
 
 	public function test_a_blocked_attempt_retries_its_own_create(): void {

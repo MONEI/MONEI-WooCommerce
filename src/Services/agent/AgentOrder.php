@@ -348,11 +348,7 @@ class AgentOrder {
 		if ( $payload->getAmount() !== $request['expectedTotal'] || $payload->getCurrency() !== $request['currency'] ) {
 			return array( 'error' => 'total_changed' );
 		}
-		$now       = ( $this->clock )();
 		$order_ref = (string) $order->get_id();
-		if ( $now >= $request['submitBefore'] ) {
-			return self::refusal( 'unknown', $order_ref );
-		}
 		try {
 			// WooCommerce upserts the new product holds but leaves rows for removed products.
 			if ( $order_id ) {
@@ -370,7 +366,7 @@ class AgentOrder {
 			'mode'       => $request['mode'],
 			'amount'     => $payload->getAmount(),
 			'currency'   => $payload->getCurrency(),
-			'started_at' => $now,
+			'started_at' => ( $this->clock )(),
 		);
 		if ( ! $this->attempts->reserve( $checkout, $attempt, $values, null !== $record ) ) {
 			wc_release_stock_for_order( $order );
