@@ -31,11 +31,14 @@ use WC_Monei_IPN;
 use WC_Order;
 use WC_Product;
 use WC_Shipping_Rate;
+use WP_Rewrite;
 
 class AgentContractTest extends TestCase {
 	private const SHOP     = '00000000-0000-4000-8000-000000000001';
 	private const CHECKOUT = 'ucs_contract_test';
 	private const SECRET   = 'mksec_agent_shop_contract_test';
+	// Contract v1.2, "Example answers": a real MONEI 400 body from the dev API.
+	private const MONEI_400_BODY = '{"status":"BadRequestError","statusCode":400,"message":"Invalid option: expected one of \"EUR\"|\"USD\"|\"GBP\"|\"JPY\"|\"CHF\"|\"SEK\"|\"DKK\"|\"PLN\"|\"JOD\" at \"body.currency\"","requestId":"03cc62dd-afdc-492b-a390-3dd0fe6d9ef5","requestTime":"2026-12-16T15:57:51Z","details":{"errors":[],"properties":{"body":{"errors":[],"properties":{"currency":{"errors":["Invalid option: expected one of \"EUR\"|\"USD\"|\"GBP\"|\"JPY\"|\"CHF\"|\"SEK\"|\"DKK\"|\"PLN\"|\"JOD\""]}}}}}}';
 
 	private MemoryOptionStore $options;
 	private AgentRoutes $routes;
@@ -49,10 +52,14 @@ class AgentContractTest extends TestCase {
 	private array $create;
 	private array $outcomes;
 	private array $payment_states;
+	private int $reserve_delay;
+	/** The AgentRoutes constructor arguments. */
+	private array $route_parts;
 
 	protected function setUp(): void {
 		WC_Order::$orders = array();
 		WC_Order::$adjust_saved_total = null;
+		WC_Order::$on_saved_totals = null;
 		WC_Order::$store_currency = 'EUR';
 		WC_Order::$shipping_rates = array();
 		WC_Order::$stock_holds = array();
@@ -60,10 +67,14 @@ class AgentContractTest extends TestCase {
 		WC_Order::$orphan_tax_saves = 0;
 		WC_Order::$display_prices_with_tax = false;
 		WC_Order::$shipping_enabled = true;
+		WC_Order::$gateways = array( 'monei' => 'yes', 'monei_bizum' => 'yes' );
+		$this->reserve_delay = 0;
 		unset( $GLOBALS['agent_fixture_woo'] );
 		$this->feed_locked = false;
 		WC_Product::$products = array();
 		$GLOBALS['agent_fixture_hooks'] = array();
+		$GLOBALS['agent_fixture_hook_priorities'] = array();
+		unset( $GLOBALS['wp_rewrite'], $GLOBALS['agent_fixture_home'], $_SERVER['REQUEST_URI'] );
 		$GLOBALS['agent_fixture_transients'] = array();
 		new WC_Product( 42 );
 		$this->now      = 1796040000;
@@ -134,19 +145,21 @@ class AgentContractTest extends TestCase {
 		$catalog      = new AgentCatalog();
 		$this->orders = new AgentOrder( $attempts, $catalog, $this->payments, fn() => $this->now );
 		$this->feed   = new AgentFeed( $catalog, $lock );
-		$this->routes = new AgentRoutes(
+		$this->route_parts = array(
 			$registration,
 			new AgentSignature( $registration, fn() => $this->now ),
 			$catalog,
 			$this->orders,
-			$this->feed
+			$this->feed,
 		);
+		$this->routes      = new AgentRoutes( ...$this->route_parts );
 	}
 
 	public function test_signature_cannot_cross_the_time_route_or_shop_boundary(): void {
 		$body = $this->request();
 		$this->assertSame( 401, $this->send( $body, 'agent.order', null, 'wrong-secret' )['status'] );
 		$this->assertSame( 401, $this->send( $body, 'agent.order', $this->now - 301 )['status'] );
+		$this->assertSame( 401, $this->send( $body, 'agent.order', $this->now + 301 )['status'] );
 		$this->assertSame( 401, $this->send( array( 'type' => 'agent.quote' ) + $body )['status'] );
 		$this->assertSame( 401, $this->send( array( 'agentShopId' => 'other-shop' ) + $body )['status'] );
 		foreach ( array( '', 't=nope', 't=1796040000,v1=' . str_repeat( '0', 64 ) ) as $header ) {
@@ -158,34 +171,77 @@ class AgentContractTest extends TestCase {
 	}
 
 	public function test_wrong_mode_price_currency_or_stock_cannot_start_a_payment(): void {
+		// Contract v1.2, "Example answers": `mode`, `total_changed` and `out_of_stock`.
 		$this->assertSame(
-			'mode',
-			$this->answer(
-				array(
-					'mode'        => 'live',
-					'agentShopId' => self::SHOP . '-live',
+			'{"error":"mode"}',
+			json_encode(
+				$this->answer(
+					array(
+						'mode'        => 'live',
+						'agentShopId' => self::SHOP . '-live',
+					)
 				)
-			)['error']
+			)
 		);
-		$this->assertSame( 'total_changed', $this->answer( array( 'expectedTotal' => 999 ) )['error'] );
-		$this->assertSame( 'total_changed', $this->answer( array( 'currency' => 'USD' ) )['error'] );
-		$this->assertSame( 'out_of_stock', $this->answer( array( 'lines' => array( array( 'id' => '42', 'quantity' => 6 ) ) ) )['error'] );
+		$this->assertSame( '{"error":"total_changed"}', json_encode( $this->answer( array( 'expectedTotal' => 999 ) ) ) );
+		$this->assertSame( '{"error":"total_changed"}', json_encode( $this->answer( array( 'currency' => 'USD' ) ) ) );
+		$this->assertSame(
+			'{"error":"out_of_stock","message":"A requested item or quantity is unavailable."}',
+			json_encode( $this->answer( array( 'lines' => array( array( 'id' => '42', 'quantity' => 6 ) ) ) ) )
+		);
 		$this->assertSame( array(), WC_Order::$orders );
 		$this->assertSame( array(), $this->create );
 	}
 
 	public function test_a_change_during_final_woo_recalculation_cannot_start_a_bizum_push(): void {
 		WC_Order::$adjust_saved_total = 1.0;
-		$this->assertSame( 'total_changed', $this->answer( array( 'bizumPhone' => '+34600000000', 'sessionId' => null ) )['error'] );
+		// Contract v1.2, "Example answers": `total_changed`.
+		$this->assertSame( '{"error":"total_changed"}', json_encode( $this->answer( array( 'bizumPhone' => '+34600000000', 'sessionId' => null ) ) ) );
 		$this->assertSame( array(), $this->create );
 		$this->assertSame( array(), $this->records );
 	}
 
-	public function test_a_zero_decimal_currency_does_not_charge_a_hundred_times_the_quoted_amount(): void {
-		WC_Order::$store_currency = 'JPY';
-		$answer = $this->answer( array( 'currency' => 'JPY', 'expectedTotal' => 10 ) );
-		$this->assertSame( 10, $answer['amount'] );
-		$this->assertSame( 'JPY', $answer['currency'] );
+	/** @dataProvider unsupported_currencies */
+	public function test_a_shop_in_jpy_or_jod_refuses_the_quote_and_the_order_before_any_payment( string $currency, int $total ): void {
+		WC_Order::$store_currency = $currency;
+		$quote = $this->send( array( 'type' => 'agent.quote', 'currency' => $currency ) + $this->request(), 'agent.quote' );
+		$this->assertSame( array( array( 'code' => 'price_changed' ) ), $quote['body']['messages'] );
+		$order = array( 'currency' => $currency, 'expectedTotal' => $total );
+		// Contract v1.2, "Example answers": `total_changed`.
+		$this->assertSame( '{"error":"total_changed"}', json_encode( $this->answer( $order ) ) );
+		// Order rule 7: the refusal comes before the deadline's `unknown`, which saves an order.
+		$this->assertSame( '{"error":"total_changed"}', json_encode( $this->answer( $order + array( 'submitBefore' => $this->now - 1 ) ) ) );
+		// A quote accepted in EUR before the shop switched to this currency.
+		$this->assertSame( '{"error":"total_changed"}', json_encode( $this->answer( array( 'submitBefore' => $this->now - 1 ) ) ) );
+		$this->assertSame( array(), WC_Order::$orders );
+		$this->assertSame( array(), $this->records );
+		$this->assertSame( array(), $this->create );
+
+		// An attempt that 7.6.0 stored in this currency still replays its payment.
+		$stored = new WC_Order();
+		$stored->save();
+		$payment = array( 'paymentId' => 'stored-' . $currency, 'amount' => $total, 'currency' => $currency, 'orderRef' => (string) $stored->get_id() );
+		$this->records[ self::CHECKOUT ][1] = array(
+			'checkout_id' => self::CHECKOUT,
+			'attempt'     => 1,
+			'order_id'    => $stored->get_id(),
+			'mode'        => 'test',
+			'amount'      => $total,
+			'currency'    => $currency,
+			'state'       => 'finished',
+			'started_at'  => $this->now,
+			'result'      => json_encode( $payment ),
+		);
+		$this->assertSame( $payment, array_intersect_key( $this->answer( $order ), $payment ) );
+		$this->assertSame( array(), $this->create );
+	}
+
+	/** The totals 7.6.0 charged for one item at 10: JPY with no decimals, JOD with three. */
+	public function unsupported_currencies(): array {
+		return array(
+			'zero-decimal JPY'  => array( 'JPY', 10 ),
+			'three-decimal JOD' => array( 'JOD', 10000 ),
+		);
 	}
 
 	/** @dataProvider instruments */
@@ -204,13 +260,15 @@ class AgentContractTest extends TestCase {
 		} else {
 			$this->assertSame( 'ucp_bound', $this->create[0]['sessionId'] );
 		}
-		$this->assertFalse( $first['orderPaid'] );
 		$this->assertStringContainsString( '/checkout/order-received/', $first['orderUrl'] );
+		// Contract v1.2, "Example answers": a success, with `orderPaid` and `orderUrl` once the order exists.
+		$success = '{"paymentId":"payment-1","amount":1000,"currency":"EUR","orderRef":"100","orderPaid":%s,"orderUrl":' . json_encode( $first['orderUrl'] ) . '}';
+		$this->assertSame( sprintf( $success, 'false' ), json_encode( $first ) );
 		$this->assertSame( $first, $this->answer( $instrument ) );
 
 		$this->ipn( $first, 1, 'SUCCEEDED' );
-		$after = $this->answer( $instrument );
-		$this->assertSame( array_merge( $first, array( 'orderPaid' => true ) ), $after );
+		// Contract v1.2, "Example answers": a success after the callback paid the order.
+		$this->assertSame( sprintf( $success, 'true' ), json_encode( $this->answer( $instrument ) ) );
 		$this->assertSame( 'payment-1', $order->get_meta( '_payment_order_number_monei', true ) );
 		$this->assertCount( 1, $this->create );
 	}
@@ -249,21 +307,21 @@ class AgentContractTest extends TestCase {
 	}
 
 	/** @dataProvider duplicates */
-	public function test_a_provider_duplicate_keeps_the_reference_and_can_be_retried_on_the_same_reservation( string $message, string $code ): void {
+	public function test_a_provider_duplicate_keeps_the_reference_and_can_be_retried_on_the_same_reservation( string $message, string $answer ): void {
 		$prior = $this->answer();
 		$this->outcomes[] = new ApiException( 'duplicate', 400, array(), json_encode( array( 'message' => $message ) ) );
-		$refusal = $this->answer( array( 'attempt' => 2 ) );
-		$this->assertSame( array( 'error' => $code, 'orderRef' => $prior['orderRef'] ), $refusal );
+		$this->assertSame( $answer, json_encode( $this->answer( array( 'attempt' => 2 ) ) ) );
 		$this->payment_states[ $prior['paymentId'] ] = array( 'status' => 'FAILED' );
 		$this->assertSame( 'payment-3', $this->answer( array( 'attempt' => 2 ) )['paymentId'] );
 		$this->assertCount( 2, $this->records[ self::CHECKOUT ] );
 	}
 
+	/** Contract v1.2, "Example answers": `already_paid` and `pending_processing`. */
 	public function duplicates(): array {
 		return array(
-			array( 'The order "100" has already been paid', 'already_paid' ),
-			array( 'The order "100" has already been authorized', 'already_paid' ),
-			array( 'The order "100" is pending processing', 'pending_processing' ),
+			array( 'The order "100" has already been paid', '{"error":"already_paid","orderRef":"100"}' ),
+			array( 'The order "100" has already been authorized', '{"error":"already_paid","orderRef":"100"}' ),
+			array( 'The order "100" is pending processing', '{"error":"pending_processing","orderRef":"100"}' ),
 		);
 	}
 
@@ -277,24 +335,217 @@ class AgentContractTest extends TestCase {
 	}
 
 	/** @dataProvider unsettled_attempts */
-	public function test_an_unsettled_attempt_keeps_its_order_lines_when_a_new_attempt_arrives( string $state, string $error ): void {
+	public function test_an_unsettled_attempt_keeps_its_order_lines_when_a_new_attempt_arrives( string $state, string $answer ): void {
 		$prior = $this->answer();
 		$this->records[ self::CHECKOUT ][1]['state'] = $state;
 		new WC_Product( 43, array( 'price' => 6 ) );
 		$next = $this->answer( array( 'attempt' => 2, 'expectedTotal' => 1200, 'lines' => array( array( 'id' => '43', 'quantity' => 2 ) ) ) );
-		$this->assertSame( array( 'error' => $error, 'orderRef' => $prior['orderRef'] ), $next );
+		$this->assertSame( $answer, json_encode( $next ) );
 		$order = wc_get_order( $prior['orderRef'] );
 		$this->assertSame( 42, $order->get_items()[0]->get_product_id() );
 		$this->assertSame( 10.0, $order->get_total() );
 		$this->assertCount( 1, $this->create );
 	}
 
+	/** Contract v1.2, "Errors": `in_flight` is only for this attempt's own create, so an earlier one answers `pending_processing`. */
 	public function unsettled_attempts(): array {
 		return array(
-			array( 'creating', 'in_flight' ),
-			array( 'unknown', 'pending_processing' ),
-			array( 'blocked', 'pending_processing' ),
+			array( 'creating', '{"error":"pending_processing","orderRef":"100"}' ),
+			array( 'unknown', '{"error":"pending_processing","orderRef":"100"}' ),
+			array( 'blocked', '{"error":"pending_processing","orderRef":"100"}' ),
 		);
+	}
+
+	/** @dataProvider attempts_with_no_known_payment */
+	public function test_an_attempt_with_no_known_payment_closes_600_seconds_after_its_reservation( string $state ): void {
+		$this->outcomes[] = new ApiException( 'timeout', 0 );
+		$this->answer();
+		$this->records[ self::CHECKOUT ][1]['state'] = $state;
+		$this->now += 599;
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 2 ) ) ) );
+		++$this->now;
+		$this->assertSame( 'payment-2', $this->answer( array( 'attempt' => 2 ) )['paymentId'] );
+	}
+
+	public function attempts_with_no_known_payment(): array {
+		return array(
+			'create got no answer' => array( 'unknown' ),
+			'create still running' => array( 'creating' ),
+		);
+	}
+
+	public function test_when_every_earlier_attempt_is_blocked_time_never_opens_a_new_one(): void {
+		$this->outcomes[] = new ApiException( 'duplicate', 400, array(), json_encode( array( 'message' => 'The order "100" is pending processing' ) ) );
+		$this->answer();
+		$this->now += 600;
+		// Contract v1.2, "Closed attempt" and test 26.
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 2 ) ) ) );
+		$this->assertCount( 1, $this->create );
+	}
+
+	public function test_an_attempt_that_sent_no_create_is_closed_at_once(): void {
+		$this->reserve_delay = 300;
+		$unsent = $this->answer();
+		$this->reserve_delay = 0;
+		// Contract v1.2, "Example answers": `unknown`.
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $unsent ) );
+		$this->assertSame( $unsent, $this->answer() );
+		$this->assertSame( array(), $this->create );
+		$this->assertSame( 'payment-1', $this->answer( array( 'attempt' => 2 ) )['paymentId'] );
+	}
+
+	public function test_an_attempt_that_sent_no_create_cannot_hide_the_payment_before_it(): void {
+		$open = $this->answer();
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 2, 'submitBefore' => $this->now - 1 ) ) ) );
+		$this->payment_states[ $open['paymentId'] ] = array(
+			'status'      => 'PENDING',
+			'next_action' => new PaymentNextAction( array( 'type' => 'CHALLENGE' ) ),
+		);
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 3 ) ) ) );
+		$this->assertCount( 1, $this->create );
+	}
+
+	public function test_a_blocked_attempt_after_one_that_sent_no_create_keeps_new_attempts_waiting(): void {
+		$this->answer( array( 'submitBefore' => $this->now - 1 ) );
+		$this->outcomes[] = new ApiException( 'duplicate', 400, array(), json_encode( array( 'message' => 'The order "100" is pending processing' ) ) );
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 2 ) ) ) );
+		// Contract v1.2, "Closed attempt": every earlier attempt that could hold a payment is `blocked`.
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 3 ) ) ) );
+		$this->assertCount( 1, $this->create );
+	}
+
+	public function test_a_deadline_that_passes_while_the_order_is_rebuilt_records_an_attempt_that_sent_no_create(): void {
+		WC_Order::$on_saved_totals = function () {
+			$this->now += 300;
+		};
+		$unsent = $this->answer();
+		WC_Order::$on_saved_totals = null;
+		// Contract v1.2, order rule 6: `unknown` with `orderRef`, and the attempt records that it sent no create.
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $unsent ) );
+		$this->assertSame(
+			array( 'unknown', '{"error":"unknown","orderRef":"100","notSent":true}' ),
+			array( $this->records[ self::CHECKOUT ][1]['state'], $this->records[ self::CHECKOUT ][1]['result'] )
+		);
+		$this->assertSame( array(), WC_Order::$stock_holds );
+		$this->assertSame( array(), $this->create );
+		$this->assertSame( 'payment-1', $this->answer( array( 'attempt' => 2, 'submitBefore' => $this->now + 300 ) )['paymentId'] );
+	}
+
+	public function test_a_blocked_attempt_retries_its_own_create(): void {
+		$this->outcomes[] = new ApiException( 'duplicate', 400, array(), json_encode( array( 'message' => 'The order "100" is pending processing' ) ) );
+		$blocked = $this->answer();
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $blocked ) );
+		$retry = $this->answer();
+		$this->assertSame( 'payment-2', $retry['paymentId'] );
+	}
+
+	public function test_a_blocked_retry_whose_deadline_passes_during_the_rebuild_stays_blocked(): void {
+		$this->outcomes[] = new ApiException( 'duplicate', 400, array(), json_encode( array( 'message' => 'The order "100" is pending processing' ) ) );
+		$this->answer();
+		WC_Order::$on_saved_totals = function () {
+			$this->now += 300;
+		};
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $this->answer() ) );
+		WC_Order::$on_saved_totals = null;
+		// Contract v1.2, "Closed attempt": a `blocked` attempt is never closed.
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 2, 'submitBefore' => $this->now + 300 ) ) ) );
+		$this->assertCount( 1, $this->create );
+	}
+
+	public function test_a_blocked_retry_whose_deadline_passes_after_its_reservation_stays_blocked(): void {
+		$this->outcomes[] = new ApiException( 'duplicate', 400, array(), json_encode( array( 'message' => 'The order "100" is pending processing' ) ) );
+		$this->answer();
+		$this->reserve_delay = 300;
+		// Contract v1.2, order rule 6: `unknown` with `orderRef`.
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $this->answer() ) );
+		$this->reserve_delay = 0;
+		// Contract v1.2, "Closed attempt": a `blocked` attempt is never closed.
+		$this->assertSame(
+			array( 'blocked', '{"error":"pending_processing","orderRef":"100"}' ),
+			array( $this->records[ self::CHECKOUT ][1]['state'], $this->records[ self::CHECKOUT ][1]['result'] )
+		);
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 2, 'submitBefore' => $this->now + 300 ) ) ) );
+		$this->assertCount( 1, $this->create );
+	}
+
+	public function test_a_blocked_retry_that_arrives_after_its_deadline_stays_blocked(): void {
+		$this->outcomes[] = new ApiException( 'duplicate', 400, array(), json_encode( array( 'message' => 'The order "100" is pending processing' ) ) );
+		$this->answer();
+		$this->now += 300;
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $this->answer( array( 'submitBefore' => $this->now - 1 ) ) ) );
+		// Contract v1.2, "Closed attempt": a `blocked` attempt is never closed.
+		$this->assertSame(
+			array( 'blocked', '{"error":"pending_processing","orderRef":"100"}' ),
+			array( $this->records[ self::CHECKOUT ][1]['state'], $this->records[ self::CHECKOUT ][1]['result'] )
+		);
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 2 ) ) ) );
+		$this->assertCount( 1, $this->create );
+	}
+
+	public function test_a_first_attempt_after_its_deadline_records_that_it_sent_no_create(): void {
+		$late = array( 'submitBefore' => $this->now - 1 );
+		// Contract v1.2, order rule 6: `unknown` with `orderRef`, and the attempt records that it sent no create.
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $this->answer( $late ) ) );
+		$this->assertSame(
+			array( 'unknown', '{"error":"unknown","orderRef":"100","notSent":true}' ),
+			array( $this->records[ self::CHECKOUT ][1]['state'], $this->records[ self::CHECKOUT ][1]['result'] )
+		);
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $this->answer( $late ) ) );
+		$this->assertSame( array(), WC_Order::$stock_holds );
+		$this->assertSame( array(), $this->create );
+		$this->assertSame( 'payment-1', $this->answer( array( 'attempt' => 2 ) )['paymentId'] );
+	}
+
+	/**
+	 * A refusal after the rebuild leaves the order on the refused attempt's lines, so an earlier attempt's
+	 * late success still goes through the lines check instead of paying for lines the buyer did not buy.
+	 *
+	 * @dataProvider refusals_after_the_rebuild
+	 */
+	public function test_a_late_earlier_success_after_a_refusal_that_follows_the_rebuild_holds_the_order( array $next, string $answer ): void {
+		new WC_Product( 44, array( 'price' => 11 ) );
+		new WC_Product( 43, array( 'price' => $next['price'], 'stock' => 1 ) );
+		$this->outcomes[] = new ApiException( 'timeout', 0 );
+		$this->answer( array( 'expectedTotal' => 1100, 'lines' => array( array( 'id' => '44', 'quantity' => 1 ) ) ) );
+		$this->now += 600;
+		if ( 'out_of_stock' === $answer ) {
+			$this->answer( array( 'agentCheckoutId' => 'ucs_other_buyer', 'expectedTotal' => 1100, 'lines' => array( array( 'id' => '43', 'quantity' => 1 ) ) ) );
+		} else {
+			WC_Order::$adjust_saved_total = 1.0;
+		}
+		$refused = $this->answer( array( 'attempt' => 2, 'expectedTotal' => $next['expectedTotal'], 'lines' => array( array( 'id' => '43', 'quantity' => 1 ) ) ) );
+		WC_Order::$adjust_saved_total = null;
+		$this->assertSame( $answer, $refused['error'] );
+
+		$this->ipn( array( 'paymentId' => 'late-attempt-1', 'orderRef' => '100', 'amount' => 1100, 'currency' => 'EUR' ), 1, 'SUCCEEDED' );
+		// Contract v1.2, "Earlier attempt success": other lines hold the order.
+		$order = wc_get_order( 100 );
+		$this->assertSame( array( 'on-hold', false ), array( $order->get_status(), $order->is_paid() ) );
+	}
+
+	public function refusals_after_the_rebuild(): array {
+		return array(
+			'another buyer reserved the stock' => array( array( 'price' => 11, 'expectedTotal' => 1100 ), 'out_of_stock' ),
+			'the final save changed the total' => array( array( 'price' => 10, 'expectedTotal' => 1000 ), 'total_changed' ),
+		);
+	}
+
+	public function test_a_blocked_attempt_never_closes_by_time_and_the_attempt_before_it_decides(): void {
+		$open = $this->answer( array( 'bizumPhone' => '+34600000000', 'sessionId' => null ) );
+		$this->payment_states[ $open['paymentId'] ] = array(
+			'status'      => 'PENDING',
+			'next_action' => new PaymentNextAction( array( 'type' => 'CHALLENGE' ) ),
+		);
+		$this->records[ self::CHECKOUT ][2] = array(
+			'attempt' => 2,
+			'state'   => 'blocked',
+			'result'  => json_encode( array( 'error' => 'pending_processing', 'orderRef' => $open['orderRef'] ) ),
+		) + $this->records[ self::CHECKOUT ][1];
+		$this->now += 600;
+		$next = array( 'attempt' => 3 );
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( $next ) ) );
+		$this->payment_states[ $open['paymentId'] ] = array( 'status' => 'FAILED' );
+		$this->assertSame( 'payment-2', $this->answer( $next )['paymentId'] );
 	}
 
 	public function test_an_open_bizum_push_prevents_repricing_until_the_payment_is_terminal(): void {
@@ -306,7 +557,7 @@ class AgentContractTest extends TestCase {
 		);
 		new WC_Product( 43, array( 'price' => 6 ) );
 		$retry = array( 'attempt' => 2, 'expectedTotal' => 1200, 'lines' => array( array( 'id' => '43', 'quantity' => 2 ) ) );
-		$this->assertSame( array( 'error' => 'pending_processing', 'orderRef' => $prior['orderRef'] ), $this->answer( $retry ) );
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( $retry ) ) );
 		$order = wc_get_order( $prior['orderRef'] );
 		$this->assertSame( 42, $order->get_items()[0]->get_product_id() );
 		$this->assertCount( 1, $this->create );
@@ -321,9 +572,10 @@ class AgentContractTest extends TestCase {
 		$order = wc_get_order( $prior['orderRef'] );
 		$order->update_status( 'cancelled' );
 		$this->payment_states[ $prior['paymentId'] ] = array( 'status' => 'FAILED' );
+		// Contract v1.2, "Example answers": `order_cancelled`.
 		$this->assertSame(
-			array( 'error' => 'create_failed', 'code' => null, 'statusCode' => null ),
-			$this->answer( array( 'attempt' => 2 ) )
+			'{"error":"create_failed","code":"order_cancelled","statusCode":"order_cancelled"}',
+			json_encode( $this->answer( array( 'attempt' => 2 ) ) )
 		);
 		$this->assertSame( 'cancelled', $order->get_status() );
 		$this->assertCount( 1, $this->create );
@@ -333,6 +585,95 @@ class AgentContractTest extends TestCase {
 		$this->ipn( $prior, 1, 'SUCCEEDED' );
 		$this->assertSame( 'cancelled', $order->get_status() );
 		$this->assertStringContainsString( $prior['paymentId'], $order->notes[0] );
+	}
+
+	public function test_a_cancelled_order_waits_for_an_open_earlier_payment(): void {
+		$prior = $this->answer();
+		wc_get_order( $prior['orderRef'] )->update_status( 'cancelled' );
+		$this->payment_states[ $prior['paymentId'] ] = array(
+			'status'      => 'PENDING',
+			'next_action' => new PaymentNextAction( array( 'type' => 'CHALLENGE' ) ),
+		);
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 2 ) ) ) );
+	}
+
+	public function test_a_cancelled_order_whose_earlier_payment_succeeded_answers_already_paid(): void {
+		$prior = $this->answer();
+		$order = wc_get_order( $prior['orderRef'] );
+		$order->update_status( 'cancelled' );
+		$this->ipn( $prior, 1, 'SUCCEEDED' );
+		$this->assertSame( 'cancelled', $order->get_status() );
+		$this->assertSame( '{"error":"already_paid","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 2 ) ) ) );
+		$this->assertCount( 1, $this->create );
+	}
+
+	/** @dataProvider disabled_methods */
+	public function test_a_gateway_the_merchant_turned_off_refuses_before_any_order_or_reservation( string $gateway, array $instrument ): void {
+		WC_Order::$gateways[ $gateway ] = 'no';
+		// Contract v1.2, "Example answers": `method_unavailable`.
+		$this->assertSame(
+			'{"error":"create_failed","code":"method_unavailable","statusCode":"method_unavailable"}',
+			json_encode( $this->answer( $instrument ) )
+		);
+		$this->assertSame(
+			'{"error":"create_failed","code":"method_unavailable","statusCode":"method_unavailable"}',
+			json_encode( $this->answer( $instrument + array( 'submitBefore' => $this->now - 1 ) ) )
+		);
+		$this->assertSame( array(), WC_Order::$orders );
+		$this->assertSame( array(), $this->records );
+		$this->assertSame( array(), $this->create );
+	}
+
+	public function disabled_methods(): array {
+		return array(
+			'card with the card gateway off'   => array( 'monei', array() ),
+			'bizum with the bizum gateway off' => array( 'monei_bizum', array( 'bizumPhone' => '+34600000000', 'sessionId' => null ) ),
+		);
+	}
+
+	/** @dataProvider earlier_payments_before_local_refusals */
+	public function test_an_open_or_succeeded_earlier_payment_answers_before_a_local_refusal( string $cause, string $status, string $answer ): void {
+		$bizum = array( 'bizumPhone' => '+34600000000', 'sessionId' => null );
+		$prior = $this->answer( $bizum );
+		$this->payment_states[ $prior['paymentId'] ] = array(
+			'status'      => $status,
+			'next_action' => new PaymentNextAction( array( 'type' => 'CHALLENGE' ) ),
+		);
+		$next = array( 'attempt' => 2 ) + $bizum;
+		if ( 'bizum gateway off' === $cause ) {
+			WC_Order::$gateways['monei_bizum'] = 'no';
+		} elseif ( 'store in JPY' === $cause ) {
+			WC_Order::$store_currency = 'JPY';
+			$next += array( 'currency' => 'JPY', 'expectedTotal' => 10 );
+		} else {
+			$next += array( 'submitBefore' => $this->now - 1 );
+		}
+		$this->assertSame( $answer, json_encode( $this->answer( $next ) ) );
+		$this->assertCount( 1, $this->create );
+	}
+
+	/** Contract v1.2, order rule 7 and "Example answers": `pending_processing` and `already_paid` come first. */
+	public function earlier_payments_before_local_refusals(): array {
+		$rows = array();
+		foreach ( array( 'bizum gateway off', 'store in JPY', 'past submitBefore' ) as $cause ) {
+			$rows[ $cause . ', open Bizum push' ]   = array( $cause, 'PENDING', '{"error":"pending_processing","orderRef":"100"}' );
+			$rows[ $cause . ', succeeded payment' ] = array( $cause, 'SUCCEEDED', '{"error":"already_paid","orderRef":"100"}' );
+		}
+		return $rows;
+	}
+
+	public function test_a_card_sale_goes_through_while_only_bizum_is_off(): void {
+		WC_Order::$gateways['monei_bizum'] = 'no';
+		$this->assertSame( 'payment-1', $this->answer()['paymentId'] );
+	}
+
+	public function test_a_paid_attempt_still_replays_while_its_gateway_is_off(): void {
+		$paid = $this->answer();
+		$this->ipn( $paid, 1, 'SUCCEEDED' );
+		WC_Order::$gateways['monei'] = 'no';
+		$replay = $this->answer();
+		$this->assertSame( $paid['paymentId'], $replay['paymentId'] );
+		$this->assertTrue( $replay['orderPaid'] );
 	}
 
 	public function test_a_provider_cancelled_payment_does_not_retire_the_agent_order(): void {
@@ -357,7 +698,7 @@ class AgentContractTest extends TestCase {
 
 	public function test_a_definitive_create_failure_releases_the_unit_for_another_checkout(): void {
 		new WC_Product( 42, array( 'stock' => 1 ) );
-		$this->outcomes[] = new ApiException( 'Declined', 400, null, '{"code":400,"statusCode":"E100"}' );
+		$this->outcomes[] = new ApiException( 'Bad Request', 400, array(), self::MONEI_400_BODY );
 		$this->assertSame( 'create_failed', $this->answer()['error'] );
 		$this->assertArrayHasKey( 'paymentId', $this->answer( array( 'agentCheckoutId' => 'ucs_after_decline' ) ) );
 	}
@@ -380,7 +721,7 @@ class AgentContractTest extends TestCase {
 
 	public function test_a_lower_numbered_attempt_cannot_start_after_a_newer_reservation(): void {
 		$payment = $this->answer( array( 'attempt' => 2 ) );
-		$this->assertSame( array( 'error' => 'pending_processing', 'orderRef' => $payment['orderRef'] ), $this->answer() );
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer() ) );
 		$this->assertCount( 1, $this->create );
 	}
 
@@ -396,27 +737,230 @@ class AgentContractTest extends TestCase {
 		$this->assertCount( 1, $this->create );
 	}
 
-	/** @dataProvider successful_callback_statuses */
-	public function test_a_successful_callback_for_old_lines_holds_the_order_for_review( string $status ): void {
+	public function test_an_earlier_attempts_success_for_the_same_lines_pays_the_order_and_its_replay_completes(): void {
 		$prior = $this->answer();
 		$this->answer( array( 'attempt' => 2 ) );
-		$this->ipn( $prior, 1, $status );
+		$this->ipn( $prior, 1, 'SUCCEEDED' );
+		$order = wc_get_order( $prior['orderRef'] );
+		$this->assertSame( 'processing', $order->get_status() );
+		// Contract v1.2, "Example answers": a success after the callback paid the order.
+		$this->assertSame(
+			'{"paymentId":"payment-1","amount":1000,"currency":"EUR","orderRef":"100","orderPaid":true,"orderUrl":' . json_encode( $prior['orderUrl'] ) . '}',
+			json_encode( $this->answer() )
+		);
+	}
+
+	public function test_an_earlier_attempts_authorization_holds_the_order_for_review(): void {
+		$prior = $this->answer();
+		$this->answer( array( 'attempt' => 2 ) );
+		$this->ipn( $prior, 1, 'AUTHORIZED' );
 		$order = wc_get_order( $prior['orderRef'] );
 		$this->assertSame( 'on-hold', $order->get_status() );
+		$this->assertSame( 'yes', $order->get_meta( AgentOrder::REVIEW_META, true ) );
 		$this->assertSame( '', $order->get_meta( '_payment_order_number_monei', true ) );
 		$this->assertStringContainsString( $prior['paymentId'], $order->notes[0] );
 	}
 
-	public function successful_callback_statuses(): array {
-		return array( array( 'SUCCEEDED' ), array( 'AUTHORIZED' ) );
+	/** Contract v1.2, "Earlier attempt success": the cancelled-order check comes before the hold of an earlier AUTHORIZED. */
+	public function test_an_earlier_authorization_only_adds_a_note_to_a_cancelled_order(): void {
+		$prior = $this->answer();
+		$this->answer( array( 'attempt' => 2 ) );
+		$order = wc_get_order( $prior['orderRef'] );
+		$order->update_status( 'cancelled' );
+		$this->ipn( $prior, 1, 'AUTHORIZED' );
+		$this->assertSame(
+			array( 'cancelled', '', array( 'MONEI payment payment-1 succeeded or was authorized after this order was cancelled. Review the payment and refund if needed.' ) ),
+			array( $order->get_status(), $order->get_meta( AgentOrder::REVIEW_META, true ), $order->notes )
+		);
+	}
+
+	public function test_a_payment_that_differs_from_its_attempt_is_never_written_to_the_attempt(): void {
+		$this->outcomes[] = new ApiException( 'timeout', 0 );
+		$unknown = $this->answer();
+		$this->ipn( array( 'paymentId' => 'other-amount', 'amount' => 999, 'currency' => 'EUR' ) + $unknown, 1, 'SUCCEEDED' );
+		$this->assertSame(
+			array( 'unknown', '{"error":"unknown","orderRef":"100"}' ),
+			array( $this->records[ self::CHECKOUT ][1]['state'], $this->records[ self::CHECKOUT ][1]['result'] )
+		);
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $this->answer() ) );
+	}
+
+	public function test_an_earlier_success_is_checked_against_the_lines_of_the_live_order(): void {
+		$prior = $this->answer();
+		$this->answer( array( 'attempt' => 2 ) );
+		$order = wc_get_order( $prior['orderRef'] );
+		// A merchant edit at the same price: the stored fingerprints of both attempts still match each other.
+		new WC_Product( 43 );
+		$order->get_items()[0]->set_product( wc_get_product( 43 ) );
+		$this->ipn( $prior, 1, 'SUCCEEDED' );
+		$this->assertSame( 'on-hold', $order->get_status() );
+		$this->assertFalse( $order->is_paid() );
+	}
+
+	/** @dataProvider ordinary_successes */
+	public function test_an_ordinary_payment_of_another_amount_holds_the_order_before_capture_or_payment( string $status ): void {
+		$order = new WC_Order();
+		$order->set_total( 10.0 );
+		$order->save();
+		$this->deliver(
+			array(
+				'id'       => 'ordinary-payment',
+				'orderId'  => (string) $order->get_id(),
+				'amount'   => 500,
+				'currency' => 'EUR',
+				'status'   => $status,
+			)
+		);
+		$this->assertSame( array( 'on-hold', '' ), array( $order->get_status(), $order->get_meta( '_payment_not_captured_monei', true ) ) );
+	}
+
+	public function ordinary_successes(): array {
+		return array(
+			'authorized' => array( 'AUTHORIZED' ),
+			'succeeded'  => array( 'SUCCEEDED' ),
+		);
+	}
+
+	public function test_an_earlier_attempt_with_no_stored_lines_holds_the_order(): void {
+		$prior = $this->answer();
+		$this->answer( array( 'attempt' => 2 ) );
+		$order = wc_get_order( $prior['orderRef'] );
+		// Both attempts as 7.6.0 rebuilt them: no lines stored.
+		$order->update_meta_data( '_monei_agent_lines_1', '' );
+		$order->update_meta_data( '_monei_agent_lines_2', '' );
+		$this->ipn( $prior, 1, 'SUCCEEDED' );
+		$this->assertSame( 'on-hold', $order->get_status() );
+		$this->assertFalse( $order->is_paid() );
+	}
+
+	public function test_a_late_failure_of_an_earlier_attempt_leaves_the_current_attempts_order_and_stock(): void {
+		$prior = $this->answer();
+		$this->answer( array( 'attempt' => 2 ) );
+		$order = wc_get_order( $prior['orderRef'] );
+		$this->ipn( $prior, 1, 'FAILED' );
+		$this->assertSame( 'pending', $order->get_status() );
+		$this->assertSame( array( 42 => 1 ), WC_Order::$stock_holds[ $order->get_id() ] );
+		$this->assertSame( '', $order->get_meta( '_payment_order_number_monei', true ) );
+	}
+
+	/** @dataProvider earlier_attempt_mismatches */
+	public function test_an_earlier_attempts_success_for_other_lines_holds_the_order_and_its_replay_stays_unpaid( string $first_shipping, array $next ): void {
+		new WC_Product( 42, array( 'shipping' => true ) );
+		new WC_Product( 43, array( 'shipping' => true ) );
+		$rates = array(
+			new WC_Shipping_Rate( 'flat_rate:1' ),
+			new WC_Shipping_Rate( 'flat_rate:2', 'Standard delivery', 5.00, array( 1 => 1.05 ), 'flat_rate', 2 ),
+			new WC_Shipping_Rate( 'table_rate:3:1', 'Standard', 5.00, array( 1 => 1.05 ), 'table_rate', 3 ),
+			new WC_Shipping_Rate( 'table_rate:3:2', 'Express', 5.00, array( 1 => 1.05 ), 'table_rate', 3 ),
+		);
+		foreach ( $rates as $rate ) {
+			WC_Order::$shipping_rates[ $rate->get_id() ] = $rate;
+		}
+		$delivery = array( 'shippingAddress' => array( 'address_country' => 'ES' ), 'expectedTotal' => 1605 );
+		$prior    = $this->answer( array( 'selectedShipping' => $first_shipping ) + $delivery );
+		$this->answer( $next + array( 'attempt' => 2, 'selectedShipping' => $first_shipping ) + $delivery );
+		$this->ipn( $prior, 1, 'SUCCEEDED' );
+		$order = wc_get_order( $prior['orderRef'] );
+		$this->assertSame( 'on-hold', $order->get_status() );
+		$this->assertStringContainsString( $prior['paymentId'], $order->notes[0] );
+		$replay = $this->answer( array( 'selectedShipping' => $first_shipping ) + $delivery );
+		$this->assertSame( $prior['paymentId'], $replay['paymentId'] );
+		$this->assertFalse( $replay['orderPaid'] );
+	}
+
+	/** Every row but the first keeps attempt 1's total, so only the lines check can hold it. */
+	public function earlier_attempt_mismatches(): array {
+		return array(
+			'a different amount'                    => array( 'flat_rate:1', array( 'lines' => array( array( 'id' => '42', 'quantity' => 2 ) ), 'expectedTotal' => 2605 ) ),
+			'other lines at the same total'         => array( 'flat_rate:1', array( 'lines' => array( array( 'id' => '43', 'quantity' => 1 ) ) ) ),
+			'another flat rate at the same cost'    => array( 'flat_rate:1', array( 'selectedShipping' => 'flat_rate:2' ) ),
+			'one method instance, another label'    => array( 'table_rate:3:1', array( 'selectedShipping' => 'table_rate:3:2' ) ),
+		);
+	}
+
+	/** @dataProvider orders_closed_to_payment */
+	public function test_an_earlier_attempts_success_on_a_cancelled_or_held_order_adds_a_note_and_does_not_pay( string $status ): void {
+		$prior = $this->answer();
+		$this->answer( array( 'attempt' => 2 ) );
+		$order = wc_get_order( $prior['orderRef'] );
+		if ( 'on-hold' === $status ) {
+			$order->update_meta_data( AgentOrder::REVIEW_META, 'yes' );
+		}
+		$order->update_status( $status );
+		$this->ipn( $prior, 1, 'SUCCEEDED' );
+		$this->assertSame( $status, $order->get_status() );
+		$this->assertSame( '', $order->get_meta( '_payment_order_number_monei', true ) );
+		$this->assertCount( 1, $order->notes );
+		$this->assertStringContainsString( $prior['paymentId'], $order->notes[0] );
+	}
+
+	public function orders_closed_to_payment(): array {
+		return array(
+			'cancelled by the merchant' => array( 'cancelled' ),
+			'held for review'           => array( 'on-hold' ),
+		);
+	}
+
+	public function test_a_replay_answers_unpaid_when_the_order_records_another_succeeded_payment(): void {
+		$prior   = $this->answer();
+		$current = $this->answer( array( 'attempt' => 2 ) );
+		$this->ipn( $prior, 1, 'SUCCEEDED' );
+		$replay = $this->answer( array( 'attempt' => 2 ) );
+		$this->assertSame( $current['paymentId'], $replay['paymentId'] );
+		$this->assertFalse( $replay['orderPaid'] );
+	}
+
+	public function test_a_replay_stays_unpaid_after_the_winning_payment_is_paid_out(): void {
+		$prior   = $this->answer();
+		$this->ipn( $prior, 1, 'FAILED' );
+		$current = $this->answer( array( 'attempt' => 2 ) );
+		$this->ipn( $current, 2, 'SUCCEEDED' );
+		$this->ipn( $current, 2, 'PAID_OUT' );
+		$this->assertSame( 'PAID_OUT', wc_get_order( $current['orderRef'] )->get_meta( '_payment_order_status_monei', true ) );
+		$this->assertFalse( $this->answer()['orderPaid'] );
+		$this->assertTrue( $this->answer( array( 'attempt' => 2 ) )['orderPaid'] );
+	}
+
+	public function test_a_replay_answers_paid_when_the_merchant_paid_the_order_by_hand(): void {
+		$prior = $this->answer();
+		$this->ipn( $prior, 1, 'FAILED' );
+		$current = $this->answer( array( 'attempt' => 2 ) );
+		$order   = wc_get_order( $prior['orderRef'] );
+		$this->assertSame( $prior['paymentId'], $order->get_meta( '_payment_order_number_monei', true ) );
+		$order->payment_complete();
+		$replay = $this->answer( array( 'attempt' => 2 ) );
+		$this->assertSame( $current['paymentId'], $replay['paymentId'] );
+		$this->assertTrue( $replay['orderPaid'] );
+	}
+
+	/** @dataProvider attempt_mismatches */
+	public function test_a_payment_that_differs_from_its_attempt_holds_the_order_with_a_note( array $mismatch ): void {
+		$payment = $this->answer();
+		$order   = wc_get_order( $payment['orderRef'] );
+		$this->ipn( $mismatch + $payment, 1, 'FAILED' );
+		$this->assertSame( 'pending', $order->get_status() );
+		$this->ipn( $mismatch + $payment, 1, 'SUCCEEDED' );
+		$this->assertSame( 'on-hold', $order->get_status() );
+		$this->assertFalse( $order->is_paid() );
+		$this->assertSame( 'yes', $order->get_meta( AgentOrder::REVIEW_META, true ) );
+		$this->assertStringContainsString( $payment['paymentId'], $order->notes[0] );
+		$this->assertSame( '', $order->get_meta( '_payment_order_number_monei', true ) );
+	}
+
+	public function attempt_mismatches(): array {
+		return array(
+			'amount'   => array( array( 'amount' => 999 ) ),
+			'currency' => array( array( 'currency' => 'USD' ) ),
+		);
 	}
 
 	public function test_a_review_hold_survives_rebuild_requests_and_later_current_payment_success(): void {
 		$prior = $this->answer();
-		$current = $this->answer( array( 'attempt' => 2 ) );
+		new WC_Product( 43 );
+		$current = $this->answer( array( 'attempt' => 2, 'lines' => array( array( 'id' => '43', 'quantity' => 1 ) ) ) );
 		$this->payment_states[ $current['paymentId'] ] = array( 'status' => 'FAILED' );
 		$this->ipn( $prior, 1, 'SUCCEEDED' );
-		$this->assertSame( 'pending_processing', $this->answer( array( 'attempt' => 3 ) )['error'] );
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 3 ) ) ) );
 		$this->assertCount( 2, $this->create );
 		$order = wc_get_order( $prior['orderRef'] );
 		$this->assertSame( 'on-hold', $order->get_status() );
@@ -465,7 +1009,8 @@ class AgentContractTest extends TestCase {
 	public function test_an_ambiguous_create_cannot_send_a_second_push_on_replay( int $status, ?string $body ): void {
 		$this->outcomes[] = new ApiException( 'ambiguous', $status, array(), $body );
 		$unknown = $this->answer();
-		$this->assertSame( array( 'error' => 'unknown', 'orderRef' => '100' ), $unknown );
+		// Contract v1.2, "Example answers": `unknown`.
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $unknown ) );
 		$this->assertSame( $unknown, $this->answer() );
 		$this->assertCount( 1, $this->create );
 	}
@@ -473,17 +1018,35 @@ class AgentContractTest extends TestCase {
 	public function ambiguous_creates(): array {
 		return array(
 			'timeout' => array( 0, null ),
+			'request timeout' => array( 408, '' ),
 			'server failure' => array( 503, '{"message":"Service unavailable"}' ),
-			'empty response' => array( 422, '' ),
 		);
 	}
 
-	public function test_a_definitive_decline_preserves_the_original_monei_error_fields(): void {
-		$this->outcomes[] = new ApiException( 'decline', 422, array(), '{"code":"issuer_decline","statusCode":"E044","paymentId":"declined-id"}' );
-		$error = array( 'error' => 'create_failed', 'code' => 'issuer_decline', 'statusCode' => 'E044', 'paymentId' => 'declined-id' );
-		$this->assertSame( $error, $this->answer() );
-		$this->assertSame( $error, $this->answer() );
+	/** @dataProvider final_refusals */
+	public function test_every_other_4xx_is_a_final_refusal_with_string_codes( int $status, string $body, string $answer ): void {
+		$this->outcomes[] = new ApiException( 'refused', $status, array(), $body );
+		$this->assertSame( $answer, json_encode( $this->answer() ) );
+		$this->assertSame( 'payment-2', $this->answer( array( 'attempt' => 2 ) )['paymentId'] );
+	}
+
+	public function final_refusals(): array {
+		return array(
+			'empty body'          => array( 422, '', '{"error":"create_failed","code":"422","statusCode":"422"}' ),
+			'throttled'           => array( 429, '{"message":"Too many requests"}', '{"error":"create_failed","code":"429","statusCode":"429"}' ),
+			'status is an int'    => array( 400, '{"status":400,"message":"Bad request"}', '{"error":"create_failed","code":"400","statusCode":"400"}' ),
+			'status is empty'     => array( 400, '{"status":"","message":"x"}', '{"error":"create_failed","code":"400","statusCode":"400"}' ),
+		);
+	}
+
+	public function test_a_monei_400_answers_the_contract_create_failed_and_closes_the_attempt(): void {
+		$this->outcomes[] = new ApiException( 'Bad Request', 400, array(), self::MONEI_400_BODY );
+		// Contract v1.2, "Example answers": `create_failed` for that body.
+		$error = '{"error":"create_failed","code":"BadRequestError","statusCode":"400"}';
+		$this->assertSame( $error, json_encode( $this->answer() ) );
+		$this->assertSame( $error, json_encode( $this->answer() ) );
 		$this->assertCount( 1, $this->create );
+		$this->assertSame( 'payment-2', $this->answer( array( 'attempt' => 2 ) )['paymentId'] );
 	}
 
 	public function test_a_signed_success_recovers_the_payment_id_after_the_create_response_was_lost(): void {
@@ -510,10 +1073,15 @@ class AgentContractTest extends TestCase {
 		$original = $this->answer( array( 'submitBefore' => $this->now + 1 ) );
 		$this->now += 2;
 		$this->assertSame( $original, $this->answer( array( 'submitBefore' => $this->now - 1 ) ) );
-		$this->assertSame(
-			array( 'error' => 'unknown', 'orderRef' => $original['orderRef'] ),
-			$this->answer( array( 'attempt' => 2, 'submitBefore' => $this->now - 1 ) )
+		$late = array( 'attempt' => 2, 'submitBefore' => $this->now - 1 );
+		// Order rule 7: an open earlier payment answers before the deadline.
+		$this->payment_states[ $original['paymentId'] ] = array(
+			'status'      => 'PENDING',
+			'next_action' => new PaymentNextAction( array( 'type' => 'CHALLENGE' ) ),
 		);
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( $late ) ) );
+		$this->payment_states[ $original['paymentId'] ] = array( 'status' => 'FAILED' );
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $this->answer( $late ) ) );
 		$this->assertSame( 'unknown', $this->answer( array( 'agentCheckoutId' => 'ucs_first_expired', 'submitBefore' => $this->now - 1 ) )['error'] );
 		$this->assertCount( 1, $this->create );
 	}
@@ -526,7 +1094,6 @@ class AgentContractTest extends TestCase {
 		}
 		$this->assertIsCallable( $GLOBALS['agent_fixture_hooks'][ AgentRegistration::RETRY_HOOK ] );
 		$this->assertIsCallable( $GLOBALS['agent_fixture_hooks']['admin_init'] );
-		$this->assertSame( 'https://store.example/shop/?wc-api=monei_agent_feed', AgentRoutes::feed_url() );
 
 		new WC_Product( 44, array( 'visible' => false ) );
 		new WC_Product( 45, array( 'status' => 'draft' ) );
@@ -577,28 +1144,31 @@ class AgentContractTest extends TestCase {
 	}
 
 	public function test_selected_shipping_tax_is_in_tax_and_the_shipping_option_stays_net(): void {
-		new WC_Product( 42, array( 'price' => 10, 'tax_rate' => 0.21, 'shipping' => true ) );
-		$rate = new WC_Shipping_Rate();
-		WC_Order::$shipping_rates[ $rate->get_id() ] = $rate;
-		$delivery = array( 'shippingAddress' => array( 'address_country' => 'ES' ) );
+		new WC_Product( 42, array( 'price' => 10, 'tax_rate' => 0.21, 'shipping' => true, 'name' => 'Organic cotton T-shirt' ) );
+		foreach ( array( new WC_Shipping_Rate( 'flat_rate:1', 'Flat rate' ), new WC_Shipping_Rate( 'local_pickup:2', 'Local pickup', 0.0, array(), 'local_pickup', 2 ) ) as $rate ) {
+			WC_Order::$shipping_rates[ $rate->get_id() ] = $rate;
+		}
+		$delivery = array(
+			'shippingAddress' => array( 'address_country' => 'ES' ),
+			'lines'           => array( array( 'id' => '42', 'quantity' => 2 ) ),
+		);
 		$request = array( 'type' => 'agent.quote' ) + $delivery + $this->request();
 		$before = $this->send( $request, 'agent.quote' );
 		$this->assertSame( 200, $before['status'] );
 		$this->assertSame(
-			array( 'subtotal' => 1000, 'tax' => 210, 'shipping' => 0, 'total' => 1210 ),
+			array( 'subtotal' => 2000, 'tax' => 420, 'shipping' => 0, 'total' => 2420 ),
 			$before['body']['totals']
 		);
 
-		$selection = array( 'selectedShipping' => $rate->get_id() );
+		$selection = array( 'selectedShipping' => 'flat_rate:1' );
 		$quote = $this->send( $selection + $request, 'agent.quote' );
 		$this->assertSame( 200, $quote['status'] );
-		$this->assertSame( array( array( 'id' => 'flat_rate:1', 'title' => 'Standard delivery', 'amount' => 500 ) ), $quote['body']['shippingOptions'] );
-		$this->assertSame( 210, $quote['body']['lines'][0]['amountTax'] );
+		// Contract v1.2, "Example answers": the quote.
 		$this->assertSame(
-			array( 'subtotal' => 1000, 'tax' => 315, 'shipping' => 500, 'total' => 1815 ),
-			$quote['body']['totals']
+			'{"lines":[{"id":"42","title":"Organic cotton T-shirt","quantity":2,"unitAmount":1000,"amountTax":420,"amountTotal":2420}],"shippingOptions":[{"id":"flat_rate:1","title":"Flat rate","amount":500},{"id":"local_pickup:2","title":"Local pickup","amount":0}],"totals":{"subtotal":2000,"tax":525,"shipping":500,"total":3025},"currency":"EUR","messages":[]}',
+			json_encode( $quote['body'] )
 		);
-		$this->assertSame( 1815, $this->answer( array( 'expectedTotal' => 1815 ) + $selection + $delivery )['amount'] );
+		$this->assertSame( 3025, $this->answer( array( 'expectedTotal' => 3025 ) + $selection + $delivery )['amount'] );
 	}
 
 	public function test_disabling_the_toggle_or_switching_to_an_unregistered_mode_hides_a_cached_feed(): void {
@@ -613,6 +1183,140 @@ class AgentContractTest extends TestCase {
 		$this->options->delete( 'monei_agent_registration_live' );
 		$this->options->set( 'monei_apikey_mode', 'live' );
 		$this->assertNull( $this->routes->feed_body() );
+	}
+
+	/** @dataProvider feed_paths */
+	public function test_only_the_two_feed_paths_under_the_home_path_serve_the_feed( string $request_uri, string $home_url, bool $serves ): void {
+		$GLOBALS['agent_fixture_home'] = $home_url;
+		$this->assertSame( $serves, $this->serves_feed( $request_uri ) );
+	}
+
+	/** Whether `parse_request` serves the feed for the request URI. The real feed() sends and exits. */
+	private function serves_feed( string $request_uri ): bool {
+		$_SERVER['REQUEST_URI'] = $request_uri;
+		$routes = new class( ...$this->route_parts ) extends AgentRoutes {
+			public bool $served = false;
+
+			public function feed(): void {
+				$this->served = true;
+			}
+		};
+		$routes->feed_on_path();
+		return $routes->served;
+	}
+
+	public function test_the_feed_path_is_matched_before_wordpress_routes_the_request(): void {
+		$this->routes->init();
+		$this->assertSame( array( $this->routes, 'feed_on_path' ), $GLOBALS['agent_fixture_hooks']['parse_request'] );
+		// Contract v1.2, "Product feed": `parse_request` or earlier, before any other callback routes the request.
+		$this->assertSame( 0, $GLOBALS['agent_fixture_hook_priorities']['parse_request'] );
+	}
+
+	public static function feed_paths(): array {
+		return array(
+			'root'                     => array( '/monei-agent-feed.jsonl.gz', 'https://store.example', true ),
+			'root fallback'            => array( '/index.php/monei-agent-feed.jsonl.gz', 'https://store.example/', true ),
+			'subdirectory, query'      => array( '/shop/monei-agent-feed.jsonl.gz?utm_source=openai', 'https://store.example/shop', true ),
+			'subdirectory fallback'    => array( '/shop/index.php/monei-agent-feed.jsonl.gz', 'https://store.example/shop', true ),
+			'outside the home path'    => array( '/monei-agent-feed.jsonl.gz', 'https://store.example/shop', false ),
+			'below another page'       => array( '/shop/blog/monei-agent-feed.jsonl.gz', 'https://store.example/shop', false ),
+			'plain JSON Lines name'    => array( '/shop/monei-agent-feed.jsonl', 'https://store.example/shop', false ),
+		);
+	}
+
+	public function test_the_feed_answer_is_a_gzip_file_that_nothing_decompresses_in_transit(): void {
+		// Contract v1.2, "Product feed": the file is the gzip, so a Content-Encoding header would make clients unpack it.
+		$get = $this->routes->feed_response( 'GET' );
+		$this->assertSame( 200, $get['status'] );
+		$this->assertSame(
+			array(
+				'Content-Type'   => 'application/gzip',
+				'Content-Length' => (string) strlen( $get['body'] ),
+				'Cache-Control'  => 'public, max-age=60',
+			),
+			$get['headers']
+		);
+		$lines = gzdecode( $get['body'] );
+		$this->assertSame( $this->routes->feed_body(), $lines );
+		$this->assertSame( '42', json_decode( explode( "\n", $lines )[0], true )['item_id'] );
+		$this->assertSame( array( 'status' => 200, 'headers' => $get['headers'], 'body' => '' ), $this->routes->feed_response( 'HEAD' ) );
+	}
+
+	public function test_feed_refusals_are_never_cached_and_head_gets_no_body(): void {
+		$this->assertSame(
+			array(
+				'status'  => 405,
+				'headers' => array(
+					'Allow'          => 'GET, HEAD',
+					'Content-Type'   => 'application/json; charset=UTF-8',
+					'Content-Length' => '18',
+					'Cache-Control'  => 'no-store',
+				),
+				'body'    => '{"error":"method"}',
+			),
+			$this->routes->feed_response( 'POST' )
+		);
+
+		$this->feed_locked = true;
+		$busy = $this->routes->feed_response( 'HEAD' );
+		$this->assertSame( array( 503, '1', 'no-store', '' ), array( $busy['status'], $busy['headers']['Retry-After'], $busy['headers']['Cache-Control'], $busy['body'] ) );
+
+		$this->options->set( AgentRegistration::ENABLED_OPTION, 'no' );
+		$off = $this->routes->feed_response( 'GET' );
+		$this->assertSame( array( 404, 'no-store', '{"error":"not_found"}' ), array( $off['status'], $off['headers']['Cache-Control'], $off['body'] ) );
+		$this->assertSame( '', $this->routes->feed_response( 'HEAD' )['body'] );
+	}
+
+	public function test_a_feed_that_must_pass_through_an_unremovable_buffer_is_never_served_as_200(): void {
+		// Contract v1.2, "Product feed": a `503` with `Retry-After` and `Cache-Control: no-store`, never the gzip file through a buffer that can change it.
+		$refusal = array(
+			'status'  => 503,
+			'headers' => array(
+				'Retry-After'   => '3600',
+				'Content-Type'  => 'application/json; charset=UTF-8',
+				'Cache-Control' => 'no-store',
+			),
+			'body'    => '{"error":"unavailable"}',
+		);
+		$this->assertSame( $refusal, $this->routes->feed_response( 'GET', 'ob_gzhandler' ) );
+		$this->assertSame( array_replace( $refusal, array( 'body' => '' ) ), $this->routes->feed_response( 'HEAD', 'ob_gzhandler' ) );
+		$this->options->set( AgentRegistration::ENABLED_OPTION, 'no' );
+		$this->assertSame(
+			array( 404, array( 'Content-Type' => 'application/json; charset=UTF-8', 'Cache-Control' => 'no-store' ) ),
+			array_values( array_intersect_key( $this->routes->feed_response( 'GET', 'ob_gzhandler' ), array_flip( array( 'status', 'headers' ) ) ) )
+		);
+	}
+
+	public function test_only_a_buffer_without_the_removable_flag_stops_the_feed(): void {
+		$removable = array( 'name' => 'default output handler', 'flags' => PHP_OUTPUT_HANDLER_STDFLAGS | PHP_OUTPUT_HANDLER_STARTED );
+		$this->assertNull( AgentRoutes::find_unremovable_buffer( array() ) );
+		$this->assertNull( AgentRoutes::find_unremovable_buffer( array( $removable, $removable ) ) );
+		$this->assertSame(
+			'ob_gzhandler',
+			AgentRoutes::find_unremovable_buffer(
+				array(
+					array( 'name' => 'ob_gzhandler', 'flags' => PHP_OUTPUT_HANDLER_CLEANABLE | PHP_OUTPUT_HANDLER_FLUSHABLE | PHP_OUTPUT_HANDLER_STARTED ),
+					$removable,
+				)
+			)
+		);
+	}
+
+	/** @dataProvider permalink_structures */
+	public function test_the_settings_link_shows_a_feed_url_that_routes_on_that_shop( string $structure, string $url ): void {
+		$GLOBALS['wp_rewrite']                      = new WP_Rewrite();
+		$GLOBALS['wp_rewrite']->permalink_structure = $structure;
+		$this->assertSame( $url, AgentRoutes::feed_url() );
+		$this->assertTrue( $this->serves_feed( (string) parse_url( $url, PHP_URL_PATH ) ) );
+	}
+
+	public static function permalink_structures(): array {
+		return array(
+			// A bare path needs the server rewrite that only pretty permalinks install.
+			'plain'    => array( '', 'https://store.example/shop/index.php/monei-agent-feed.jsonl.gz' ),
+			'pretty'   => array( '/%postname%/', 'https://store.example/shop/monei-agent-feed.jsonl.gz' ),
+			'PATHINFO' => array( '/index.php/%postname%/', 'https://store.example/shop/index.php/monei-agent-feed.jsonl.gz' ),
+		);
 	}
 
 	public function test_a_physical_order_without_a_shipping_method_cannot_start_payment(): void {
@@ -703,6 +1407,7 @@ class AgentContractTest extends TestCase {
 					'state'       => 'creating',
 					'result'      => null,
 				);
+				$this->now += $this->reserve_delay;
 				return true;
 			}
 		);
@@ -749,19 +1454,22 @@ class AgentContractTest extends TestCase {
 		return 't=' . $time . ',v2=' . hash_hmac( 'sha256', $time . '.' . $body, $key );
 	}
 
+	/** The verified payment of an agent order answer, as the IPN gets it. */
+	private function callback_payload( array $payment, int|string $attempt, string $status ): array {
+		return array(
+			'id'       => $payment['paymentId'],
+			'orderId'  => $payment['orderRef'],
+			'amount'   => $payment['amount'],
+			'currency' => $payment['currency'],
+			'status'   => $status,
+			'livemode' => false,
+			'metadata' => array( 'agentCheckoutId' => self::CHECKOUT, 'attempt' => $attempt ),
+		);
+	}
+
 	private function ipn( array $payment, int|string $attempt, string $status ): void {
 		$this->payment_states[ $payment['paymentId'] ] = array( 'status' => $status );
-		$body = json_encode(
-			array(
-				'id'        => $payment['paymentId'],
-				'orderId'   => $payment['orderRef'],
-				'amount'    => $payment['amount'],
-				'currency'  => $payment['currency'],
-				'status'    => $status,
-				'livemode'  => false,
-				'metadata'  => array( 'agentCheckoutId' => self::CHECKOUT, 'attempt' => $attempt ),
-			)
-		);
+		$body = json_encode( $this->callback_payload( $payment, $attempt, $status ) );
 		$verifier = new CallbackVerifier(
 			$this->options,
 			fn() => $this->now,
@@ -771,7 +1479,11 @@ class AgentContractTest extends TestCase {
 		$verified = $verifier->verify( $body, $this->header( $body, $this->now, self::SECRET ) );
 		$this->assertSame( 200, $verified['status'] );
 		$this->assertNotNull( $verified['payment'] );
+		$this->deliver( $verified['payment'] );
+	}
 
+	/** Run the IPN's payment handling, as after a verified callback. */
+	private function deliver( array $payment ): void {
 		$container = new ReflectionProperty( ContainerProvider::class, 'container' );
 		if ( PHP_VERSION_ID < 80100 ) {
 			$container->setAccessible( true );
@@ -790,7 +1502,7 @@ class AgentContractTest extends TestCase {
 				}
 				$property->setValue( $ipn, $service );
 			}
-			$ipn->approved( $verified['payment'] );
+			$ipn->approved( $payment );
 		} finally {
 			$container->setValue( null, $previous );
 		}

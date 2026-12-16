@@ -13,14 +13,26 @@ use Monei\Services\payment\MoneiPaymentServices;
 use RuntimeException;
 use Throwable;
 use WC_Order;
+use WC_Order_Item_Product;
+use WC_Order_Item_Shipping;
 
 class AgentOrder {
 	public const CHECKOUT_META = '_monei_agent_checkout_id';
 	public const MODE_META     = '_monei_agent_mode';
 	public const ATTEMPT_META  = '_monei_agent_attempt';
 	public const REVIEW_META   = '_monei_agent_payment_review';
+	// One key per attempt, so a later rebuild keeps the lines an earlier payment paid for.
+	private const LINES_META = '_monei_agent_lines_';
+	private const NOT_SENT   = 'notSent';
+
+	private const CALLBACK_IGNORE = 'ignore';
+	private const CALLBACK_NOTE   = 'note';
+	private const CALLBACK_HOLD   = 'hold';
+	private const CALLBACK_APPLY  = 'apply';
 
 	private const CREATE_WINDOW = 40;
+	// MONEI opens a new attempt only after its final payment lookup at this age found no payment.
+	private const CLOSE_AFTER = 600;
 
 	private AgentAttempts $attempts;
 	private AgentCatalog $catalog;
@@ -55,7 +67,12 @@ class AgentOrder {
 		$order_ref = $payload->getOrderId();
 		if ( ( $this->clock )() >= $request['submitBefore'] ) {
 			$result = self::refusal( 'unknown', $order_ref );
-			$this->finish_and_release_stock( $checkout, $attempt, 'unknown', $result, $order_ref );
+			if ( isset( $prepared['blocked'] ) ) {
+				// A blocked attempt is never closed, so it gets its duplicate refusal back, not a closed record.
+				$this->attempts->finish( $checkout, $attempt, 'blocked', $prepared['blocked'] );
+			} else {
+				$this->finish_and_release_stock( $checkout, $attempt, 'unknown', $result + array( self::NOT_SENT => true ), $order_ref );
+			}
 			return $result;
 		}
 		$release_stock = false;
@@ -94,7 +111,7 @@ class AgentOrder {
 			: $this->order_details( $result );
 	}
 
-	public static function releases_stock( string $status ): bool {
+	private static function releases_stock( string $status ): bool {
 		return in_array( $status, array( 'FAILED', 'CANCELED', 'EXPIRED' ), true );
 	}
 
@@ -112,9 +129,124 @@ class AgentOrder {
 	}
 
 	/**
-	 * Check the verified payment against its reservation, even when a later attempt repriced the order.
+	 * Contract "Payment callback rules" and "Earlier attempt success" for a verified payment of an agent order.
+	 * It records a payment that matches its attempt on that attempt, releases the stock of a failed current payment,
+	 * and adds the review note or holds the order for review.
+	 *
+	 * @return bool Whether the caller applies the payment status as for any order.
 	 */
-	public function callback_attempt( WC_Order $order, array $payment ): ?array {
+	public function handle_callback( WC_Order $order, array $payment ): bool {
+		$decision = $this->decide_callback( $order, $payment );
+		if ( self::CALLBACK_HOLD === $decision['action'] ) {
+			$order->update_meta_data( self::REVIEW_META, 'yes' );
+			$order->save();
+			$order->add_order_note( $decision['note'] );
+			$order->update_status( 'on-hold' );
+		} elseif ( self::CALLBACK_NOTE === $decision['action'] ) {
+			$order->add_order_note( $decision['note'] );
+		}
+		return self::CALLBACK_APPLY === $decision['action'];
+	}
+
+	/**
+	 * @return array{action: string, note?: string}
+	 */
+	private function decide_callback( WC_Order $order, array $payment ): array {
+		$record = $this->callback_attempt( $order, $payment );
+		if ( ! $record ) {
+			return array( 'action' => self::CALLBACK_IGNORE );
+		}
+		$id         = (string) $payment['id'];
+		$status     = (string) $payment['status'];
+		$is_success = in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true );
+		$matches    = (int) $record['amount'] === ( $payment['amount'] ?? null ) && $record['currency'] === ( $payment['currency'] ?? null );
+		// A payment that differs from its attempt can only hold the order, below, and is never written to the attempt.
+		if ( ! $matches && ! $is_success ) {
+			return array( 'action' => self::CALLBACK_IGNORE );
+		}
+		if ( $matches ) {
+			$this->remember_callback( $record, $payment );
+		}
+
+		$winning_id = $order->get_meta( '_payment_order_number_monei', true );
+		if ( $order->is_paid() && ( $id !== $winning_id || $is_success || in_array( $status, array( 'PENDING', 'EXPIRED' ), true ) ) ) {
+			return 'SUCCEEDED' === $status && $id !== $winning_id
+				? self::callback_with_note(
+					self::CALLBACK_NOTE,
+					/* translators: %s: MONEI payment ID. */
+					__( 'An additional MONEI payment (%s) succeeded on this paid order. Review for a possible duplicate charge and refund.', 'monei' ),
+					$id
+				)
+				: array( 'action' => self::CALLBACK_IGNORE );
+		}
+		$is_earlier = (int) $record['attempt'] !== (int) $order->get_meta( self::ATTEMPT_META, true );
+		if ( $is_earlier && ! $is_success ) {
+			return array( 'action' => self::CALLBACK_IGNORE );
+		}
+		if ( self::releases_stock( $status ) ) {
+			wc_release_stock_for_order( $order );
+		}
+		// Before any hold: a hold puts a cancelled order back on-hold.
+		if ( 'cancelled' === $order->get_status() ) {
+			return $is_success
+				? self::callback_with_note(
+					self::CALLBACK_NOTE,
+					/* translators: %s: MONEI payment ID. */
+					__( 'MONEI payment %s succeeded or was authorized after this order was cancelled. Review the payment and refund if needed.', 'monei' ),
+					$id
+				)
+				: array( 'action' => self::CALLBACK_IGNORE );
+		}
+		if ( $is_earlier && 'AUTHORIZED' === $status ) {
+			return self::callback_with_note(
+				self::CALLBACK_HOLD,
+				/* translators: %s: MONEI payment ID. */
+				__( 'MONEI payment %s was authorized for an earlier checkout attempt. Review it against the current order before fulfillment.', 'monei' ),
+				$id
+			);
+		}
+		if ( $order->get_meta( self::REVIEW_META, true ) ) {
+			return $is_success
+				? self::callback_with_note(
+					self::CALLBACK_NOTE,
+					/* translators: %s: MONEI payment ID. */
+					__( 'MONEI payment %s received while the order is held for review. Review the payments before fulfillment.', 'monei' ),
+					$id
+				)
+				: array( 'action' => self::CALLBACK_IGNORE );
+		}
+		if ( $is_success && ( ! $matches
+			|| $order->get_currency() !== $record['currency']
+			|| AgentCatalog::minor( $order->get_total(), $order->get_currency() ) !== (int) $record['amount'] ) ) {
+			return self::callback_with_note(
+				self::CALLBACK_HOLD,
+				/* translators: %s: MONEI payment ID. */
+				__( 'MONEI payment %s differs from its checkout attempt or from the current order total or currency. Review it before fulfillment.', 'monei' ),
+				$id
+			);
+		}
+		if ( $is_earlier && ! self::matches_attempt_lines( $order, (int) $record['attempt'] ) ) {
+			return self::callback_with_note(
+				self::CALLBACK_HOLD,
+				/* translators: %s: MONEI payment ID. */
+				__( 'MONEI payment %s succeeded for an earlier checkout attempt whose items or shipping differ from the current order. Review it before fulfillment.', 'monei' ),
+				$id
+			);
+		}
+		return array( 'action' => self::CALLBACK_APPLY );
+	}
+
+	private static function callback_with_note( string $action, string $format, string $id ): array {
+		return array(
+			'action' => $action,
+			'note'   => sprintf( $format, $id ),
+		);
+	}
+
+	/**
+	 * Find the reservation of the verified payment, even when a later attempt repriced the order.
+	 */
+	private function callback_attempt( WC_Order $order, array $payment ): ?array {
 		$metadata = (array) ( $payment['metadata'] ?? array() );
 		$checkout = (string) $order->get_meta( self::CHECKOUT_META, true );
 		$attempt  = $metadata['attempt'] ?? null;
@@ -129,15 +261,13 @@ class AgentOrder {
 		$record = $this->attempts->find( $checkout, $attempt );
 		$result = json_decode( (string) ( $record['result'] ?? '' ), true );
 		if ( ! $record || $mode !== $record['mode'] || $order->get_id() !== (int) $record['order_id']
-			|| (int) $record['amount'] !== ( $payment['amount'] ?? null )
-			|| $record['currency'] !== ( $payment['currency'] ?? null )
 			|| ( isset( $result['paymentId'] ) && $result['paymentId'] !== $payment['id'] ) ) {
 			return null;
 		}
 		return $record;
 	}
 
-	public function remember_callback( array $record, array $payment ): void {
+	private function remember_callback( array $record, array $payment ): void {
 		if ( in_array( $record['state'], array( 'creating', 'unknown' ), true ) ) {
 			$this->attempts->finish(
 				$record['checkout_id'],
@@ -184,33 +314,51 @@ class AgentOrder {
 		if ( $latest && (int) $latest['attempt'] > $attempt ) {
 			return self::refusal( $order && $order->is_paid() ? 'already_paid' : 'pending_processing', (string) $order_id );
 		}
-		if ( $latest && 'creating' === $latest['state'] && $this->still_creating( $latest ) ) {
-			return self::refusal( 'in_flight', (string) $latest['order_id'] );
-		}
-		if ( ( $this->clock )() >= $request['submitBefore'] ) {
-			$order = $order ?: $this->new_order( $request, $order_key );
-			return self::refusal( 'unknown', (string) $order->get_id() );
-		}
 		if ( $order && $order->is_paid() ) {
 			return self::refusal( 'already_paid', (string) $order->get_id() );
 		}
-		if ( $order && 'cancelled' === $order->get_status() ) {
-			// A cancelled shop order is a final local refusal, so there is no provider error to return.
-			return array(
-				'error'      => 'create_failed',
-				'code'       => null,
-				'statusCode' => null,
-			);
-		}
 		if ( $latest && $order ) {
 			// A duplicate refusal can be replayed for the same attempt if its predecessor has cleared.
-			$prior = (int) $latest['attempt'] === $attempt ? $this->attempts->latest( $checkout, $attempt ) : $latest;
-			if ( $prior ) {
-				$refusal = $this->earlier_payment_refusal( $order, $prior );
-				if ( $refusal ) {
-					return self::refusal( $refusal, (string) $order_id );
-				}
+			$prior   = (int) $latest['attempt'] === $attempt ? $this->attempts->latest( $checkout, $attempt ) : $latest;
+			$blocked = false;
+			// A blocked attempt was refused for a payment the shop has no record of, so it never closes.
+			// An attempt that sent no create says nothing about the payments before it.
+			while ( $prior && ( 'blocked' === $prior['state'] || self::is_not_sent( $prior ) ) ) {
+				$blocked = $blocked || 'blocked' === $prior['state'];
+				$prior   = $this->attempts->latest( $checkout, (int) $prior['attempt'] );
 			}
+			$refusal = $prior ? $this->earlier_payment_refusal( $order, $prior ) : ( $blocked ? 'pending_processing' : null );
+			if ( $refusal ) {
+				return self::refusal( $refusal, (string) $order_id );
+			}
+		}
+		if ( $order && 'cancelled' === $order->get_status() ) {
+			return self::create_failed( 'order_cancelled', 'order_cancelled' );
+		}
+		if ( ! AgentCatalog::is_supported_currency( $request['currency'] ) || ! AgentCatalog::is_supported_currency( get_woocommerce_currency() ) ) {
+			return array( 'error' => 'total_changed' );
+		}
+		if ( ! self::is_gateway_enabled( self::gateway_id( $request ) ) ) {
+			return self::create_failed( 'method_unavailable', 'method_unavailable' );
+		}
+		if ( ( $this->clock )() >= $request['submitBefore'] ) {
+			$order  = $order ?: $this->new_order( $request, $order_key );
+			$unsent = self::refusal( 'unknown', (string) $order->get_id() );
+			// A blocked attempt is never closed, so only a new attempt records that it sent no create.
+			if ( ! $record ) {
+				$values = array(
+					'order_id'   => $order->get_id(),
+					'mode'       => $request['mode'],
+					'amount'     => $request['expectedTotal'],
+					'currency'   => $request['currency'],
+					'started_at' => ( $this->clock )(),
+				);
+				if ( ! $this->attempts->reserve( $checkout, $attempt, $values, false ) ) {
+					return $this->replay( $this->attempts->find( $checkout, $attempt ), $request['mode'] ) ?? $unsent;
+				}
+				$this->attempts->finish( $checkout, $attempt, 'unknown', $unsent + array( self::NOT_SENT => true ) );
+			}
+			return $unsent;
 		}
 
 		$calculated = $this->catalog->calculate( array( 'orderId' => $order_id ) + $request );
@@ -238,9 +386,9 @@ class AgentOrder {
 		if ( $payload->getAmount() !== $request['expectedTotal'] || $payload->getCurrency() !== $request['currency'] ) {
 			return array( 'error' => 'total_changed' );
 		}
-		$now       = ( $this->clock )();
 		$order_ref = (string) $order->get_id();
-		if ( $now >= $request['submitBefore'] ) {
+		// A blocked attempt is never closed, so its late retry keeps the row instead of recording a create it did not send.
+		if ( $record && ( $this->clock )() >= $request['submitBefore'] ) {
 			return self::refusal( 'unknown', $order_ref );
 		}
 		try {
@@ -260,22 +408,25 @@ class AgentOrder {
 			'mode'       => $request['mode'],
 			'amount'     => $payload->getAmount(),
 			'currency'   => $payload->getCurrency(),
-			'started_at' => $now,
+			'started_at' => ( $this->clock )(),
 		);
 		if ( ! $this->attempts->reserve( $checkout, $attempt, $values, null !== $record ) ) {
 			wc_release_stock_for_order( $order );
 			return $this->replay( $this->attempts->find( $checkout, $attempt ), $request['mode'] ) ?? self::refusal( 'unknown', $order_ref );
 		}
-		return array( 'payload' => $payload );
+		return array(
+			'payload' => $payload,
+			'blocked' => $record ? json_decode( (string) $record['result'], true ) : null,
+		);
 	}
 
 	private function earlier_payment_refusal( WC_Order $order, array $prior ): ?string {
-		if ( in_array( $prior['state'], array( 'creating', 'unknown', 'blocked' ), true ) ) {
-			return 'pending_processing';
+		$result = json_decode( (string) $prior['result'], true );
+		if ( in_array( $prior['state'], array( 'creating', 'unknown' ), true ) ) {
+			return ( $this->clock )() >= (int) $prior['started_at'] + self::CLOSE_AFTER ? null : 'pending_processing';
 		}
 
-		$result = json_decode( (string) $prior['result'], true );
-		$id     = $result['paymentId'] ?? null;
+		$id = $result['paymentId'] ?? null;
 		if ( ! $id ) {
 			return 'create_failed' === ( $result['error'] ?? null ) ? null : 'pending_processing';
 		}
@@ -298,6 +449,10 @@ class AgentOrder {
 			return null;
 		}
 		return 'pending_processing';
+	}
+
+	private static function is_not_sent( array $record ): bool {
+		return ! empty( json_decode( (string) $record['result'], true )[ self::NOT_SENT ] );
 	}
 
 	private function new_order( array $request, string $order_key ): WC_Order {
@@ -333,15 +488,41 @@ class AgentOrder {
 		$order->set_billing_email( $buyer['email'] );
 		$order->set_billing_phone( $buyer['phone'] ?? $order->get_billing_phone() );
 
-		$gateway_id = MONEI_GATEWAY_ID . ( ! empty( $request['bizumPhone'] ) ? '_bizum' : '' );
-		$order->set_payment_method( $gateway_id );
+		$order->set_payment_method( self::gateway_id( $request ) );
 		$order->set_payment_method_title( ! empty( $request['bizumPhone'] ) ? 'MONEI Bizum' : 'MONEI' );
 		$order->update_meta_data( self::ATTEMPT_META, $request['attempt'] );
 		foreach ( $quote->get_items( array( 'line_item', 'shipping' ) ) as $item ) {
 			$order->add_item( $item );
 		}
 		$order->calculate_totals();
+		$order->update_meta_data( self::LINES_META . $request['attempt'], self::fingerprint_lines( $order ) );
 		$order->save();
+	}
+
+	/**
+	 * Whether the order still holds the lines the attempt was created for. An attempt with no stored lines never matches.
+	 */
+	private static function matches_attempt_lines( WC_Order $order, int $attempt ): bool {
+		$stored = (string) $order->get_meta( self::LINES_META . $attempt, true );
+		return '' !== $stored && $stored === self::fingerprint_lines( $order );
+	}
+
+	/**
+	 * Every part is a string: WooCommerce gives ints in memory and strings after a database load.
+	 */
+	private static function fingerprint_lines( WC_Order $order ): string {
+		$parts = array();
+		foreach ( $order->get_items() as $item ) {
+			/** @var WC_Order_Item_Product $item */
+			$parts[] = 'item:' . (string) ( $item->get_variation_id() ?: $item->get_product_id() ) . ':' . (string) $item->get_quantity();
+		}
+		// The label tells apart two options of one method at one price.
+		foreach ( $order->get_items( 'shipping' ) as $item ) {
+			/** @var WC_Order_Item_Shipping $item */
+			$parts[] = 'shipping:' . wp_json_encode( array( (string) $item->get_method_id(), (string) $item->get_instance_id(), (string) $item->get_name() ) );
+		}
+		sort( $parts, SORT_STRING );
+		return hash( 'sha256', implode( "\n", $parts ) );
 	}
 
 	private function payment_request( WC_Order $order, array $request ): CreatePaymentRequest {
@@ -393,7 +574,21 @@ class AgentOrder {
 		if ( 'creating' === $record['state'] ) {
 			return self::refusal( $this->still_creating( $record ) ? 'in_flight' : 'unknown', $order_ref );
 		}
-		return $this->order_details( json_decode( (string) $record['result'], true ) ?: self::refusal( 'unknown', $order_ref ) );
+		$result = json_decode( (string) $record['result'], true ) ?: self::refusal( 'unknown', $order_ref );
+		unset( $result[ self::NOT_SENT ] );
+		return $this->order_details( $result );
+	}
+
+	private static function gateway_id( array $request ): string {
+		return MONEI_GATEWAY_ID . ( ! empty( $request['bizumPhone'] ) ? '_bizum' : '' );
+	}
+
+	/**
+	 * Read the merchant's switch only: is_available() also reads the visitor session and MONEI.
+	 */
+	private static function is_gateway_enabled( string $gateway_id ): bool {
+		$gateways = WC()->payment_gateways()->payment_gateways();
+		return 'yes' === ( $gateways[ $gateway_id ]->enabled ?? null );
 	}
 
 	private function still_creating( array $record ): bool {
@@ -404,7 +599,10 @@ class AgentOrder {
 		if ( isset( $result['paymentId'], $result['orderRef'] ) ) {
 			$order = wc_get_order( (int) $result['orderRef'] );
 			if ( $order instanceof WC_Order ) {
-				$result['orderPaid'] = $order->is_paid();
+				// An order paid by hand records no succeeded payment, so any replay of it completes. PAID_OUT follows SUCCEEDED.
+				$is_paid_by_other    = in_array( $order->get_meta( '_payment_order_status_monei', true ), array( 'SUCCEEDED', 'PAID_OUT' ), true )
+					&& $result['paymentId'] !== $order->get_meta( '_payment_order_number_monei', true );
+				$result['orderPaid'] = $order->is_paid() && ! $is_paid_by_other;
 				$result['orderUrl']  = $order->get_checkout_order_received_url();
 			}
 		}
@@ -418,13 +616,22 @@ class AgentOrder {
 		);
 	}
 
+	private static function create_failed( string $code, string $status_code ): array {
+		return array(
+			'error'      => 'create_failed',
+			'code'       => $code,
+			'statusCode' => $status_code,
+		);
+	}
+
 	private static function create_error( ApiException $e, string $order_ref ): array {
-		$status = $e->getCode();
-		$raw    = $e->getResponseBody();
-		$body   = is_string( $raw ) ? json_decode( $raw, true ) : (array) $raw;
-		if ( $status < 400 || 408 === $status || $status >= 500 || ! is_array( $body ) || ! $body ) {
+		$status = (int) $e->getCode();
+		if ( $status < 400 || 408 === $status || $status >= 500 ) {
 			return self::refusal( 'unknown', $order_ref );
 		}
+		$raw     = $e->getResponseBody();
+		$body    = is_string( $raw ) ? json_decode( $raw, true ) : (array) $raw;
+		$body    = is_array( $body ) ? $body : array();
 		$message = strtolower( (string) ( $body['message'] ?? '' ) );
 		if ( preg_match( '/has already been (?:paid|authorized)\b/', $message ) ) {
 			return self::refusal( 'already_paid', $order_ref );
@@ -432,14 +639,10 @@ class AgentOrder {
 		if ( false !== strpos( $message, 'is pending processing' ) ) {
 			return self::refusal( 'pending_processing', $order_ref );
 		}
-		$result = array(
-			'error'      => 'create_failed',
-			'code'       => $body['code'] ?? $status,
-			'statusCode' => $body['statusCode'] ?? null,
+		// Every other 4xx is final: a throttled or refused request creates no payment.
+		return self::create_failed(
+			is_string( $body['status'] ?? null ) && '' !== $body['status'] ? $body['status'] : (string) $status,
+			(string) $status
 		);
-		if ( ! empty( $body['paymentId'] ) ) {
-			$result['paymentId'] = $body['paymentId'];
-		}
-		return $result;
 	}
 }
