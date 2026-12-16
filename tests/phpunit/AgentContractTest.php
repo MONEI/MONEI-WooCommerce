@@ -582,11 +582,17 @@ class AgentContractTest extends TestCase {
 	}
 
 	public function test_feed_prices_are_the_minor_units_the_quote_charges(): void {
-		// 1.005 charges 100 cents; formatting the float would advertise 1.01.
+		// The quote rounds both to 1.01 first. On PHP 8.4+, cents of the raw float give 101 and 100, a sale the shop never charges.
 		new WC_Product( 42, array( 'regular_price' => 1.0051, 'price' => 1.005 ) );
-		$row = iterator_to_array( $this->feed->rows(), false )[0];
+		$row   = iterator_to_array( $this->feed->rows(), false )[0];
+		$quote = $this->send(
+			array( 'type' => 'agent.quote', 'lines' => array( array( 'id' => '42', 'quantity' => 1 ) ) ) + $this->request(),
+			'agent.quote'
+		);
+		$charged = sprintf( '%.2f EUR', $quote['body']['totals']['total'] / 100 );
+		$this->assertSame( '1.01 EUR', $charged );
 		$this->assertSame( '1.01 EUR', $row['price'] );
-		$this->assertSame( '1.00 EUR', $row['sale_price'] );
+		$this->assertArrayNotHasKey( 'sale_price', $row );
 	}
 
 	public function test_feed_rows_carry_the_seller_page_and_the_published_privacy_and_terms_urls(): void {

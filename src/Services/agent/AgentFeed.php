@@ -136,8 +136,10 @@ class AgentFeed {
 	 */
 	private function price_fields( WC_Product $item, string $currency ): ?array {
 		// One minor-unit comparison, not is_on_sale(): pricing plugins and the scheduled-sale cron can disagree with the charged price.
-		$active       = (float) wc_get_price_to_display( $item );
-		$regular      = (float) wc_get_price_to_display( $item, array( 'price' => $item->get_regular_price() ) );
+		// Round to the currency decimals before minor units, as the order total does: on PHP 8.4+ minor() alone turns 1.005 into 100, not 101.
+		$decimals      = AgentCatalog::decimals( $currency );
+		$active        = round( (float) wc_get_price_to_display( $item ), $decimals );
+		$regular       = round( (float) wc_get_price_to_display( $item, array( 'price' => $item->get_regular_price() ) ), $decimals );
 		$active_minor  = AgentCatalog::minor( $active, $currency );
 		$regular_minor = AgentCatalog::minor( $regular, $currency );
 		if ( $active_minor <= 0 ) {
@@ -152,7 +154,6 @@ class AgentFeed {
 		);
 	}
 
-	// Formats the charged minor units: a float of 1.005 charges 100 cents but number_format() shows 1.01.
 	private function format_price( int $minor, string $currency ): string {
 		$decimals = AgentCatalog::decimals( $currency );
 		return number_format( $minor / ( 10 ** $decimals ), $decimals, '.', '' ) . ' ' . $currency;
