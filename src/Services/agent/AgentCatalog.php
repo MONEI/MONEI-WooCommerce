@@ -42,6 +42,13 @@ class AgentCatalog {
 		return 'JOD' === $currency ? (int) round( (float) $amount * 1000 ) : ExpressCheckoutAjaxHandler::to_minor_units( $amount, $currency );
 	}
 
+	/**
+	 * MONEI is not consistent on the amount unit of JPY and JOD, so contract v1.2 refuses them.
+	 */
+	public static function is_supported_currency( string $currency ): bool {
+		return ! in_array( $currency, array( 'JPY', 'JOD' ), true );
+	}
+
 	public static function decimals( string $currency ): int {
 		return 'JOD' === $currency ? 3 : ( 1 === self::minor( 1, $currency ) ? 0 : 2 );
 	}
@@ -215,7 +222,7 @@ class AgentCatalog {
 				'amountTotal' => $net + $amount_tax,
 			);
 		}
-		if ( $request['currency'] !== $order->get_currency() ) {
+		if ( $request['currency'] !== $order->get_currency() || ! self::is_supported_currency( $request['currency'] ) ) {
 			$messages[] = array( 'code' => 'price_changed' );
 		}
 

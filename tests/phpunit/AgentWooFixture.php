@@ -27,6 +27,8 @@ namespace {
 		public static int $orphan_tax_saves = 0;
 		public static bool $display_prices_with_tax = false;
 		public static bool $shipping_enabled = true;
+		/** @var array<string, string> The merchant's `enabled` setting of each gateway. */
+		public static array $gateways = array();
 
 		private int $id = 0;
 		private string $key = '';
@@ -301,6 +303,14 @@ namespace {
 					public function get_allowed_countries() { return array( 'ES' => 'Spain' ); }
 					public function get_shipping_countries() { return $this->get_allowed_countries(); }
 					public function get_base_country() { return 'ES'; }
+				};
+			}
+
+			public function payment_gateways() {
+				return new class() {
+					public function payment_gateways() {
+						return array_map( fn( $enabled ) => (object) array( 'enabled' => $enabled ), WC_Order::$gateways );
+					}
 				};
 			}
 

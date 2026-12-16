@@ -21,6 +21,8 @@ class AgentOrder {
 	public const REVIEW_META   = '_monei_agent_payment_review';
 
 	private const CREATE_WINDOW = 40;
+	// MONEI opens a new attempt only after its final payment lookup at this age found no payment.
+	private const CLOSE_AFTER = 600;
 
 	private AgentAttempts $attempts;
 	private AgentCatalog $catalog;
@@ -55,7 +57,7 @@ class AgentOrder {
 		$order_ref = $payload->getOrderId();
 		if ( ( $this->clock )() >= $request['submitBefore'] ) {
 			$result = self::refusal( 'unknown', $order_ref );
-			$this->finish_and_release_stock( $checkout, $attempt, 'unknown', $result, $order_ref );
+			$this->finish_and_release_stock( $checkout, $attempt, 'unknown', $result + array( 'notSent' => true ), $order_ref );
 			return $result;
 		}
 		$release_stock = false;
@@ -194,23 +196,28 @@ class AgentOrder {
 		if ( $order && $order->is_paid() ) {
 			return self::refusal( 'already_paid', (string) $order->get_id() );
 		}
-		if ( $order && 'cancelled' === $order->get_status() ) {
-			// A cancelled shop order is a final local refusal, so there is no provider error to return.
-			return array(
-				'error'      => 'create_failed',
-				'code'       => null,
-				'statusCode' => null,
-			);
-		}
 		if ( $latest && $order ) {
 			// A duplicate refusal can be replayed for the same attempt if its predecessor has cleared.
-			$prior = (int) $latest['attempt'] === $attempt ? $this->attempts->latest( $checkout, $attempt ) : $latest;
-			if ( $prior ) {
-				$refusal = $this->earlier_payment_refusal( $order, $prior );
-				if ( $refusal ) {
-					return self::refusal( $refusal, (string) $order_id );
-				}
+			$prior   = (int) $latest['attempt'] === $attempt ? $this->attempts->latest( $checkout, $attempt ) : $latest;
+			$blocked = false;
+			// A blocked attempt was refused for a payment the shop has no record of, so it never closes.
+			while ( $prior && 'blocked' === $prior['state'] ) {
+				$blocked = true;
+				$prior   = $this->attempts->latest( $checkout, (int) $prior['attempt'] );
 			}
+			$refusal = $prior ? $this->earlier_payment_refusal( $order, $prior ) : ( $blocked ? 'pending_processing' : null );
+			if ( $refusal ) {
+				return self::refusal( $refusal, (string) $order_id );
+			}
+		}
+		if ( $order && 'cancelled' === $order->get_status() ) {
+			return self::local_failure( 'order_cancelled' );
+		}
+		if ( ! AgentCatalog::is_supported_currency( $request['currency'] ) ) {
+			return array( 'error' => 'total_changed' );
+		}
+		if ( ! self::is_gateway_enabled( self::gateway_id( $request ) ) ) {
+			return self::local_failure( 'method_unavailable' );
 		}
 
 		$calculated = $this->catalog->calculate( array( 'orderId' => $order_id ) + $request );
@@ -270,12 +277,15 @@ class AgentOrder {
 	}
 
 	private function earlier_payment_refusal( WC_Order $order, array $prior ): ?string {
-		if ( in_array( $prior['state'], array( 'creating', 'unknown', 'blocked' ), true ) ) {
-			return 'pending_processing';
+		$result = json_decode( (string) $prior['result'], true );
+		if ( ! empty( $result['notSent'] ) ) {
+			return null;
+		}
+		if ( in_array( $prior['state'], array( 'creating', 'unknown' ), true ) ) {
+			return ( $this->clock )() >= (int) $prior['started_at'] + self::CLOSE_AFTER ? null : 'pending_processing';
 		}
 
-		$result = json_decode( (string) $prior['result'], true );
-		$id     = $result['paymentId'] ?? null;
+		$id = $result['paymentId'] ?? null;
 		if ( ! $id ) {
 			return 'create_failed' === ( $result['error'] ?? null ) ? null : 'pending_processing';
 		}
@@ -333,8 +343,7 @@ class AgentOrder {
 		$order->set_billing_email( $buyer['email'] );
 		$order->set_billing_phone( $buyer['phone'] ?? $order->get_billing_phone() );
 
-		$gateway_id = MONEI_GATEWAY_ID . ( ! empty( $request['bizumPhone'] ) ? '_bizum' : '' );
-		$order->set_payment_method( $gateway_id );
+		$order->set_payment_method( self::gateway_id( $request ) );
 		$order->set_payment_method_title( ! empty( $request['bizumPhone'] ) ? 'MONEI Bizum' : 'MONEI' );
 		$order->update_meta_data( self::ATTEMPT_META, $request['attempt'] );
 		foreach ( $quote->get_items( array( 'line_item', 'shipping' ) ) as $item ) {
@@ -393,7 +402,21 @@ class AgentOrder {
 		if ( 'creating' === $record['state'] ) {
 			return self::refusal( $this->still_creating( $record ) ? 'in_flight' : 'unknown', $order_ref );
 		}
-		return $this->order_details( json_decode( (string) $record['result'], true ) ?: self::refusal( 'unknown', $order_ref ) );
+		$result = json_decode( (string) $record['result'], true ) ?: self::refusal( 'unknown', $order_ref );
+		unset( $result['notSent'] );
+		return $this->order_details( $result );
+	}
+
+	private static function gateway_id( array $request ): string {
+		return MONEI_GATEWAY_ID . ( ! empty( $request['bizumPhone'] ) ? '_bizum' : '' );
+	}
+
+	/**
+	 * Read the merchant's switch only: is_available() also reads the visitor session and MONEI.
+	 */
+	private static function is_gateway_enabled( string $gateway_id ): bool {
+		$gateways = WC()->payment_gateways()->payment_gateways();
+		return 'yes' === ( $gateways[ $gateway_id ]->enabled ?? null );
 	}
 
 	private function still_creating( array $record ): bool {
@@ -418,13 +441,22 @@ class AgentOrder {
 		);
 	}
 
+	private static function local_failure( string $code ): array {
+		return array(
+			'error'      => 'create_failed',
+			'code'       => $code,
+			'statusCode' => $code,
+		);
+	}
+
 	private static function create_error( ApiException $e, string $order_ref ): array {
-		$status = $e->getCode();
-		$raw    = $e->getResponseBody();
-		$body   = is_string( $raw ) ? json_decode( $raw, true ) : (array) $raw;
-		if ( $status < 400 || 408 === $status || $status >= 500 || ! is_array( $body ) || ! $body ) {
+		$status = (int) $e->getCode();
+		if ( $status < 400 || 408 === $status || $status >= 500 ) {
 			return self::refusal( 'unknown', $order_ref );
 		}
+		$raw     = $e->getResponseBody();
+		$body    = is_string( $raw ) ? json_decode( $raw, true ) : (array) $raw;
+		$body    = is_array( $body ) ? $body : array();
 		$message = strtolower( (string) ( $body['message'] ?? '' ) );
 		if ( preg_match( '/has already been (?:paid|authorized)\b/', $message ) ) {
 			return self::refusal( 'already_paid', $order_ref );
@@ -432,14 +464,11 @@ class AgentOrder {
 		if ( false !== strpos( $message, 'is pending processing' ) ) {
 			return self::refusal( 'pending_processing', $order_ref );
 		}
-		$result = array(
+		// Every other 4xx is final: a throttled or refused request creates no payment.
+		return array(
 			'error'      => 'create_failed',
-			'code'       => $body['code'] ?? $status,
-			'statusCode' => $body['statusCode'] ?? null,
+			'code'       => is_string( $body['status'] ?? null ) && '' !== $body['status'] ? $body['status'] : (string) $status,
+			'statusCode' => (string) $status,
 		);
-		if ( ! empty( $body['paymentId'] ) ) {
-			$result['paymentId'] = $body['paymentId'];
-		}
-		return $result;
 	}
 }
