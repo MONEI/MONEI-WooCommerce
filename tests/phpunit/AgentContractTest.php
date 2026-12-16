@@ -187,21 +187,41 @@ class AgentContractTest extends TestCase {
 	}
 
 	/** @dataProvider unsupported_currencies */
-	public function test_a_shop_in_jpy_or_jod_refuses_the_quote_and_the_order_before_any_payment( string $currency ): void {
+	public function test_a_shop_in_jpy_or_jod_refuses_the_quote_and_the_order_before_any_payment( string $currency, int $total ): void {
 		WC_Order::$store_currency = $currency;
 		$quote = $this->send( array( 'type' => 'agent.quote', 'currency' => $currency ) + $this->request(), 'agent.quote' );
 		$this->assertSame( array( array( 'code' => 'price_changed' ) ), $quote['body']['messages'] );
+		$order = array( 'currency' => $currency, 'expectedTotal' => $total );
 		// Contract v1.2, "Example answers": `total_changed`.
-		$this->assertSame( '{"error":"total_changed"}', json_encode( $this->answer( array( 'currency' => $currency, 'expectedTotal' => 10 ) ) ) );
+		$this->assertSame( '{"error":"total_changed"}', json_encode( $this->answer( $order ) ) );
 		$this->assertSame( array(), WC_Order::$orders );
 		$this->assertSame( array(), $this->records );
 		$this->assertSame( array(), $this->create );
+
+		// An attempt that 7.6.0 stored in this currency still replays its payment.
+		$stored = new WC_Order();
+		$stored->save();
+		$payment = array( 'paymentId' => 'stored-' . $currency, 'amount' => $total, 'currency' => $currency, 'orderRef' => (string) $stored->get_id() );
+		$this->records[ self::CHECKOUT ][1] = array(
+			'checkout_id' => self::CHECKOUT,
+			'attempt'     => 1,
+			'order_id'    => $stored->get_id(),
+			'mode'        => 'test',
+			'amount'      => $total,
+			'currency'    => $currency,
+			'state'       => 'finished',
+			'started_at'  => $this->now,
+			'result'      => json_encode( $payment ),
+		);
+		$this->assertSame( $payment, array_intersect_key( $this->answer( $order ), $payment ) );
+		$this->assertSame( array(), $this->create );
 	}
 
+	/** The totals 7.6.0 charged for one item at 10: JPY with no decimals, JOD with three. */
 	public function unsupported_currencies(): array {
 		return array(
-			'zero-decimal JPY'  => array( 'JPY' ),
-			'three-decimal JOD' => array( 'JOD' ),
+			'zero-decimal JPY'  => array( 'JPY', 10 ),
+			'three-decimal JOD' => array( 'JOD', 10000 ),
 		);
 	}
 

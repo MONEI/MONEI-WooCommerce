@@ -43,10 +43,10 @@ class AgentCatalog {
 	}
 
 	/**
-	 * MONEI is not consistent on the amount unit of JPY and JOD, so contract v1.2 refuses them.
+	 * Contract v1.2 leaves out JPY and JOD: MONEI is not consistent on the unit of their amounts.
 	 */
 	public static function is_supported_currency( string $currency ): bool {
-		return ! in_array( $currency, array( 'JPY', 'JOD' ), true );
+		return in_array( $currency, array( 'EUR', 'USD', 'GBP', 'CHF', 'SEK', 'DKK', 'PLN' ), true );
 	}
 
 	public static function decimals( string $currency ): int {
