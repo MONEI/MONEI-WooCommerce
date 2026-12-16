@@ -292,13 +292,6 @@ class AgentOrder {
 		if ( $latest && (int) $latest['attempt'] > $attempt ) {
 			return self::refusal( $order && $order->is_paid() ? 'already_paid' : 'pending_processing', (string) $order_id );
 		}
-		if ( $latest && 'creating' === $latest['state'] && $this->still_creating( $latest ) ) {
-			return self::refusal( 'in_flight', (string) $latest['order_id'] );
-		}
-		if ( ( $this->clock )() >= $request['submitBefore'] ) {
-			$order = $order ?: $this->new_order( $request, $order_key );
-			return self::refusal( 'unknown', (string) $order->get_id() );
-		}
 		if ( $order && $order->is_paid() ) {
 			return self::refusal( 'already_paid', (string) $order->get_id() );
 		}
@@ -324,6 +317,10 @@ class AgentOrder {
 		}
 		if ( ! self::is_gateway_enabled( self::gateway_id( $request ) ) ) {
 			return self::local_failure( 'method_unavailable' );
+		}
+		if ( ( $this->clock )() >= $request['submitBefore'] ) {
+			$order = $order ?: $this->new_order( $request, $order_key );
+			return self::refusal( 'unknown', (string) $order->get_id() );
 		}
 
 		$calculated = $this->catalog->calculate( array( 'orderId' => $order_id ) + $request );
