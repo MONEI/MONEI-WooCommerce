@@ -24,6 +24,11 @@ class AgentOrder {
 	// One key per attempt, so a later rebuild keeps the lines an earlier payment paid for.
 	private const LINES_META = '_monei_agent_lines_';
 
+	public const CALLBACK_IGNORE = 'ignore';
+	public const CALLBACK_NOTE   = 'note';
+	public const CALLBACK_HOLD   = 'hold';
+	public const CALLBACK_APPLY  = 'apply';
+
 	private const CREATE_WINDOW = 40;
 	// MONEI opens a new attempt only after its final payment lookup at this age found no payment.
 	private const CLOSE_AFTER = 600;
@@ -100,7 +105,7 @@ class AgentOrder {
 			: $this->order_details( $result );
 	}
 
-	public static function releases_stock( string $status ): bool {
+	private static function releases_stock( string $status ): bool {
 		return in_array( $status, array( 'FAILED', 'CANCELED', 'EXPIRED' ), true );
 	}
 
@@ -118,10 +123,108 @@ class AgentOrder {
 	}
 
 	/**
-	 * Find the reservation of the verified payment, even when a later attempt repriced the order.
-	 * The caller compares the payment's amount and currency with the reservation.
+	 * Contract "Payment callback rules" and "Earlier attempt success" for a verified payment of an agent order.
+	 * It records a payment that matches its attempt on that attempt, and releases the stock of a failed current payment.
+	 *
+	 * @return array{action: string, note?: string} `apply` lets the caller apply the payment status as for any order.
 	 */
-	public function callback_attempt( WC_Order $order, array $payment ): ?array {
+	public function decide_callback( WC_Order $order, array $payment ): array {
+		$record = $this->callback_attempt( $order, $payment );
+		if ( ! $record ) {
+			return array( 'action' => self::CALLBACK_IGNORE );
+		}
+		$id         = (string) $payment['id'];
+		$status     = (string) $payment['status'];
+		$is_success = in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true );
+		$matches    = (int) $record['amount'] === ( $payment['amount'] ?? null ) && $record['currency'] === ( $payment['currency'] ?? null );
+		// A payment that differs from its attempt can only hold the order, below, and is never written to the attempt.
+		if ( ! $matches && ! $is_success ) {
+			return array( 'action' => self::CALLBACK_IGNORE );
+		}
+		if ( $matches ) {
+			$this->remember_callback( $record, $payment );
+		}
+
+		$winning_id = $order->get_meta( '_payment_order_number_monei', true );
+		if ( $order->is_paid() && ( $id !== $winning_id || in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED', 'PENDING', 'EXPIRED' ), true ) ) ) {
+			return 'SUCCEEDED' === $status && $id !== $winning_id
+				? self::callback_note(
+					/* translators: %s: MONEI payment ID. */
+					__( 'An additional MONEI payment (%s) succeeded on this paid order. Review for a possible duplicate charge and refund.', 'monei' ),
+					$id
+				)
+				: array( 'action' => self::CALLBACK_IGNORE );
+		}
+		$is_earlier = (int) $record['attempt'] !== (int) $order->get_meta( self::ATTEMPT_META, true );
+		if ( $is_earlier && ! $is_success ) {
+			return array( 'action' => self::CALLBACK_IGNORE );
+		}
+		if ( self::releases_stock( $status ) ) {
+			wc_release_stock_for_order( $order );
+		}
+		// Before any hold: a hold puts a cancelled order back on-hold.
+		if ( 'cancelled' === $order->get_status() ) {
+			return $is_success
+				? self::callback_note(
+					/* translators: %s: MONEI payment ID. */
+					__( 'MONEI payment %s succeeded or was authorized after this order was cancelled. Review the payment and refund if needed.', 'monei' ),
+					$id
+				)
+				: array( 'action' => self::CALLBACK_IGNORE );
+		}
+		if ( $is_earlier && 'AUTHORIZED' === $status ) {
+			return self::callback_hold(
+				/* translators: %s: MONEI payment ID. */
+				__( 'MONEI payment %s was authorized for an earlier checkout attempt. Review it against the current order before fulfillment.', 'monei' ),
+				$id
+			);
+		}
+		if ( $order->get_meta( self::REVIEW_META, true ) ) {
+			return $is_success
+				? self::callback_note(
+					/* translators: %s: MONEI payment ID. */
+					__( 'MONEI payment %s received while the order is held for review. Review the payments before fulfillment.', 'monei' ),
+					$id
+				)
+				: array( 'action' => self::CALLBACK_IGNORE );
+		}
+		if ( $is_success && ( ! $matches
+			|| $order->get_currency() !== $record['currency']
+			|| AgentCatalog::minor( $order->get_total(), $order->get_currency() ) !== (int) $record['amount'] ) ) {
+			return self::callback_hold(
+				/* translators: %s: MONEI payment ID. */
+				__( 'MONEI payment %s differs from its checkout attempt or from the current order total or currency. Review it before fulfillment.', 'monei' ),
+				$id
+			);
+		}
+		if ( $is_earlier && ! self::matches_attempt_lines( $order, (int) $record['attempt'] ) ) {
+			return self::callback_hold(
+				/* translators: %s: MONEI payment ID. */
+				__( 'MONEI payment %s succeeded for an earlier checkout attempt whose items or shipping differ from the current order. Review it before fulfillment.', 'monei' ),
+				$id
+			);
+		}
+		return array( 'action' => self::CALLBACK_APPLY );
+	}
+
+	private static function callback_note( string $format, string $id ): array {
+		return array(
+			'action' => self::CALLBACK_NOTE,
+			'note'   => sprintf( $format, $id ),
+		);
+	}
+
+	private static function callback_hold( string $format, string $id ): array {
+		return array(
+			'action' => self::CALLBACK_HOLD,
+			'note'   => sprintf( $format, $id ),
+		);
+	}
+
+	/**
+	 * Find the reservation of the verified payment, even when a later attempt repriced the order.
+	 */
+	private function callback_attempt( WC_Order $order, array $payment ): ?array {
 		$metadata = (array) ( $payment['metadata'] ?? array() );
 		$checkout = (string) $order->get_meta( self::CHECKOUT_META, true );
 		$attempt  = $metadata['attempt'] ?? null;
@@ -142,12 +245,7 @@ class AgentOrder {
 		return $record;
 	}
 
-	public static function matches_attempt_payment( array $record, array $payment ): bool {
-		return (int) $record['amount'] === ( $payment['amount'] ?? null )
-			&& $record['currency'] === ( $payment['currency'] ?? null );
-	}
-
-	public function remember_callback( array $record, array $payment ): void {
+	private function remember_callback( array $record, array $payment ): void {
 		if ( in_array( $record['state'], array( 'creating', 'unknown' ), true ) ) {
 			$this->attempts->finish(
 				$record['checkout_id'],
@@ -365,7 +463,7 @@ class AgentOrder {
 	/**
 	 * Whether the order still holds the lines the attempt was created for. An attempt with no stored lines never matches.
 	 */
-	public static function matches_attempt_lines( WC_Order $order, int $attempt ): bool {
+	private static function matches_attempt_lines( WC_Order $order, int $attempt ): bool {
 		$stored = (string) $order->get_meta( self::LINES_META . $attempt, true );
 		return '' !== $stored && hash_equals( $stored, self::fingerprint_lines( $order ) );
 	}
