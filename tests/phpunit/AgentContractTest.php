@@ -70,6 +70,8 @@ class AgentContractTest extends TestCase {
 		$this->feed_locked = false;
 		WC_Product::$products = array();
 		$GLOBALS['agent_fixture_hooks'] = array();
+		$GLOBALS['agent_fixture_hook_priorities'] = array();
+		unset( $GLOBALS['wp_rewrite'] );
 		$GLOBALS['agent_fixture_transients'] = array();
 		new WC_Product( 42 );
 		$this->now      = 1796040000;
@@ -924,6 +926,8 @@ class AgentContractTest extends TestCase {
 	public function test_the_feed_path_is_matched_before_wordpress_routes_the_request(): void {
 		$this->routes->init();
 		$this->assertSame( array( $this->routes, 'feed_on_path' ), $GLOBALS['agent_fixture_hooks']['parse_request'] );
+		// Contract v1.2, "Product feed": `parse_request` or earlier, before any other callback routes the request.
+		$this->assertSame( 0, $GLOBALS['agent_fixture_hook_priorities']['parse_request'] );
 	}
 
 	public static function feed_paths(): array {

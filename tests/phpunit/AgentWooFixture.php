@@ -241,7 +241,10 @@ namespace {
 
 	function home_url( $path = '' ) { return 'https://store.example/shop' . $path; }
 	function __( $message, $domain ) { return $message; }
-	function add_action( $hook, $callback, $priority = 10, $accepted_args = 1 ) { $GLOBALS['agent_fixture_hooks'][ $hook ] = $callback; }
+	function add_action( $hook, $callback, $priority = 10, $accepted_args = 1 ) {
+		$GLOBALS['agent_fixture_hooks'][ $hook ]           = $callback;
+		$GLOBALS['agent_fixture_hook_priorities'][ $hook ] = $priority;
+	}
 	function wp_json_encode( $data, $flags = 0, $depth = 512 ) { return json_encode( $data, $flags, $depth ); }
 	function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
 	function get_transient( $key ) { return $GLOBALS['agent_fixture_transients'][ $key ]['value'] ?? false; }
