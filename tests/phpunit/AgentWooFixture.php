@@ -142,6 +142,7 @@ namespace {
 				'stock'    => 5,
 				'children' => array(),
 				'parent'   => 0,
+				'name'     => 'Item ' . $id,
 			);
 			self::$products[ $id ] = $this;
 		}
@@ -153,7 +154,7 @@ namespace {
 		public function is_visible() { return $this->data['visible']; }
 		public function password() { return $this->data['password']; }
 		public function is_purchasable() { return null !== $this->data['price']; }
-		public function get_name() { return 'Item ' . $this->id; }
+		public function get_name() { return $this->data['name']; }
 		public function get_description() { return 'Description of ' . $this->get_name(); }
 		public function get_short_description() { return ''; }
 		public function get_image_id() { return $this->id; }
