@@ -65,6 +65,7 @@ class AgentContractTest extends TestCase {
 		WC_Product::$products = array();
 		$GLOBALS['agent_fixture_hooks'] = array();
 		$GLOBALS['agent_fixture_transients'] = array();
+		$GLOBALS['agent_fixture_pages'] = array();
 		new WC_Product( 42 );
 		$this->now      = 1796040000;
 		$this->records  = array();
@@ -575,6 +576,37 @@ class AgentContractTest extends TestCase {
 		$this->assertSame( array( '42', '43' ), array_column( $rows, 'item_id' ) );
 		$this->assertSame( array( '2.00 EUR', '2.00 EUR' ), array_column( $rows, 'price' ) );
 		$this->assertSame( array(), array_column( $rows, 'sale_price' ) );
+	}
+
+	public function test_feed_rows_carry_the_seller_page_and_the_published_privacy_and_terms_urls(): void {
+		// 7.6.0 sent no seller URLs.
+		$GLOBALS['agent_fixture_pages'] = array( 'privacy' => array( 3, 'publish' ), 'terms' => array( 7, 'publish' ) );
+		new WC_Product( 43 );
+		$rows = iterator_to_array( $this->feed->rows(), false );
+		$this->assertCount( 2, $rows );
+		foreach ( $rows as $row ) {
+			$this->assertSame(
+				array(
+					'https://store.example/shop/',
+					'https://store.example/shop/?page_id=3',
+					'https://store.example/shop/?page_id=7',
+				),
+				array( $row['seller_url'], $row['seller_privacy_policy'], $row['seller_tos'] )
+			);
+		}
+	}
+
+	public function test_feed_sends_terms_without_an_unpublished_privacy_page(): void {
+		$GLOBALS['agent_fixture_pages'] = array( 'privacy' => array( 3, 'draft' ), 'terms' => array( 7, 'publish' ) );
+		$row = iterator_to_array( $this->feed->rows(), false )[0];
+		$this->assertSame( 'https://store.example/shop/?page_id=7', $row['seller_tos'] );
+		$this->assertArrayNotHasKey( 'seller_privacy_policy', $row );
+	}
+
+	public function test_feed_never_sends_a_draft_terms_page_or_the_home_url_as_terms(): void {
+		$GLOBALS['agent_fixture_pages'] = array( 'terms' => array( 7, 'draft' ) );
+		$row = iterator_to_array( $this->feed->rows(), false )[0];
+		$this->assertArrayNotHasKey( 'seller_tos', $row );
 	}
 
 	public function test_quote_uses_woo_rounded_line_nets_when_the_display_unit_does_not_multiply_to_the_total(): void {

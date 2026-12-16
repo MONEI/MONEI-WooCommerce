@@ -73,6 +73,17 @@ class AgentFeed {
 
 	public function product_rows( array $products ): Generator {
 		$seller    = get_bloginfo( 'name' );
+		$urls      = array( 'seller_url' => home_url( '/' ) );
+		$privacy   = get_privacy_policy_url();
+		if ( $privacy ) {
+			$urls['seller_privacy_policy'] = $privacy;
+		}
+		// Not wc_get_page_permalink(): it gives the home URL when no terms page is set, and does not check that the page is published.
+		$terms_id = wc_get_page_id( 'terms' );
+		$terms    = $terms_id > 0 && 'publish' === get_post_status( $terms_id ) ? get_permalink( $terms_id ) : '';
+		if ( $terms ) {
+			$urls['seller_tos'] = $terms;
+		}
 		$currency  = get_woocommerce_currency();
 		$countries = WC()->countries;
 		foreach ( $products as $product ) {
@@ -109,7 +120,7 @@ class AgentFeed {
 					'price'            => $this->format_price( $regular_minor > $active_minor ? $regular : $active, $currency ),
 					'target_countries' => array_keys( $item->needs_shipping() && wc_shipping_enabled() ? $countries->get_shipping_countries() : $countries->get_allowed_countries() ),
 					'store_country'    => $countries->get_base_country(),
-				);
+				) + $urls;
 				if ( $regular_minor > $active_minor ) {
 					$row['sale_price'] = $this->format_price( $active, $currency );
 				}
