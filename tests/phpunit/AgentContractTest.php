@@ -1234,6 +1234,41 @@ class AgentContractTest extends TestCase {
 		$this->assertSame( '', $this->routes->feed_response( 'HEAD' )['body'] );
 	}
 
+	public function test_a_feed_that_must_pass_through_an_unremovable_buffer_is_never_served_as_200(): void {
+		// Contract v1.2, "Product feed": a `503` with `Retry-After` and `Cache-Control: no-store`, never the gzip file through a buffer that can change it.
+		$refusal = array(
+			'status'  => 503,
+			'headers' => array(
+				'Retry-After'   => '3600',
+				'Content-Type'  => 'application/json; charset=UTF-8',
+				'Cache-Control' => 'no-store',
+			),
+			'body'    => '{"error":"unavailable"}',
+		);
+		$this->assertSame( $refusal, $this->routes->feed_response( 'GET', 'ob_gzhandler' ) );
+		$this->assertSame( array_replace( $refusal, array( 'body' => '' ) ), $this->routes->feed_response( 'HEAD', 'ob_gzhandler' ) );
+		$this->options->set( AgentRegistration::ENABLED_OPTION, 'no' );
+		$this->assertSame(
+			array( 404, array( 'Content-Type' => 'application/json; charset=UTF-8', 'Cache-Control' => 'no-store' ) ),
+			array_values( array_intersect_key( $this->routes->feed_response( 'GET', 'ob_gzhandler' ), array_flip( array( 'status', 'headers' ) ) ) )
+		);
+	}
+
+	public function test_only_a_buffer_without_the_removable_flag_stops_the_feed(): void {
+		$removable = array( 'name' => 'default output handler', 'flags' => PHP_OUTPUT_HANDLER_STDFLAGS | PHP_OUTPUT_HANDLER_STARTED );
+		$this->assertNull( AgentRoutes::find_unremovable_buffer( array() ) );
+		$this->assertNull( AgentRoutes::find_unremovable_buffer( array( $removable, $removable ) ) );
+		$this->assertSame(
+			'ob_gzhandler',
+			AgentRoutes::find_unremovable_buffer(
+				array(
+					array( 'name' => 'ob_gzhandler', 'flags' => PHP_OUTPUT_HANDLER_CLEANABLE | PHP_OUTPUT_HANDLER_FLUSHABLE | PHP_OUTPUT_HANDLER_STARTED ),
+					$removable,
+				)
+			)
+		);
+	}
+
 	/** @dataProvider permalink_structures */
 	public function test_the_settings_link_shows_a_feed_url_that_routes_on_that_shop( string $structure, string $url ): void {
 		$GLOBALS['wp_rewrite']                      = new WP_Rewrite();

@@ -3,6 +3,7 @@
 namespace Monei\Services\agent;
 
 use RuntimeException;
+use WC_Monei_Logger;
 
 class AgentRoutes {
 	public const QUOTE = 'monei_agent_quote';
@@ -108,7 +109,12 @@ class AgentRoutes {
 	}
 
 	public function feed(): void {
-		$response = $this->feed_response( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) );
+		// The removal loop below stops at the topmost buffer it cannot remove, so any such buffer stays.
+		$unremovable = self::find_unremovable_buffer( ob_get_status( true ) );
+		if ( null !== $unremovable ) {
+			WC_Monei_Logger::logError( sprintf( 'MONEI agent feed: the output buffer "%s" cannot be removed, so the feed answers 503.', $unremovable ) );
+		}
+		$response = $this->feed_response( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ), $unremovable );
 		// phpcs:ignore WordPress.PHP.IniSet.Risky -- A compressed stream would gzip the gzip file again.
 		ini_set( 'zlib.output_compression', '0' );
 		// The `wc-api` alias runs inside a WooCommerce output buffer.
@@ -133,12 +139,20 @@ class AgentRoutes {
 	}
 
 	/**
+	 * @param string|null $unremovable_buffer The handler name of an output buffer the answer must pass through.
 	 * @return array{status: int, headers: array<string, string>, body: string} HEAD gets the GET headers and no body.
 	 */
-	public function feed_response( string $method ): array {
+	public function feed_response( string $method, ?string $unremovable_buffer = null ): array {
 		$response = 'GET' === $method || 'HEAD' === $method
 			? $this->feed_get()
 			: self::feed_refusal( 405, 'method', array( 'Allow' => 'GET, HEAD' ) );
+		if ( null !== $unremovable_buffer ) {
+			// The buffer can change the bytes: the gzip file could reach the client compressed again or cut by its byte count.
+			if ( 200 === $response['status'] ) {
+				$response = self::feed_refusal( 503, 'unavailable', array( 'Retry-After' => '3600' ) );
+			}
+			unset( $response['headers']['Content-Length'] );
+		}
 		if ( 'HEAD' === $method ) {
 			$response['body'] = '';
 		}
@@ -178,6 +192,19 @@ class AgentRoutes {
 			),
 			'body'    => $body,
 		);
+	}
+
+	/**
+	 * @param array<int, array{name?: string, flags?: int}> $levels ob_get_status( true ), outermost first.
+	 * @return string|null The handler name of the topmost buffer that cannot be removed.
+	 */
+	public static function find_unremovable_buffer( array $levels ): ?string {
+		foreach ( array_reverse( $levels ) as $level ) {
+			if ( ! ( ( $level['flags'] ?? 0 ) & PHP_OUTPUT_HANDLER_REMOVABLE ) ) {
+				return (string) ( $level['name'] ?? '' );
+			}
+		}
+		return null;
 	}
 
 	public function feed_body(): ?string {
