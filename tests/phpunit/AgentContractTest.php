@@ -460,6 +460,20 @@ class AgentContractTest extends TestCase {
 		$this->assertCount( 1, $this->create );
 	}
 
+	public function test_a_first_attempt_after_its_deadline_records_that_it_sent_no_create(): void {
+		$late = array( 'submitBefore' => $this->now - 1 );
+		// Contract v1.2, order rule 6: `unknown` with `orderRef`, and the attempt records that it sent no create.
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $this->answer( $late ) ) );
+		$this->assertSame(
+			array( 'unknown', '{"error":"unknown","orderRef":"100","notSent":true}' ),
+			array( $this->records[ self::CHECKOUT ][1]['state'], $this->records[ self::CHECKOUT ][1]['result'] )
+		);
+		$this->assertSame( '{"error":"unknown","orderRef":"100"}', json_encode( $this->answer( $late ) ) );
+		$this->assertSame( array(), WC_Order::$stock_holds );
+		$this->assertSame( array(), $this->create );
+		$this->assertSame( 'payment-1', $this->answer( array( 'attempt' => 2 ) )['paymentId'] );
+	}
+
 	public function test_a_blocked_attempt_never_closes_by_time_and_the_attempt_before_it_decides(): void {
 		$open = $this->answer( array( 'bizumPhone' => '+34600000000', 'sessionId' => null ) );
 		$this->payment_states[ $open['paymentId'] ] = array(

@@ -341,8 +341,23 @@ class AgentOrder {
 			return self::create_failed( 'method_unavailable', 'method_unavailable' );
 		}
 		if ( ( $this->clock )() >= $request['submitBefore'] ) {
-			$order = $order ?: $this->new_order( $request, $order_key );
-			return self::refusal( 'unknown', (string) $order->get_id() );
+			$order  = $order ?: $this->new_order( $request, $order_key );
+			$unsent = self::refusal( 'unknown', (string) $order->get_id() );
+			// A blocked attempt is never closed, so only a new attempt records that it sent no create.
+			if ( ! $record ) {
+				$values = array(
+					'order_id'   => $order->get_id(),
+					'mode'       => $request['mode'],
+					'amount'     => $request['expectedTotal'],
+					'currency'   => $request['currency'],
+					'started_at' => ( $this->clock )(),
+				);
+				if ( ! $this->attempts->reserve( $checkout, $attempt, $values, false ) ) {
+					return $this->replay( $this->attempts->find( $checkout, $attempt ), $request['mode'] ) ?? $unsent;
+				}
+				$this->attempts->finish( $checkout, $attempt, 'unknown', $unsent + array( self::NOT_SENT => true ) );
+			}
+			return $unsent;
 		}
 
 		$calculated = $this->catalog->calculate( array( 'orderId' => $order_id ) + $request );
