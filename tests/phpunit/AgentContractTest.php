@@ -535,10 +535,13 @@ class AgentContractTest extends TestCase {
 		new WC_Product( 50, array( 'password' => 'store-preview' ) );
 		new WC_Product( 48, array( 'type' => 'variable', 'children' => array( 49 ) ) );
 		new WC_Product( 49, array( 'type' => 'variation', 'parent' => 48, 'price' => 12 ) );
+		// 7.6.0 sent the sale price as the regular price.
+		new WC_Product( 51, array( 'regular_price' => 3, 'price' => 2 ) );
 
 		$rows = iterator_to_array( $this->feed->rows(), false );
-		$this->assertSame( array( '42', '49' ), array_column( $rows, 'item_id' ) );
+		$this->assertSame( array( '42', '49', '51' ), array_column( $rows, 'item_id' ) );
 		$this->assertSame( '48', $rows[1]['group_id'] );
+		$this->assertSame( array( '3.00 EUR', '2.00 EUR' ), array( $rows[2]['price'], $rows[2]['sale_price'] ) );
 		$this->assertSame( array( 'Size' => 'Medium' ), (array) $rows[1]['variant_dict'] );
 		foreach ( $rows as $row ) {
 			$quote = $this->send(
@@ -548,8 +551,30 @@ class AgentContractTest extends TestCase {
 			$this->assertSame( 200, $quote['status'] );
 			$this->assertSame( array(), $quote['body']['messages'] );
 			$this->assertSame( $row['item_id'], $quote['body']['lines'][0]['id'] );
-			$this->assertSame( (int) ( (float) $row['price'] * 100 ), $quote['body']['totals']['total'] );
+			$this->assertSame( (int) round( (float) ( $row['sale_price'] ?? $row['price'] ) * 100 ), $quote['body']['totals']['total'] );
 		}
+	}
+
+	public function test_feed_regular_and_sale_prices_use_the_taxed_display_basis_the_quote_charges(): void {
+		new WC_Product( 42, array( 'regular_price' => 3, 'price' => 2, 'tax_rate' => 0.21 ) );
+		WC_Order::$display_prices_with_tax = true;
+		$row = iterator_to_array( $this->feed->rows(), false )[0];
+		$this->assertSame( array( '3.63 EUR', '2.42 EUR' ), array( $row['price'], $row['sale_price'] ) );
+		$quote = $this->send(
+			array( 'type' => 'agent.quote', 'lines' => array( array( 'id' => '42', 'quantity' => 1 ) ) ) + $this->request(),
+			'agent.quote'
+		);
+		$this->assertSame( 242, $quote['body']['totals']['total'] );
+	}
+
+	public function test_feed_never_sends_a_zero_price_or_a_sale_price_that_is_not_lower(): void {
+		new WC_Product( 42, array( 'regular_price' => '', 'price' => 2 ) );
+		new WC_Product( 43, array( 'regular_price' => 2.004, 'price' => 2.001 ) );
+		new WC_Product( 44, array( 'price' => 0 ) );
+		$rows = iterator_to_array( $this->feed->rows(), false );
+		$this->assertSame( array( '42', '43' ), array_column( $rows, 'item_id' ) );
+		$this->assertSame( array( '2.00 EUR', '2.00 EUR' ), array_column( $rows, 'price' ) );
+		$this->assertSame( array(), array_column( $rows, 'sale_price' ) );
 	}
 
 	public function test_quote_uses_woo_rounded_line_nets_when_the_display_unit_does_not_multiply_to_the_total(): void {

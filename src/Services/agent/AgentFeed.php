@@ -87,6 +87,14 @@ class AgentFeed {
 				if ( ! $image || ! $url ) {
 					continue;
 				}
+				// One minor-unit comparison, not is_on_sale(): pricing plugins and the scheduled-sale cron can disagree with the charged price.
+				$active        = (float) wc_get_price_to_display( $item );
+				$regular       = (float) wc_get_price_to_display( $item, array( 'price' => $item->get_regular_price() ) );
+				$active_minor  = AgentCatalog::minor( $active, $currency );
+				$regular_minor = AgentCatalog::minor( $regular, $currency );
+				if ( $active_minor <= 0 ) {
+					continue;
+				}
 				$description = wp_strip_all_tags( $item->get_description() ?: $item->get_short_description() );
 				$brands      = wp_get_post_terms( $product->get_id(), 'product_brand', array( 'fields' => 'names' ) );
 				$row         = array(
@@ -98,10 +106,13 @@ class AgentFeed {
 					'url'              => $url,
 					'image_url'        => $image,
 					'availability'     => $this->availability( $item ),
-					'price'            => number_format( (float) wc_get_price_to_display( $item ), AgentCatalog::decimals( $currency ), '.', '' ) . ' ' . $currency,
+					'price'            => $this->format_price( $regular_minor > $active_minor ? $regular : $active, $currency ),
 					'target_countries' => array_keys( $item->needs_shipping() && wc_shipping_enabled() ? $countries->get_shipping_countries() : $countries->get_allowed_countries() ),
 					'store_country'    => $countries->get_base_country(),
 				);
+				if ( $regular_minor > $active_minor ) {
+					$row['sale_price'] = $this->format_price( $active, $currency );
+				}
 				if ( $item->is_type( 'variation' ) ) {
 					$attributes = array();
 					foreach ( $item->get_attributes() as $name => $value ) {
@@ -115,6 +126,10 @@ class AgentFeed {
 				yield $row;
 			}
 		}
+	}
+
+	private function format_price( float $amount, string $currency ): string {
+		return number_format( $amount, AgentCatalog::decimals( $currency ), '.', '' ) . ' ' . $currency;
 	}
 
 	private function availability( WC_Product $product ): string {
