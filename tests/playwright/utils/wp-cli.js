@@ -1,4 +1,5 @@
 const { execFileSync } = require( 'child_process' );
+const path = require( 'node:path' );
 const { PLUGIN_ROOT, isWpEnv, requireEnv } = require( './env' );
 
 /**
@@ -61,6 +62,65 @@ const wpCli = ( args ) => {
 		timeout: 120000,
 	} ).trim();
 };
+
+/**
+ * Activate WooCommerce and the MONEI plugin under test.
+ *
+ * wp-env mounts "." under the checkout directory's name. Activate that copy so
+ * the store always runs the plugin under test.
+ */
+const activatePluginUnderTest = () => {
+	wpCli( [ 'plugin', 'activate', 'woocommerce' ] );
+	if ( isWpEnv() ) {
+		wpCli( [
+			'plugin',
+			'activate',
+			`${ path.basename( PLUGIN_ROOT ) }/woocommerce-gateway-monei.php`,
+		] );
+	}
+};
+
+/**
+ * A PHP expression for a JSON value, for `wp eval`. Sent as base64, so no value
+ * can break out of the PHP string.
+ * @param {*} value - JSON value
+ * @return {string} PHP expression that evaluates to the value
+ */
+const toPhpValue = ( value ) =>
+	`json_decode( base64_decode( '${ Buffer.from(
+		JSON.stringify( value )
+	).toString( 'base64' ) }' ), true )`;
+
+/**
+ * Read options in one WP-CLI call. WordPress stores no null option, so null
+ * means absent. Unlike getOption, a failed WP-CLI call throws instead of reading
+ * as empty, so a restore never writes a wrong value.
+ * @param {string[]} names - Option names
+ * @return {Object} Option name to value, or null when absent
+ */
+const readOptions = ( names ) =>
+	JSON.parse(
+		wpCli( [
+			'eval',
+			`$values = array(); foreach ( ${ toPhpValue(
+				names
+			) } as $name ) { $values[ $name ] = get_option( $name, null ); }` +
+				'echo wp_json_encode( $values );',
+		] )
+	);
+
+/**
+ * Write options in one WP-CLI call. A null value deletes the option, so the
+ * result of readOptions puts the store back as it was.
+ * @param {Object} values - Option name to value, or null to delete
+ */
+const writeOptions = ( values ) =>
+	wpCli( [
+		'eval',
+		`foreach ( ${ toPhpValue(
+			values
+		) } as $name => $value ) { null === $value ? delete_option( $name ) : update_option( $name, $value ); }`,
+	] );
 
 /**
  * Set the MONEI credit card field layout.
@@ -334,6 +394,10 @@ const setGatewayEnabled = ( option, enabled ) =>
 
 module.exports = {
 	wpCli,
+	activatePluginUnderTest,
+	toPhpValue,
+	readOptions,
+	writeOptions,
 	getAccountId,
 	getExpressSettings,
 	setExpressSettings,

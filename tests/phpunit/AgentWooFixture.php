@@ -165,6 +165,7 @@ namespace {
 		public function get_image_id() { return $this->id; }
 		public function get_permalink() { return home_url( '/?product=' . $this->id ); }
 		public function get_price() { return $this->data['price']; }
+		public function get_regular_price() { return array_key_exists( 'regular_price', $this->data ) ? $this->data['regular_price'] : $this->data['price']; }
 		public function tax_rate() { return $this->data['tax_rate']; }
 		public function get_stock_managed_by_id() { return $this->id; }
 		public function is_in_stock() { return $this->data['stock'] > 0; }
@@ -308,11 +309,30 @@ namespace {
 	function wc_get_product( $id ) { return WC_Product::$products[ $id ] ?? false; }
 	function wc_get_products( $args ) { return array_filter( WC_Product::$products, fn( $item ) => $item->is_type( $args['type'] ) ); }
 	function wc_get_price_excluding_tax( $product, $args ) { return $product->get_price() * $args['qty']; }
-	function wc_get_price_to_display( $product ) { return $product->get_price(); }
+	// WooCommerce falls back to get_price() when the price arg is '' and applies tax on the display setting.
+	function wc_get_price_to_display( $product, $args = array() ) {
+		$price = isset( $args['price'] ) && '' !== $args['price'] ? (float) $args['price'] : (float) $product->get_price();
+		return WC_Order::$display_prices_with_tax ? $price * ( 1 + $product->tax_rate() ) : $price;
+	}
 	function wp_get_attachment_image_url( $id, $size ) { return home_url( '/uploads/' . $id . '.jpg' ); }
 	function wp_strip_all_tags( $text ) { return strip_tags( $text ); }
 	function wp_get_post_terms( $id, $type, $args ) { return array( 'MONEI Tests' ); }
 	function get_bloginfo( $name ) { return 'MONEI Tests Store'; }
+	// Pages as name => array( id, status ). Like WordPress, the privacy URL is '' unless its page is published, and get_permalink() answers for drafts too.
+	function wc_get_page_id( $page ) { return $GLOBALS['agent_fixture_pages'][ $page ][0] ?? -1; }
+	function get_post_status( $id ) {
+		foreach ( $GLOBALS['agent_fixture_pages'] as $page ) {
+			if ( $id === $page[0] ) {
+				return $page[1];
+			}
+		}
+		return false;
+	}
+	function get_permalink( $id ) { return home_url( '/?page_id=' . $id ); }
+	function get_privacy_policy_url() {
+		$id = $GLOBALS['agent_fixture_pages']['privacy'][0] ?? 0;
+		return 'publish' === get_post_status( $id ) ? get_permalink( $id ) : '';
+	}
 	function taxonomy_exists( $name ) { return false; }
 	function wc_attribute_label( $name, $product ) { return ucfirst( $name ); }
 	function get_post_field( $field, $id ) { return WC_Product::$products[ $id ]->password(); }
