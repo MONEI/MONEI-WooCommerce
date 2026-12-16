@@ -24,10 +24,10 @@ class AgentOrder {
 	// One key per attempt, so a later rebuild keeps the lines an earlier payment paid for.
 	private const LINES_META = '_monei_agent_lines_';
 
-	public const CALLBACK_IGNORE = 'ignore';
-	public const CALLBACK_NOTE   = 'note';
-	public const CALLBACK_HOLD   = 'hold';
-	public const CALLBACK_APPLY  = 'apply';
+	private const CALLBACK_IGNORE = 'ignore';
+	private const CALLBACK_NOTE   = 'note';
+	private const CALLBACK_HOLD   = 'hold';
+	private const CALLBACK_APPLY  = 'apply';
 
 	private const CREATE_WINDOW = 40;
 	// MONEI opens a new attempt only after its final payment lookup at this age found no payment.
@@ -124,11 +124,28 @@ class AgentOrder {
 
 	/**
 	 * Contract "Payment callback rules" and "Earlier attempt success" for a verified payment of an agent order.
-	 * It records a payment that matches its attempt on that attempt, and releases the stock of a failed current payment.
+	 * It records a payment that matches its attempt on that attempt, releases the stock of a failed current payment,
+	 * and adds the review note or holds the order for review.
 	 *
-	 * @return array{action: string, note?: string} `apply` lets the caller apply the payment status as for any order.
+	 * @return bool Whether the caller applies the payment status as for any order.
 	 */
-	public function decide_callback( WC_Order $order, array $payment ): array {
+	public function handle_callback( WC_Order $order, array $payment ): bool {
+		$decision = $this->decide_callback( $order, $payment );
+		if ( self::CALLBACK_HOLD === $decision['action'] ) {
+			$order->update_meta_data( self::REVIEW_META, 'yes' );
+			$order->save();
+			$order->add_order_note( $decision['note'] );
+			$order->update_status( 'on-hold' );
+		} elseif ( self::CALLBACK_NOTE === $decision['action'] ) {
+			$order->add_order_note( $decision['note'] );
+		}
+		return self::CALLBACK_APPLY === $decision['action'];
+	}
+
+	/**
+	 * @return array{action: string, note?: string}
+	 */
+	private function decide_callback( WC_Order $order, array $payment ): array {
 		$record = $this->callback_attempt( $order, $payment );
 		if ( ! $record ) {
 			return array( 'action' => self::CALLBACK_IGNORE );
@@ -148,7 +165,8 @@ class AgentOrder {
 		$winning_id = $order->get_meta( '_payment_order_number_monei', true );
 		if ( $order->is_paid() && ( $id !== $winning_id || in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED', 'PENDING', 'EXPIRED' ), true ) ) ) {
 			return 'SUCCEEDED' === $status && $id !== $winning_id
-				? self::callback_note(
+				? self::callback_with_note(
+					self::CALLBACK_NOTE,
 					/* translators: %s: MONEI payment ID. */
 					__( 'An additional MONEI payment (%s) succeeded on this paid order. Review for a possible duplicate charge and refund.', 'monei' ),
 					$id
@@ -165,7 +183,8 @@ class AgentOrder {
 		// Before any hold: a hold puts a cancelled order back on-hold.
 		if ( 'cancelled' === $order->get_status() ) {
 			return $is_success
-				? self::callback_note(
+				? self::callback_with_note(
+					self::CALLBACK_NOTE,
 					/* translators: %s: MONEI payment ID. */
 					__( 'MONEI payment %s succeeded or was authorized after this order was cancelled. Review the payment and refund if needed.', 'monei' ),
 					$id
@@ -173,7 +192,8 @@ class AgentOrder {
 				: array( 'action' => self::CALLBACK_IGNORE );
 		}
 		if ( $is_earlier && 'AUTHORIZED' === $status ) {
-			return self::callback_hold(
+			return self::callback_with_note(
+				self::CALLBACK_HOLD,
 				/* translators: %s: MONEI payment ID. */
 				__( 'MONEI payment %s was authorized for an earlier checkout attempt. Review it against the current order before fulfillment.', 'monei' ),
 				$id
@@ -181,7 +201,8 @@ class AgentOrder {
 		}
 		if ( $order->get_meta( self::REVIEW_META, true ) ) {
 			return $is_success
-				? self::callback_note(
+				? self::callback_with_note(
+					self::CALLBACK_NOTE,
 					/* translators: %s: MONEI payment ID. */
 					__( 'MONEI payment %s received while the order is held for review. Review the payments before fulfillment.', 'monei' ),
 					$id
@@ -191,14 +212,16 @@ class AgentOrder {
 		if ( $is_success && ( ! $matches
 			|| $order->get_currency() !== $record['currency']
 			|| AgentCatalog::minor( $order->get_total(), $order->get_currency() ) !== (int) $record['amount'] ) ) {
-			return self::callback_hold(
+			return self::callback_with_note(
+				self::CALLBACK_HOLD,
 				/* translators: %s: MONEI payment ID. */
 				__( 'MONEI payment %s differs from its checkout attempt or from the current order total or currency. Review it before fulfillment.', 'monei' ),
 				$id
 			);
 		}
 		if ( $is_earlier && ! self::matches_attempt_lines( $order, (int) $record['attempt'] ) ) {
-			return self::callback_hold(
+			return self::callback_with_note(
+				self::CALLBACK_HOLD,
 				/* translators: %s: MONEI payment ID. */
 				__( 'MONEI payment %s succeeded for an earlier checkout attempt whose items or shipping differ from the current order. Review it before fulfillment.', 'monei' ),
 				$id
@@ -207,16 +230,9 @@ class AgentOrder {
 		return array( 'action' => self::CALLBACK_APPLY );
 	}
 
-	private static function callback_note( string $format, string $id ): array {
+	private static function callback_with_note( string $action, string $format, string $id ): array {
 		return array(
-			'action' => self::CALLBACK_NOTE,
-			'note'   => sprintf( $format, $id ),
-		);
-	}
-
-	private static function callback_hold( string $format, string $id ): array {
-		return array(
-			'action' => self::CALLBACK_HOLD,
+			'action' => $action,
 			'note'   => sprintf( $format, $id ),
 		);
 	}

@@ -181,16 +181,8 @@ class WC_Monei_IPN {
 		}
 
 		$is_agent = (bool) $order->get_meta( AgentOrder::CHECKOUT_META, true );
-		if ( $is_agent ) {
-			$decision = ContainerProvider::getContainer()->get( AgentOrder::class )->decide_callback( $order, $payload );
-			if ( AgentOrder::CALLBACK_NOTE === $decision['action'] ) {
-				$order->add_order_note( $decision['note'] );
-			} elseif ( AgentOrder::CALLBACK_HOLD === $decision['action'] ) {
-				$this->hold_agent_order( $order, $decision['note'] );
-			}
-			if ( AgentOrder::CALLBACK_APPLY !== $decision['action'] ) {
-				return;
-			}
+		if ( $is_agent && ! ContainerProvider::getContainer()->get( AgentOrder::class )->handle_callback( $order, $payload ) ) {
+			return;
 		}
 
 		/** Saving related information into order meta. */
@@ -310,13 +302,6 @@ class WC_Monei_IPN {
 			// The order remains in its current status with a note about the partial refund.
 			return;
 		}
-	}
-
-	private function hold_agent_order( WC_Order $order, string $note ): void {
-		$order->update_meta_data( AgentOrder::REVIEW_META, 'yes' );
-		$order->save();
-		$order->add_order_note( $note );
-		$order->update_status( 'on-hold' );
 	}
 
 	/**
