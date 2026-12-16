@@ -115,6 +115,12 @@ jobs:
             - name: Redirect leaves an agent order unpaid
               run: pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/agent-redirect.php
 
+            - name: Each instrument has its own gateway switch
+              run: pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/agent-gateway-switch.php
+
+            - name: Feed URLs answer the gzip file
+              run: tests/wp-cli/agent-feed.sh http://localhost:8889
+
     # `secrets` is not readable from a job level `if`, so the gate has to be a job
     # that reads them and publishes a plain output.
     e2e-environment:
