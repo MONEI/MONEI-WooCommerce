@@ -352,7 +352,7 @@ Block checkout payment methods must implement:
 -   Feed price rule: compare the regular and the charged display price in minor units with `AgentCatalog::minor()`, never with `is_on_sale()`. A feed amount must equal what `AgentCatalog::calculate()` charges.
 -   Modules: `AgentRoutes` (the signed `agent.quote` and `agent.order` routes and the feed routes), `AgentSignature` (the signature check), `AgentCatalog` (quote lines and totals), `AgentOrder` (the order rules and the payment callback decision), `AgentAttempts` with `AgentLock` (the attempt table and its lock), `AgentFeed` (the feed file and its cache) and `AgentRegistration` (the AgentShop registration).
 -   The contract file is a byte copy of the file in MONEI/common. Never edit it here. Check it with `cmp` against the common file.
--   Only the verified IPN pays an agent order: `WC_Monei_IPN` applies `AgentOrder::decide_callback()`. The buyer's return to `completeUrl` never pays it.
+-   Only the verified IPN pays an agent order: `WC_Monei_IPN` applies the payment status only when `AgentOrder::handle_callback()` allows it. The buyer's return to `completeUrl` never pays it.
 -   A success of an earlier attempt pays the order only when that attempt's stored amount, currency and lines fingerprint (order meta `_monei_agent_lines_<attempt>`) equal the live order. Otherwise the order goes on-hold with a note.
 -   Feed routes: `{home path}/monei-agent-feed.jsonl.gz` and `{home path}/index.php/monei-agent-feed.jsonl.gz`, matched in `parse_request` at priority 0. `?wc-api=monei_agent_feed` is a deprecated alias with the same body.
 -   Supported currencies: EUR, USD, GBP, CHF, SEK, DKK and PLN. A shop in JPY or JOD gets `total_changed` on each order.
@@ -361,7 +361,7 @@ Block checkout payment methods must implement:
 
 Run the PHP unit tests with `composer test`. They do not need WordPress.
 
-`tests/wp-cli/` holds the checks that need a real WordPress: the attempt table, the redirect, the gateway switch and the feed URLs. Run them in the wp-env tests environment only, never `cli`: the dev environment serves the tunnel shop, and the checks drop tables and seed options. Activate WooCommerce and the plugin first: `pnpm exec wp-env run tests-cli wp plugin activate woocommerce "$(basename "$PWD")"`. Then run a PHP check with `pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/<check>.php`, and the feed check with `tests/wp-cli/agent-feed.sh http://localhost:8889`. The `wp-cli` job of `.github/workflows/tests.yml` runs them all.
+`tests/wp-cli/` holds the checks that need a real WordPress: the attempt table, the redirect, the gateway switch and the feed URLs. Run them in the wp-env tests environment only, never `cli`: the dev environment serves the tunnel shop, and the checks drop tables, seed options and write a rewrite `.htaccess` when the tests WordPress has none. Activate WooCommerce and the plugin first: `pnpm exec wp-env run tests-cli wp plugin activate woocommerce "$(basename "$PWD")"`. Then run a PHP check with `pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/<check>.php`, and the feed check with `tests/wp-cli/agent-feed.sh http://localhost:8889`. The `wp-cli` job of `.github/workflows/tests.yml` runs them all.
 
 WooCommerce Blocks checkout requires testing in WordPress with WooCommerce Blocks plugin activated. Classic checkout works with standard WooCommerce.
 

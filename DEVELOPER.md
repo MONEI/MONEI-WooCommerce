@@ -122,7 +122,7 @@ tests/wp-cli/agent-feed.sh http://localhost:8889
 ```
 
 **Warning:** run these checks in the wp-env tests environment (`tests-cli`, port 8889) only, never `cli`. The dev environment serves the tunnel shop, and the
-checks drop tables and seed options.
+checks drop tables, seed options and write a rewrite `.htaccess` when the tests WordPress has none.
 
 ### Connect with MONEI against a development broker
 
