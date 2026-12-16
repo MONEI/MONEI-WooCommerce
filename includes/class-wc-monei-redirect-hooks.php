@@ -2,6 +2,7 @@
 
 use Monei\Core\ContainerProvider;
 use Monei\Model\PaymentStatus;
+use Monei\Services\agent\AgentOrder;
 use Monei\Services\ApiKeyService;
 use Monei\Services\payment\MoneiPaymentServices;
 use Monei\Services\payment\RedirectPaymentGuard;
@@ -235,6 +236,10 @@ class WC_Monei_Redirect_Hooks {
 	private function verify_and_complete_order( $order_id, $payment ) {
 		$order = wc_get_order( $order_id );
 		if ( ! $order ) {
+			return;
+		}
+		// Only the verified IPN pays an agent order: it checks the payment against its checkout attempt.
+		if ( $order->get_meta( AgentOrder::CHECKOUT_META, true ) ) {
 			return;
 		}
 

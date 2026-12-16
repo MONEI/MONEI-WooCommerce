@@ -13,12 +13,16 @@ use Monei\Services\payment\MoneiPaymentServices;
 use RuntimeException;
 use Throwable;
 use WC_Order;
+use WC_Order_Item_Product;
+use WC_Order_Item_Shipping;
 
 class AgentOrder {
 	public const CHECKOUT_META = '_monei_agent_checkout_id';
 	public const MODE_META     = '_monei_agent_mode';
 	public const ATTEMPT_META  = '_monei_agent_attempt';
 	public const REVIEW_META   = '_monei_agent_payment_review';
+	// One key per attempt, so a later rebuild keeps the lines an earlier payment paid for.
+	private const LINES_META = '_monei_agent_lines_';
 
 	private const CREATE_WINDOW = 40;
 	// MONEI opens a new attempt only after its final payment lookup at this age found no payment.
@@ -350,7 +354,34 @@ class AgentOrder {
 			$order->add_item( $item );
 		}
 		$order->calculate_totals();
+		$order->update_meta_data( self::LINES_META . $request['attempt'], self::fingerprint_lines( $order ) );
 		$order->save();
+	}
+
+	/**
+	 * Whether the order still holds the lines the attempt was created for. An attempt with no stored lines never matches.
+	 */
+	public static function matches_attempt_lines( WC_Order $order, int $attempt ): bool {
+		$stored = (string) $order->get_meta( self::LINES_META . $attempt, true );
+		return '' !== $stored && hash_equals( $stored, self::fingerprint_lines( $order ) );
+	}
+
+	/**
+	 * Every part is a string: WooCommerce gives ints in memory and strings after a database load.
+	 */
+	private static function fingerprint_lines( WC_Order $order ): string {
+		$parts = array();
+		foreach ( $order->get_items() as $item ) {
+			/** @var WC_Order_Item_Product $item */
+			$parts[] = 'item:' . (string) ( $item->get_variation_id() ?: $item->get_product_id() ) . ':' . (string) $item->get_quantity();
+		}
+		// The label tells apart two options of one method at one price.
+		foreach ( $order->get_items( 'shipping' ) as $item ) {
+			/** @var WC_Order_Item_Shipping $item */
+			$parts[] = 'shipping:' . wp_json_encode( array( (string) $item->get_method_id(), (string) $item->get_instance_id(), (string) $item->get_name() ) );
+		}
+		sort( $parts, SORT_STRING );
+		return hash( 'sha256', implode( "\n", $parts ) );
 	}
 
 	private function payment_request( WC_Order $order, array $request ): CreatePaymentRequest {
@@ -427,7 +458,10 @@ class AgentOrder {
 		if ( isset( $result['paymentId'], $result['orderRef'] ) ) {
 			$order = wc_get_order( (int) $result['orderRef'] );
 			if ( $order instanceof WC_Order ) {
-				$result['orderPaid'] = $order->is_paid();
+				// An order paid by hand records no succeeded payment, so any replay of it completes.
+				$is_paid_by_other    = 'SUCCEEDED' === $order->get_meta( '_payment_order_status_monei', true )
+					&& $result['paymentId'] !== $order->get_meta( '_payment_order_number_monei', true );
+				$result['orderPaid'] = $order->is_paid() && ! $is_paid_by_other;
 				$result['orderUrl']  = $order->get_checkout_order_received_url();
 			}
 		}

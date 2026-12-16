@@ -202,17 +202,20 @@ class WC_Monei_IPN {
 				}
 				return;
 			}
-			if ( (int) $attempt['attempt'] !== (int) $order->get_meta( AgentOrder::ATTEMPT_META, true ) ) {
-				if ( in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true ) ) {
-					$this->hold_agent_order(
-						$order,
-						sprintf(
-							/* translators: %s: MONEI payment ID. */
-							__( 'MONEI payment %s succeeded or was authorized for an earlier checkout attempt. Review it against the current order before fulfillment.', 'monei' ),
-							$monei_id
-						)
-					);
-				}
+			$is_earlier = (int) $attempt['attempt'] !== (int) $order->get_meta( AgentOrder::ATTEMPT_META, true );
+			if ( $is_earlier && 'AUTHORIZED' === $status ) {
+				$this->hold_agent_order(
+					$order,
+					sprintf(
+						/* translators: %s: MONEI payment ID. */
+						__( 'MONEI payment %s succeeded or was authorized for an earlier checkout attempt. Review it against the current order before fulfillment.', 'monei' ),
+						$monei_id
+					)
+				);
+				return;
+			}
+			// An earlier success goes through the checks below and pays only when its lines still match.
+			if ( $is_earlier && 'SUCCEEDED' !== $status ) {
 				return;
 			}
 			if ( AgentOrder::releases_stock( $status ) ) {
@@ -250,6 +253,17 @@ class WC_Monei_IPN {
 					sprintf(
 						/* translators: %s: MONEI payment ID. */
 						__( 'MONEI payment %s differs from the current order total or currency. Review it before fulfillment.', 'monei' ),
+						$monei_id
+					)
+				);
+				return;
+			}
+			if ( $is_earlier && ! AgentOrder::matches_attempt_lines( $order, (int) $attempt['attempt'] ) ) {
+				$this->hold_agent_order(
+					$order,
+					sprintf(
+						/* translators: %s: MONEI payment ID. */
+						__( 'MONEI payment %s succeeded for an earlier checkout attempt whose items or shipping differ from the current order. Review it before fulfillment.', 'monei' ),
 						$monei_id
 					)
 				);
