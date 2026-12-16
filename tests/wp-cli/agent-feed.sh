@@ -15,7 +15,6 @@ cleanup() {
 	wp transient delete monei_agent_feed_stale || true
 	rm -rf "$work"
 }
-trap cleanup EXIT
 
 for option in monei_agent_enabled monei_agent_registration_test; do
 	if wp option get "$option"; then
@@ -23,6 +22,7 @@ for option in monei_agent_enabled monei_agent_registration_test; do
 		exit 1
 	fi
 done
+trap cleanup EXIT
 wp option update monei_agent_enabled yes
 wp option update monei_agent_registration_test '{"agentShopId":"00000000-0000-4000-8000-0000000000f0","enabled":true}' --format=json
 wp transient delete monei_agent_feed || true
