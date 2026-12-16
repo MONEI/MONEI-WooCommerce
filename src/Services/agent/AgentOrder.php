@@ -366,6 +366,10 @@ class AgentOrder {
 			return array( 'error' => 'total_changed' );
 		}
 		$order_ref = (string) $order->get_id();
+		// A blocked attempt is never closed, so its late retry keeps the row instead of recording a create it did not send.
+		if ( $record && ( $this->clock )() >= $request['submitBefore'] ) {
+			return self::refusal( 'unknown', $order_ref );
+		}
 		try {
 			// WooCommerce upserts the new product holds but leaves rows for removed products.
 			if ( $order_id ) {
