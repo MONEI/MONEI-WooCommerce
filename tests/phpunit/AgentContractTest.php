@@ -534,24 +534,149 @@ class AgentContractTest extends TestCase {
 		$this->assertCount( 1, $this->create );
 	}
 
-	/** @dataProvider successful_callback_statuses */
-	public function test_a_successful_callback_for_old_lines_holds_the_order_for_review( string $status ): void {
+	public function test_an_earlier_attempts_success_for_the_same_lines_pays_the_order_and_its_replay_completes(): void {
 		$prior = $this->answer();
 		$this->answer( array( 'attempt' => 2 ) );
-		$this->ipn( $prior, 1, $status );
+		$this->ipn( $prior, 1, 'SUCCEEDED' );
+		$order = wc_get_order( $prior['orderRef'] );
+		$this->assertSame( 'processing', $order->get_status() );
+		$this->assertSame(
+			array(
+				'paymentId' => $prior['paymentId'],
+				'amount'    => 1000,
+				'currency'  => 'EUR',
+				'orderRef'  => $prior['orderRef'],
+				'orderPaid' => true,
+				'orderUrl'  => $prior['orderUrl'],
+			),
+			$this->answer()
+		);
+	}
+
+	public function test_an_earlier_attempts_authorization_holds_the_order_for_review(): void {
+		$prior = $this->answer();
+		$this->answer( array( 'attempt' => 2 ) );
+		$this->ipn( $prior, 1, 'AUTHORIZED' );
 		$order = wc_get_order( $prior['orderRef'] );
 		$this->assertSame( 'on-hold', $order->get_status() );
+		$this->assertSame( 'yes', $order->get_meta( AgentOrder::REVIEW_META, true ) );
 		$this->assertSame( '', $order->get_meta( '_payment_order_number_monei', true ) );
 		$this->assertStringContainsString( $prior['paymentId'], $order->notes[0] );
 	}
 
-	public function successful_callback_statuses(): array {
-		return array( array( 'SUCCEEDED' ), array( 'AUTHORIZED' ) );
+	public function test_an_earlier_attempt_with_no_stored_lines_holds_the_order(): void {
+		$prior = $this->answer();
+		$this->answer( array( 'attempt' => 2 ) );
+		$order = wc_get_order( $prior['orderRef'] );
+		// Both attempts as 7.6.0 rebuilt them: no lines stored.
+		$order->update_meta_data( '_monei_agent_lines_1', '' );
+		$order->update_meta_data( '_monei_agent_lines_2', '' );
+		$this->ipn( $prior, 1, 'SUCCEEDED' );
+		$this->assertSame( 'on-hold', $order->get_status() );
+		$this->assertFalse( $order->is_paid() );
+	}
+
+	public function test_a_late_failure_of_an_earlier_attempt_leaves_the_current_attempts_order_and_stock(): void {
+		$prior = $this->answer();
+		$this->answer( array( 'attempt' => 2 ) );
+		$order = wc_get_order( $prior['orderRef'] );
+		$this->ipn( $prior, 1, 'FAILED' );
+		$this->assertSame( 'pending', $order->get_status() );
+		$this->assertSame( array( 42 => 1 ), WC_Order::$stock_holds[ $order->get_id() ] );
+		$this->assertSame( '', $order->get_meta( '_payment_order_number_monei', true ) );
+	}
+
+	/** @dataProvider earlier_attempt_mismatches */
+	public function test_an_earlier_attempts_success_for_other_lines_holds_the_order_and_its_replay_stays_unpaid( string $first_shipping, array $next ): void {
+		new WC_Product( 42, array( 'shipping' => true ) );
+		new WC_Product( 43, array( 'shipping' => true ) );
+		$rates = array(
+			new WC_Shipping_Rate( 'flat_rate:1' ),
+			new WC_Shipping_Rate( 'flat_rate:2', 'Standard delivery', 5.00, array( 1 => 1.05 ), 'flat_rate', 2 ),
+			new WC_Shipping_Rate( 'table_rate:3:1', 'Standard', 5.00, array( 1 => 1.05 ), 'table_rate', 3 ),
+			new WC_Shipping_Rate( 'table_rate:3:2', 'Express', 5.00, array( 1 => 1.05 ), 'table_rate', 3 ),
+		);
+		foreach ( $rates as $rate ) {
+			WC_Order::$shipping_rates[ $rate->get_id() ] = $rate;
+		}
+		$delivery = array( 'shippingAddress' => array( 'address_country' => 'ES' ), 'expectedTotal' => 1605 );
+		$prior    = $this->answer( array( 'selectedShipping' => $first_shipping ) + $delivery );
+		$this->answer( $next + array( 'attempt' => 2, 'selectedShipping' => $first_shipping ) + $delivery );
+		$this->ipn( $prior, 1, 'SUCCEEDED' );
+		$order = wc_get_order( $prior['orderRef'] );
+		$this->assertSame( 'on-hold', $order->get_status() );
+		$this->assertStringContainsString( $prior['paymentId'], $order->notes[0] );
+		$replay = $this->answer( array( 'selectedShipping' => $first_shipping ) + $delivery );
+		$this->assertSame( $prior['paymentId'], $replay['paymentId'] );
+		$this->assertFalse( $replay['orderPaid'] );
+	}
+
+	/** Every row but the first keeps attempt 1's total, so only the lines check can hold it. */
+	public function earlier_attempt_mismatches(): array {
+		return array(
+			'a different amount'                    => array( 'flat_rate:1', array( 'lines' => array( array( 'id' => '42', 'quantity' => 2 ) ), 'expectedTotal' => 2605 ) ),
+			'other lines at the same total'         => array( 'flat_rate:1', array( 'lines' => array( array( 'id' => '43', 'quantity' => 1 ) ) ) ),
+			'another flat rate at the same cost'    => array( 'flat_rate:1', array( 'selectedShipping' => 'flat_rate:2' ) ),
+			'one method instance, another label'    => array( 'table_rate:3:1', array( 'selectedShipping' => 'table_rate:3:2' ) ),
+		);
+	}
+
+	/** @dataProvider orders_closed_to_payment */
+	public function test_an_earlier_attempts_success_on_a_cancelled_or_held_order_adds_a_note_and_does_not_pay( string $status ): void {
+		$prior = $this->answer();
+		$this->answer( array( 'attempt' => 2 ) );
+		$order = wc_get_order( $prior['orderRef'] );
+		if ( 'on-hold' === $status ) {
+			$order->update_meta_data( AgentOrder::REVIEW_META, 'yes' );
+		}
+		$order->update_status( $status );
+		$this->ipn( $prior, 1, 'SUCCEEDED' );
+		$this->assertSame( $status, $order->get_status() );
+		$this->assertSame( '', $order->get_meta( '_payment_order_number_monei', true ) );
+		$this->assertCount( 1, $order->notes );
+		$this->assertStringContainsString( $prior['paymentId'], $order->notes[0] );
+	}
+
+	public function orders_closed_to_payment(): array {
+		return array(
+			'cancelled by the merchant' => array( 'cancelled' ),
+			'held for review'           => array( 'on-hold' ),
+		);
+	}
+
+	public function test_a_replay_answers_unpaid_when_the_order_records_another_succeeded_payment(): void {
+		$prior   = $this->answer();
+		$current = $this->answer( array( 'attempt' => 2 ) );
+		$this->ipn( $prior, 1, 'SUCCEEDED' );
+		$replay = $this->answer( array( 'attempt' => 2 ) );
+		$this->assertSame( $current['paymentId'], $replay['paymentId'] );
+		$this->assertFalse( $replay['orderPaid'] );
+	}
+
+	public function test_a_replay_answers_paid_when_the_merchant_paid_the_order_by_hand(): void {
+		$prior = $this->answer();
+		$this->ipn( $prior, 1, 'FAILED' );
+		$current = $this->answer( array( 'attempt' => 2 ) );
+		$order   = wc_get_order( $prior['orderRef'] );
+		$this->assertSame( $prior['paymentId'], $order->get_meta( '_payment_order_number_monei', true ) );
+		$order->payment_complete();
+		$replay = $this->answer( array( 'attempt' => 2 ) );
+		$this->assertSame( $current['paymentId'], $replay['paymentId'] );
+		$this->assertTrue( $replay['orderPaid'] );
+	}
+
+	public function test_a_payment_whose_amount_differs_from_its_attempt_does_not_pay_the_order(): void {
+		$payment = $this->answer();
+		$this->ipn( array( 'amount' => 999 ) + $payment, 1, 'SUCCEEDED' );
+		$order = wc_get_order( $payment['orderRef'] );
+		$this->assertSame( 'pending', $order->get_status() );
+		$this->assertSame( '', $order->get_meta( '_payment_order_number_monei', true ) );
 	}
 
 	public function test_a_review_hold_survives_rebuild_requests_and_later_current_payment_success(): void {
 		$prior = $this->answer();
-		$current = $this->answer( array( 'attempt' => 2 ) );
+		new WC_Product( 43 );
+		$current = $this->answer( array( 'attempt' => 2, 'lines' => array( array( 'id' => '43', 'quantity' => 1 ) ) ) );
 		$this->payment_states[ $current['paymentId'] ] = array( 'status' => 'FAILED' );
 		$this->ipn( $prior, 1, 'SUCCEEDED' );
 		$this->assertSame( 'pending_processing', $this->answer( array( 'attempt' => 3 ) )['error'] );

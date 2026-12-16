@@ -188,19 +188,34 @@ namespace {
 		public function get_variation_id() { return $this->product->is_type( 'variation' ) ? $this->product->get_id() : 0; }
 	}
 
+	/** The argument order of WooCommerce's own constructor. */
 	class WC_Shipping_Rate {
-		public function get_id() { return 'flat_rate:1'; }
-		public function get_label() { return 'Standard delivery'; }
-		public function get_cost() { return 5.00; }
-		public function get_taxes() { return array( 1 => 1.05 ); }
+		public function __construct(
+			private string $id = 'flat_rate:1',
+			private string $label = 'Standard delivery',
+			private float $cost = 5.00,
+			private array $taxes = array( 1 => 1.05 ),
+			private string $method_id = 'flat_rate',
+			private int $instance_id = 1
+		) {}
+		public function get_id() { return $this->id; }
+		public function get_label() { return $this->label; }
+		public function get_cost() { return $this->cost; }
+		public function get_taxes() { return $this->taxes; }
+		public function get_method_id() { return $this->method_id; }
+		public function get_instance_id() { return $this->instance_id; }
 	}
 
+	/** Like WooCommerce, the item keeps the rate's method, instance and label (as its name). */
 	class WC_Order_Item_Shipping {
 		private WC_Shipping_Rate $rate;
 
 		public function set_shipping_rate( $rate ) { $this->rate = $rate; }
 		public function get_total() { return $this->rate->get_cost(); }
 		public function get_total_tax() { return array_sum( $this->rate->get_taxes() ); }
+		public function get_method_id() { return $this->rate->get_method_id(); }
+		public function get_instance_id() { return $this->rate->get_instance_id(); }
+		public function get_name() { return $this->rate->get_label(); }
 	}
 
 	class WC_Cart {
