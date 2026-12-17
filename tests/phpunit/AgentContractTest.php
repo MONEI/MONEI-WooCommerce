@@ -406,7 +406,7 @@ class AgentContractTest extends TestCase {
 	}
 
 	/** @dataProvider attempts_with_no_payment */
-	public function test_an_attempt_with_no_payment_cannot_hide_the_payment_before_it( $outcome, int $wait ): void {
+	public function test_an_attempt_with_no_payment_cannot_hide_the_payment_before_it( ApiException $outcome, int $wait ): void {
 		$open = $this->answer();
 		$this->outcomes[] = $outcome;
 		$this->answer( array( 'attempt' => 2 ) );
