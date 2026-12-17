@@ -322,8 +322,8 @@ class AgentOrder {
 			$prior   = (int) $latest['attempt'] === $attempt ? $this->attempts->latest( $checkout, $attempt ) : $latest;
 			$blocked = false;
 			// A blocked attempt was refused for a payment the shop has no record of, so it never closes.
-			// An attempt that sent no create says nothing about the payments before it.
-			while ( $prior && ( 'blocked' === $prior['state'] || self::is_not_sent( $prior ) ) ) {
+			// An attempt with no payment says nothing about the payments before it.
+			while ( $prior && ( 'blocked' === $prior['state'] || $this->has_no_payment( $prior ) ) ) {
 				$blocked = $blocked || 'blocked' === $prior['state'];
 				$prior   = $this->attempts->latest( $checkout, (int) $prior['attempt'] );
 			}
@@ -421,14 +421,9 @@ class AgentOrder {
 	}
 
 	private function earlier_payment_refusal( WC_Order $order, array $prior ): ?string {
-		$result = json_decode( (string) $prior['result'], true );
-		if ( in_array( $prior['state'], array( 'creating', 'unknown' ), true ) ) {
-			return ( $this->clock )() >= (int) $prior['started_at'] + self::CLOSE_AFTER ? null : 'pending_processing';
-		}
-
-		$id = $result['paymentId'] ?? null;
-		if ( ! $id ) {
-			return 'create_failed' === ( $result['error'] ?? null ) ? null : 'pending_processing';
+		$id = json_decode( (string) $prior['result'], true )['paymentId'] ?? null;
+		if ( ! $id || in_array( $prior['state'], array( 'creating', 'unknown' ), true ) ) {
+			return 'pending_processing';
 		}
 
 		try {
@@ -451,8 +446,16 @@ class AgentOrder {
 		return 'pending_processing';
 	}
 
-	private static function is_not_sent( array $record ): bool {
-		return ! empty( json_decode( (string) $record['result'], true )[ self::NOT_SENT ] );
+	/**
+	 * Contract "Closed attempt": the attempt sent no create, its create got `create_failed`, or it has no known
+	 * payment past the cutoff.
+	 */
+	private function has_no_payment( array $record ): bool {
+		$result = json_decode( (string) $record['result'], true );
+		if ( in_array( $record['state'], array( 'creating', 'unknown' ), true ) ) {
+			return ! empty( $result[ self::NOT_SENT ] ) || ( $this->clock )() >= (int) $record['started_at'] + self::CLOSE_AFTER;
+		}
+		return empty( $result['paymentId'] ) && 'create_failed' === ( $result['error'] ?? null );
 	}
 
 	private function new_order( array $request, string $order_key ): WC_Order {
