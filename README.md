@@ -4,7 +4,7 @@ Tags: woocommerce, credit card, payment gateway, payments, ecommerce
 Contributors: monei, furi3r
 Requires at least: 5.3
 Tested up to: 7.2
-Stable tag: 7.6.2
+Stable tag: 7.7.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -113,6 +113,11 @@ Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends wit
 
 ## Changelog
 
+### v7.7.0 - 2026-12-21
+
+-   feat: WebMCP checkout tools for browser agents (classic and Blocks) (#156) ([5b2570e](https://github.com/MONEI/MONEI-WooCommerce/commit/5b2570e)), closes [#156](https://github.com/MONEI/MONEI-WooCommerce/issues/156)
+-   docs: CLAUDE.md names monei.js v3 (#155) ([cb04b0c](https://github.com/MONEI/MONEI-WooCommerce/commit/cb04b0c)), closes [#155](https://github.com/MONEI/MONEI-WooCommerce/issues/155)
+
 ### v7.6.2 - 2026-12-21
 
 -   fix(agent): late disable of the other mode, PAID_OUT after a lost SUCCEEDED (#153) ([add7b7b](https://github.com/MONEI/MONEI-WooCommerce/commit/add7b7b)), closes [#153](https://github.com/MONEI/MONEI-WooCommerce/issues/153)
@@ -197,9 +202,3 @@ Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends wit
 ### v7.4.2 - 2026-11-07
 
 -   fix: checkout page express fills a full billing address and uses the wallet's shipping pick (#138) ([81fd4a5](https://github.com/MONEI/MONEI-WooCommerce/commit/81fd4a5)), closes [#138](https://github.com/MONEI/MONEI-WooCommerce/issues/138)
-
-### v7.4.1 - 2026-11-07
-
--   fix: give express orders a full billing address when PayPal returns only a country (#136) ([c740681](https://github.com/MONEI/MONEI-WooCommerce/commit/c740681)), closes [#136](https://github.com/MONEI/MONEI-WooCommerce/issues/136)
--   chore(release): regenerate the readme in the release commit so WordPress.org gets the new changelog ([982bde6](https://github.com/MONEI/MONEI-WooCommerce/commit/982bde6)), closes [#137](https://github.com/MONEI/MONEI-WooCommerce/issues/137)
--   docs: regenerate readme changelog for 7.4.0 ([11d5727](https://github.com/MONEI/MONEI-WooCommerce/commit/11d5727))

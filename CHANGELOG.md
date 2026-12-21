@@ -1,5 +1,10 @@
 # Changelog
 
+## 7.7.0 (2026-12-21)
+
+-   feat: WebMCP checkout tools for browser agents (classic and Blocks) (#156) ([5b2570e](https://github.com/MONEI/MONEI-WooCommerce/commit/5b2570e)), closes [#156](https://github.com/MONEI/MONEI-WooCommerce/issues/156)
+-   docs: CLAUDE.md names monei.js v3 (#155) ([cb04b0c](https://github.com/MONEI/MONEI-WooCommerce/commit/cb04b0c)), closes [#155](https://github.com/MONEI/MONEI-WooCommerce/issues/155)
+
 ## <small>7.6.2 (2026-12-21)</small>
 
 -   fix(agent): late disable of the other mode, PAID_OUT after a lost SUCCEEDED (#153) ([add7b7b](https://github.com/MONEI/MONEI-WooCommerce/commit/add7b7b)), closes [#153](https://github.com/MONEI/MONEI-WooCommerce/issues/153)
