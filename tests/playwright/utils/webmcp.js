@@ -33,6 +33,7 @@ const OPTIONS = [
 	'woocommerce_price_num_decimals',
 	'woocommerce_enable_guest_checkout',
 	'woocommerce_bacs_settings',
+	'woocommerce_checkout_page_id',
 	'monei_apikey_mode',
 	'monei_test_apikey',
 	'monei_test_accountid',
@@ -96,10 +97,14 @@ const EMBEDDED_GATEWAYS = {
  * `store`: the key the store already has (the E2E seed puts the
  * `MONEI_TEST_API_KEY` account there), for scenarios that open the MONEI
  * payment page.
- * @param {{key: 'fake'|'store'}} options - Which MONEI key the store uses
- * @return {{saved: Object, productId: string}} What restoreStore needs
+ *
+ * Checkout `blocks` (default): the store's own checkout page. `classic`: a new
+ * page with `[woocommerce_checkout]` becomes the store checkout; the gateways
+ * load their classic scripts only on that page.
+ * @param {{key: 'fake'|'store', checkout: 'blocks'|'classic'}} options - Which MONEI key and checkout
+ * @return {{saved: Object, productId: string, classicPageId: ?string}} What restoreStore needs
  */
-const seedStore = ( { key = 'fake' } = {} ) => {
+const seedStore = ( { key = 'fake', checkout = 'blocks' } = {} ) => {
 	const saved = readOptions( OPTIONS );
 	// A fake left by an interrupted run is not the store's own key.
 	[ 'monei_test_accountid', 'monei_live_accountid' ].forEach( ( name ) => {
@@ -111,9 +116,17 @@ const seedStore = ( { key = 'fake' } = {} ) => {
 		}
 	} );
 
+	let classicPageId = null;
 	try {
-		return { saved, productId: writeStore( { key } ) };
+		const productId = writeStore( { key } );
+		if ( checkout === 'classic' ) {
+			classicPageId = addClassicCheckoutPage();
+		}
+		return { saved, productId, classicPageId };
 	} catch ( error ) {
+		if ( classicPageId ) {
+			wpCli( [ 'post', 'delete', classicPageId, '--force' ] );
+		}
 		// No half-seeded store with a fake key in it.
 		writeOptions( saved );
 		throw error;
@@ -156,6 +169,22 @@ const writeStore = ( { key } ) => {
 };
 
 /**
+ * Add a page with `[woocommerce_checkout]` and make it the store checkout.
+ * seedStore saved the previous checkout page id; restoreStore puts it back.
+ * @return {string} Page id
+ */
+const addClassicCheckoutPage = () =>
+	wpCli( [
+		'eval',
+		`$id = wp_insert_post( array(
+			'post_title' => 'WebMCP classic checkout', 'post_status' => 'publish',
+			'post_type' => 'page', 'post_content' => '[woocommerce_checkout]',
+		) );
+		update_option( 'woocommerce_checkout_page_id', $id );
+		echo $id;`,
+	] );
+
+/**
  * A fake key in both modes on one account, and that account's cached payment
  * methods. With the cached answer the gateways never call MONEI.
  */
@@ -194,7 +223,10 @@ const restoreStore = ( state ) => {
 		`$key = 'payment_methods_' . md5( '${ ACCOUNT_ID }' );
 		delete_transient( $key );
 		delete_transient( $key . '_last_ok' );
-		wp_delete_post( ${ Number( state.productId ) }, true );`,
+		wp_delete_post( ${ Number( state.productId ) }, true );
+		if ( ${ Number( state.classicPageId ) } ) {
+			wp_delete_post( ${ Number( state.classicPageId ) }, true );
+		}`,
 	] );
 	writeOptions( state.saved );
 };
