@@ -29,16 +29,21 @@ class CallbackVerifier {
 	private const WINDOW      = 60;
 	/** The statuses MONEI sends callbacks for (payments-service handleCallback.ts). */
 	private const PROCESSED = array( 'AUTHORIZED', 'SUCCEEDED', 'CANCELED', 'FAILED', 'PAID_OUT' );
-	/** The statuses a fetched payment may move to from the stored one; '' is no stored payment. */
+	/**
+	 * The statuses a fetched payment may move to from the stored one; '' is no stored payment. PAID_OUT counts as
+	 * SUCCEEDED: its SUCCEEDED callback can be lost.
+	 */
 	private const FORWARD = array(
-		''           => array( 'AUTHORIZED', 'SUCCEEDED', 'FAILED', 'CANCELED' ),
-		'PENDING'    => array( 'AUTHORIZED', 'SUCCEEDED', 'FAILED', 'CANCELED' ),
-		'FAILED'     => array( 'AUTHORIZED', 'SUCCEEDED', 'CANCELED' ),
-		'CANCELED'   => array( 'AUTHORIZED', 'SUCCEEDED', 'FAILED' ),
-		'EXPIRED'    => array( 'AUTHORIZED', 'SUCCEEDED', 'FAILED', 'CANCELED' ),
-		'AUTHORIZED' => array( 'SUCCEEDED', 'CANCELED' ),
+		''           => array( 'AUTHORIZED', 'SUCCEEDED', 'PAID_OUT', 'FAILED', 'CANCELED' ),
+		'PENDING'    => array( 'AUTHORIZED', 'SUCCEEDED', 'PAID_OUT', 'FAILED', 'CANCELED' ),
+		'FAILED'     => array( 'AUTHORIZED', 'SUCCEEDED', 'PAID_OUT', 'CANCELED' ),
+		'CANCELED'   => array( 'AUTHORIZED', 'SUCCEEDED', 'PAID_OUT', 'FAILED' ),
+		'EXPIRED'    => array( 'AUTHORIZED', 'SUCCEEDED', 'PAID_OUT', 'FAILED', 'CANCELED' ),
+		'AUTHORIZED' => array( 'SUCCEEDED', 'PAID_OUT', 'CANCELED' ),
 		'SUCCEEDED'  => array( 'PAID_OUT' ),
 	);
+	/** The stored statuses of a payment whose success the order already recorded. */
+	private const RECORDED_SUCCESS = array( 'SUCCEEDED', 'PAID_OUT', 'REFUNDED', 'PARTIALLY_REFUNDED' );
 
 	private OptionStore $options;
 	/** @var callable(): int */
@@ -53,6 +58,14 @@ class CallbackVerifier {
 		$this->clock      = $clock;
 		$this->find_order = $find_order;
 		$this->fetch      = $fetch;
+	}
+
+	/**
+	 * PAID_OUT follows SUCCEEDED, and is the only success callback when that one was lost. The PAID_OUT of a payment
+	 * whose success the order recorded settles nothing: the merchant may have cancelled or refunded the order since.
+	 */
+	public static function is_lost_success( string $status, string $id, string $stored_id, string $stored_status ): bool {
+		return 'PAID_OUT' === $status && ( $id !== $stored_id || ! in_array( $stored_status, self::RECORDED_SUCCESS, true ) );
 	}
 
 	public function any_mode_connected(): bool {

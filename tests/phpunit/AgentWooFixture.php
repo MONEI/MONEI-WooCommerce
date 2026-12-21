@@ -43,6 +43,7 @@ namespace {
 		private string $currency = 'EUR';
 		private string $payment_method = '';
 		private string $transaction_id = '';
+		private ?int $date_paid = null;
 		private int $customer_id = 123;
 		private bool $has_tax_items = false;
 
@@ -64,8 +65,15 @@ namespace {
 		public function get_prices_include_tax() { return false; }
 		public function set_currency( $value ) { $this->currency = $value; }
 		public function get_currency() { return $this->currency; }
-		public function set_status( $status ) { $this->status = $status; }
+		// As WooCommerce: the first paid status sets the paid date, and no later status clears it.
+		public function set_status( $status ) {
+			$this->status = $status;
+			if ( null === $this->date_paid && $this->is_paid() ) {
+				$this->date_paid = time();
+			}
+		}
 		public function get_status() { return $this->status; }
+		public function get_date_paid() { return $this->date_paid; }
 		public function update_status( $status, $message = '' ) { $this->set_status( $status ); }
 		public function is_paid() { return in_array( $this->status, array( 'processing', 'completed' ), true ); }
 		// As WooCommerce: a paid order keeps its status and transaction ID, and an empty ID is not stored.

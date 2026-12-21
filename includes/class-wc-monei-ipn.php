@@ -185,6 +185,15 @@ class WC_Monei_IPN {
 			return;
 		}
 
+		// Read before the meta below records this payment. A payout never pays an order that was paid before: the
+		// merchant may have cancelled or refunded it, and a callback of another payment may have replaced the meta.
+		$is_lost_success = ! $order->is_paid() && ! $order->get_date_paid() && CallbackVerifier::is_lost_success(
+			$status,
+			(string) $monei_id,
+			(string) $order->get_meta( '_payment_order_number_monei', true ),
+			(string) $order->get_meta( '_payment_order_status_monei', true )
+		);
+
 		/** Saving related information into order meta. */
 		$order->update_meta_data( '_payment_order_number_monei', $monei_id );
 		$order->update_meta_data( '_payment_order_status_monei', $status );
@@ -261,7 +270,7 @@ class WC_Monei_IPN {
 			return;
 		}
 
-		if ( 'SUCCEEDED' === $status ) {
+		if ( 'SUCCEEDED' === $status || $is_lost_success ) {
 			if ( ! $is_agent && $this->hold_on_amount_mismatch( $order, $amount ) ) {
 				return;
 			}
