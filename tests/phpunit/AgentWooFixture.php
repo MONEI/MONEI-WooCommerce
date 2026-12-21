@@ -42,6 +42,7 @@ namespace {
 		private float $total = 0;
 		private string $currency = 'EUR';
 		private string $payment_method = '';
+		private string $transaction_id = '';
 		private int $customer_id = 123;
 		private bool $has_tax_items = false;
 
@@ -67,9 +68,11 @@ namespace {
 		public function get_status() { return $this->status; }
 		public function update_status( $status, $message = '' ) { $this->set_status( $status ); }
 		public function is_paid() { return in_array( $this->status, array( 'processing', 'completed' ), true ); }
-		public function payment_complete() {
+		public function payment_complete( $transaction_id = '' ) {
+			$this->transaction_id = (string) $transaction_id;
 			$this->set_status( 'processing' );
 		}
+		public function get_transaction_id() { return $this->transaction_id; }
 		public function add_order_note( $note ) { $this->notes[] = $note; }
 		public function set_address( $value, $type ) { $this->addresses[ $type ] = $value; }
 		public function get_address( $type ) { return $this->addresses[ $type ]; }
