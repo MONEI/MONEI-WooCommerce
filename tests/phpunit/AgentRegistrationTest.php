@@ -248,6 +248,7 @@ class AgentRegistrationTest extends TestCase {
 			$this->response( 200 ),
 			$this->response( 503 ),
 			$this->response( 200, true ),
+			$this->response( 200, true ),
 		);
 		$this->registration->set_enabled( true );
 		$this->registration->after_switch( 'live' );
@@ -259,6 +260,96 @@ class AgentRegistrationTest extends TestCase {
 		$this->assertArrayNotHasKey( 'pending', $this->registration->state( 'live' ) );
 		$this->assertSame( self::SHOP, $this->registration->state( 'live' )['agentShopId'] );
 		$this->assertCount( 5, $this->requests );
+
+		// Bug: the dropped 503 disable may have reached MONEI, yet live reads registered and the switch sends nothing.
+		$this->options->set( 'monei_apikey_mode', 'live' );
+		$this->registration->set_enabled( true );
+		$this->assertCount( 6, $this->requests );
+		$this->assert_put( 5, 'mk_live', true );
+		$this->assertTrue( $this->registration->is_registered( 'live' ) );
+	}
+
+	/**
+	 * Bug: the live disable answers after the toggle came back on in test mode, so live reads registered while MONEI
+	 * has it off, and the switch to live sends nothing.
+	 */
+	public function test_a_late_disable_of_the_other_mode_is_registered_again_on_the_switch(): void {
+		$this->responses = array(
+			$this->response( 200, true ),
+			$this->response( 200, true ),
+			$this->response( 200 ),
+			function () {
+				$this->registration->set_enabled( true );
+				return $this->response( 200 );
+			},
+			$this->response( 200, true ),
+			$this->response( 200, true ),
+		);
+		$this->registration->set_enabled( true );
+		$this->registration->after_switch( 'live' );
+		$this->registration->set_enabled( false );
+		$this->assertCount( 5, $this->requests );
+
+		$this->options->set( 'monei_apikey_mode', 'live' );
+		$this->registration->set_enabled( true );
+		$this->assertCount( 6, $this->requests );
+		$this->assert_put( 5, 'mk_live', true );
+		$this->assertTrue( $this->registration->is_registered( 'live' ) );
+	}
+
+	/**
+	 * Bug: the live disable answers after a reconnect registered live with a new key, so MONEI has live off while
+	 * the shop reads it registered, and the switch to live sends nothing.
+	 */
+	public function test_a_late_disable_of_the_other_mode_also_marks_its_newer_registration(): void {
+		$this->late_disable_after_live_reconnect( array( $this->response( 200, true ) ) );
+
+		$this->options->set( 'monei_apikey_mode', 'live' );
+		$this->registration->set_enabled( true );
+		$this->assertCount( 7, $this->requests );
+		$this->assert_put( 6, 'mk_live_new', true );
+		$this->assertTrue( $this->registration->is_registered( 'live' ) );
+	}
+
+	/**
+	 * Bug: the newer live registration may have reached MONEI after the late disable, yet the mark reads it
+	 * unregistered, so turning sales off sends no disable for live and its AgentShop stays on.
+	 */
+	public function test_turning_sales_off_still_disables_a_mode_marked_by_a_late_disable(): void {
+		$this->late_disable_after_live_reconnect( array( $this->response( 200 ), $this->response( 200 ) ) );
+
+		$this->registration->set_enabled( false );
+		$this->assertCount( 8, $this->requests );
+		$this->assert_put( 6, 'mk_test', false );
+		$this->assert_put( 7, 'mk_live_new', false );
+	}
+
+	/**
+	 * Test and live registered, then the toggle goes off. While the live disable is in flight, the toggle comes
+	 * back on and a reconnect registers live with a new key; then the disable answers 200.
+	 */
+	private function late_disable_after_live_reconnect( array $next ): void {
+		$this->responses = array_merge(
+			array(
+				$this->response( 200, true ),
+				$this->response( 200, true ),
+				$this->response( 200 ),
+				function () {
+					$this->registration->set_enabled( true );
+					$this->options->set( 'monei_live_apikey', 'mk_live_new' );
+					$this->registration->after_switch( 'live' );
+					return $this->response( 200 );
+				},
+				$this->response( 200, true ),
+				$this->response( 200, true ),
+			),
+			$next
+		);
+		$this->registration->set_enabled( true );
+		$this->registration->after_switch( 'live' );
+		$this->registration->set_enabled( false );
+		$this->assertCount( 6, $this->requests );
+		$this->assert_put( 5, 'mk_live_new', true );
 	}
 
 	public function test_rate_limiting_does_not_permanently_stop_registration(): void {

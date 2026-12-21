@@ -253,8 +253,9 @@ class AgentRegistration {
 				$state = $this->state( $mode );
 				if ( $enabled !== $this->is_enabled() ) {
 					if ( ! $enabled && false === ( $state['pending'] ?? null ) ) {
+						// The failed disable may have reached MONEI: register the mode again when the shop uses it.
 						unset( $state['pending'], $state['httpStatus'] );
-						$this->options->set( $name, $state, false );
+						$this->options->set( $name, array( 'enabled' => false ) + $state, false );
 					}
 					return null;
 				}
@@ -301,14 +302,37 @@ class AgentRegistration {
 		}
 		$publication = $this->with_mode_lock(
 			$mode,
-			function () use ( $mode, $name, $key_option, $generation, $key, $enabled, $state ) {
-				$current     = $this->state( $mode );
-				$wanted      = $this->is_enabled();
-				$key_changed = $key !== $this->options->get( $key_option, '' );
-				if ( ( $current['generation'] ?? null ) !== $generation || $enabled !== $wanted || $key_changed ) {
+			function () use ( $mode, $name, $key_option, $generation, $key, $enabled, $state, $possibly_applied ) {
+				$current        = $this->state( $mode );
+				$wanted         = $this->is_enabled();
+				$key_changed    = $key !== $this->options->get( $key_option, '' );
+				$own_generation = ( $current['generation'] ?? null ) === $generation;
+				if ( ! $own_generation || $enabled !== $wanted || $key_changed ) {
 					$needs_restore = $enabled ? $key_changed : $mode === $this->mode();
 					if ( $wanted && $needs_restore && self::retryable_status( $current['httpStatus'] ?? 0 ) ) {
 						return 'restore';
+					}
+					if ( ! $enabled && $wanted && $possibly_applied ) {
+						// A disable of another mode answered after the toggle came back on: register that mode again
+						// when the shop switches to it. The disable may also have reached MONEI after a newer
+						// registration of the mode, so that one is marked too, and an enable still in flight cannot
+						// publish over the mark.
+						$own_state = $own_generation && ! $key_changed;
+						$marked    = $own_state ? $state : $current;
+						// A newer registration's final error stays, so it is not sent again.
+						if ( $own_state || ! isset( $marked['httpStatus'] ) || self::retryable_status( $marked['httpStatus'] ) ) {
+							unset( $marked['pending'], $marked['httpStatus'], $marked['generation'] );
+							// The newer registration may also have reached MONEI after the disable.
+							$this->options->set(
+								$name,
+								array(
+									'enabled'         => false,
+									'mayBeRegistered' => true,
+								) + $marked,
+								false
+							);
+						}
+						return 'superseded';
 					}
 					return $wanted && ! in_array( $current['httpStatus'] ?? null, array( 401, 403 ), true ) ? 'superseded' : 'retired';
 				}
