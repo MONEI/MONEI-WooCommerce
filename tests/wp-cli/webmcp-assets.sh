@@ -11,27 +11,12 @@
 # Run: tests/wp-cli/webmcp-assets.sh [base URL, default http://localhost:8889]
 set -euo pipefail
 
-base="${1:-http://localhost:8889}"
-if [[ ! "$base" =~ ^http://[^/]+/?$ ]]; then
-	echo "webmcp assets: the base URL must be http://host[:port], not $base" >&2
-	exit 1
-fi
-base="${base%/}"
-work="$(mktemp -d)"
-jar="$work/cookies"
-# After `--`, so wp-env's own option parser leaves flags like `--format=json` to WP-CLI.
-wp() {
-	local status=0
-	pnpm exec wp-env run tests-cli wp -- "$@" 2> "$work/wp-error" | tr -d '\r' || status=$?
-	if [ "$status" -ne 0 ]; then
-		echo "webmcp assets: wp $1 $2 failed: $(grep -v '^[ℹ✔]' "$work/wp-error" | grep . | tail -n 2 | tr '\n' ' ')" >&2
-	fi
-	return "$status"
-}
-# wp-env prints a blank line before the output.
-wp_id() { wp "$@" | tr -d '[:space:]'; }
+test_name='webmcp assets'
 # A fixed id: the cached payment methods are keyed by the account id.
 account_id='00000000-0000-4000-8000-00000000wmcp'
+# shellcheck source=tests/wp-cli/webmcp-common.sh
+source "$(dirname "$0")/webmcp-common.sh"
+jar="$work/cookies"
 gateways=(monei monei_bizum monei_paypal monei_mbway monei_multibanco monei_apple_google)
 owned=(monei_test_apikey monei_test_accountid monei_webmcp_enabled)
 for gateway in "${gateways[@]}"; do
@@ -43,21 +28,7 @@ saved=""
 product_id=""
 user_id=""
 order_id=""
-htaccess=""
 
-install="$(pnpm exec wp-env status --json 2> /dev/null | node -p 'JSON.parse(require("fs").readFileSync(0)).installPath')"
-root=""
-for dir in "$install"/tests-*/; do
-	if [ -f "$dir/wp-load.php" ]; then
-		root="${dir%/}"
-	fi
-done
-if [ -z "$root" ]; then
-	echo "webmcp assets: no tests WordPress root under $install" >&2
-	exit 1
-fi
-# php_list <names...>: a PHP array literal of the names.
-php_list() { printf "array( %s )" "$(printf "'%s', " "$@")"; }
 leftover="$(wp eval "
 	\$found = array_filter( $(php_list "${owned[@]}"), function ( \$name ) { return false !== get_option( \$name ); } );
 	if ( get_user_by( 'login', 'webmcp-buyer' ) ) {
@@ -98,52 +69,15 @@ cleanup() {
 	if [ -n "$user_id" ]; then
 		wp user delete "$user_id" --yes > /dev/null || true
 	fi
-	if [ -n "$htaccess" ]; then
-		rm -f "$htaccess"
-	fi
-	rm -rf "$work"
+	cleanup_common
 }
 trap cleanup EXIT
 
-if [ ! -e "$root/.htaccess" ]; then
-	htaccess="$root/.htaccess"
-	cat > "$htaccess" << 'EOF'
-# BEGIN WordPress
-<IfModule mod_rewrite.c>
-RewriteEngine On
-RewriteBase /
-RewriteRule ^index\.php$ - [L]
-RewriteCond %{REQUEST_FILENAME} !-f
-RewriteCond %{REQUEST_FILENAME} !-d
-RewriteRule . /index.php [L]
-</IfModule>
-# END WordPress
-EOF
-fi
+write_htaccess
 
 wp option update woocommerce_currency EUR > /dev/null
 wp option update woocommerce_coming_soon no > /dev/null
-wp option update monei_apikey_mode test > /dev/null
-wp option update monei_test_apikey pk_test_00000000000000000000000000000000 > /dev/null
-wp option update monei_test_accountid "$account_id" > /dev/null
-# Live on the same account, so the same cached payment methods make the gateways available in live mode.
-wp option update monei_live_apikey pk_live_00000000000000000000000000000000 > /dev/null
-wp option update monei_live_accountid "$account_id" > /dev/null
-wp option delete monei_payment_methods_backoff > /dev/null || true
-# With the cached answer the gateways never call MONEI with the fake key.
-wp eval "
-	\$country = WC()->countries->get_base_country();
-	\$data    = array(
-		'paymentMethods' => array( 'card', 'bizum', 'paypal', 'mbway', 'multibanco', 'applePay', 'googlePay' ),
-		'metadata'       => array(
-			'mbway'      => array( 'countries' => array( \$country ) ),
-			'multibanco' => array( 'countries' => array( \$country ) ),
-		),
-	);
-	\$key     = 'payment_methods_' . md5( '$account_id' );
-	set_transient( \$key, \$data, DAY_IN_SECONDS );
-	set_transient( \$key . '_last_ok', \$data, DAY_IN_SECONDS );
-" > /dev/null
+seed_fake_key
 
 # settings <json>: each gateway's whole settings array, keyed by gateway id. Not `wp option update`: a read
 # filter adds keys to some gateway settings, so an unchanged value reads as changed and the update fails.

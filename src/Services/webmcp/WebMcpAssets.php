@@ -58,6 +58,114 @@ class WebMcpAssets {
 		// Before the gateway and express handlers (priority 10), so they reuse this
 		// registration of `monei` and the inline script stays on it.
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ), 5 );
+		// Inside the classic review table: `update_order_review` sends the table
+		// again after each recalculation, so the data refreshes with it. Not on
+		// `wp_enqueue_scripts`, which that AJAX request never runs.
+		add_action( 'woocommerce_review_order_after_order_total', array( $this, 'print_checkout_data' ) );
+	}
+
+	/**
+	 * Print what the classic adapter reports: the amounts the gateway charges and
+	 * the flow of each available MONEI payment method.
+	 *
+	 * @return void
+	 */
+	public function print_checkout_data() {
+		if ( ! self::is_enabled() || null === WC()->cart ) {
+			return;
+		}
+		$payment_methods = $this->list_payment_methods();
+		if ( ! $payment_methods ) {
+			return;
+		}
+
+		$cart     = WC()->cart;
+		$decimals = wc_get_price_decimals();
+		$data     = array(
+			'currency'       => get_woocommerce_currency(),
+			// As the gateway: `monei_price_format` of the total.
+			'amountTotal'    => monei_price_format( $cart->get_total( 'edit' ) ),
+			// Gross, as the lines: lines plus shipping make the total. Each part is
+			// rounded to the store decimals first, as the Store API does for Blocks.
+			'amountShipping' => self::to_monei_amount( array( $cart->get_shipping_total(), $cart->get_shipping_tax() ), $decimals ),
+			'amountTax'      => self::to_monei_amount( array( $cart->get_total_tax() ), $decimals ),
+			'lineItems'      => array(),
+			'paymentMethods' => $payment_methods,
+		);
+		foreach ( $cart->get_cart() as $item ) {
+			$data['lineItems'][] = array(
+				'name'        => html_entity_decode( $item['data']->get_name(), ENT_QUOTES | ENT_HTML5, 'UTF-8' ),
+				'quantity'    => (int) $item['quantity'],
+				'amountTotal' => self::to_monei_amount( array( $item['line_total'], $item['line_tax'] ), $decimals ),
+			);
+		}
+
+		// JSON_HEX_TAG: a product name cannot close the element.
+		printf(
+			'<script type="application/json" id="monei-checkout-tools-data">%s</script>',
+			wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON with every < and & escaped.
+		);
+	}
+
+	/**
+	 * Sum amounts as the Store API shows them (each rounded to the store
+	 * decimals), then convert the sum as the gateway does.
+	 *
+	 * @param array<int, float|string> $amounts  Amounts in major units.
+	 * @param int                      $decimals Store price decimals.
+	 *
+	 * @return int
+	 */
+	private static function to_monei_amount( array $amounts, $decimals ) {
+		$sum = 0.0;
+		foreach ( $amounts as $amount ) {
+			$sum += (float) wc_format_decimal( $amount, $decimals );
+		}
+
+		return monei_price_format( $sum );
+	}
+
+	/**
+	 * The available MONEI payment methods, each with its gateway and flow.
+	 *
+	 * @return array<int, array{method: string, flow: string, gateway: string}>
+	 */
+	private function list_payment_methods() {
+		$methods = array();
+		foreach ( WC()->payment_gateways()->get_available_payment_gateways() as $id => $gateway ) {
+			$is_redirect = 'yes' === $gateway->get_option( 'mode' );
+			switch ( $id ) {
+				case MONEI_GATEWAY_ID:
+					$methods[] = array( 'card', $is_redirect ? 'redirect' : 'embedded', $id );
+					break;
+				case MONEI_GATEWAY_ID . '_bizum':
+					$methods[] = array( 'bizum', $is_redirect ? 'redirect' : 'embedded', $id );
+					break;
+				case MONEI_GATEWAY_ID . '_paypal':
+					$methods[] = array( 'paypal', $is_redirect ? 'redirect' : 'click', $id );
+					break;
+				case MONEI_GATEWAY_ID . '_mbway':
+					$methods[] = array( 'mbway', 'redirect', $id );
+					break;
+				case MONEI_GATEWAY_ID . '_multibanco':
+					$methods[] = array( 'multibanco', 'redirect', $id );
+					break;
+				case 'monei_apple_google':
+					// One gateway, two payment methods; the first is the one reported as selected.
+					$methods[] = array( 'applePay', 'click', $id );
+					$methods[] = array( 'googlePay', 'click', $id );
+					break;
+			}
+		}
+
+		return array_map(
+			fn( $entry ) => array(
+				'method'  => $entry[0],
+				'flow'    => $entry[1],
+				'gateway' => $entry[2],
+			),
+			$methods
+		);
 	}
 
 	/**
