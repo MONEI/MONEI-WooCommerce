@@ -1,5 +1,9 @@
 # Changelog
 
+## <small>7.6.2 (2026-12-21)</small>
+
+-   fix(agent): late disable of the other mode, PAID_OUT after a lost SUCCEEDED (#153) ([add7b7b](https://github.com/MONEI/MONEI-WooCommerce/commit/add7b7b)), closes [#153](https://github.com/MONEI/MONEI-WooCommerce/issues/153)
+
 ## <small>7.6.1 (2026-12-21)</small>
 
 -   test: e2e check of agent feed price and sale_price tax basis ([696a1bd](https://github.com/MONEI/MONEI-WooCommerce/commit/696a1bd))
