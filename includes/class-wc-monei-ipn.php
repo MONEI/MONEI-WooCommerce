@@ -185,8 +185,9 @@ class WC_Monei_IPN {
 			return;
 		}
 
-		// Read before the meta below records this payment.
-		$is_lost_success = ! $order->is_paid() && CallbackVerifier::is_lost_success(
+		// Read before the meta below records this payment. A payout never pays an order that was paid before: the
+		// merchant may have cancelled or refunded it, and a callback of another payment may have replaced the meta.
+		$is_lost_success = ! $order->is_paid() && ! $order->get_date_paid() && CallbackVerifier::is_lost_success(
 			$status,
 			(string) $monei_id,
 			(string) $order->get_meta( '_payment_order_number_monei', true ),

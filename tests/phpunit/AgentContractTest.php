@@ -872,6 +872,33 @@ class AgentContractTest extends TestCase {
 		$this->assertSame( array( $status, $notes ), array( $order->get_status(), count( $order->notes ) ) );
 	}
 
+	/**
+	 * Bug: a callback of another payment replaced the meta of an order that was paid and then cancelled, so the
+	 * payout of the paying payment reads as a lost success and pays the order again.
+	 */
+	public function test_a_payout_never_pays_again_an_order_that_was_paid_before(): void {
+		$order = new WC_Order();
+		$order->set_total( 10.0 );
+		$order->save();
+		$payment = array(
+			'id'       => 'ordinary-payment',
+			'orderId'  => (string) $order->get_id(),
+			'amount'   => 1000,
+			'currency' => 'EUR',
+		);
+		$this->deliver( array( 'status' => 'SUCCEEDED' ) + $payment );
+		$order->update_status( 'cancelled' );
+		$this->deliver(
+			array(
+				'id'     => 'other-payment',
+				'status' => 'FAILED',
+			) + $payment
+		);
+		$this->assertSame( array( 'failed', 2 ), array( $order->get_status(), count( $order->notes ) ) );
+		$this->deliver( array( 'status' => 'PAID_OUT' ) + $payment );
+		$this->assertSame( array( 'failed', 2 ), array( $order->get_status(), count( $order->notes ) ) );
+	}
+
 	public function orders_after_payment(): array {
 		return array(
 			'paid'                    => array( true, 'processing', 1 ),
