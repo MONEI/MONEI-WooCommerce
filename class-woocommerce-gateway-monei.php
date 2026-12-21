@@ -5,7 +5,7 @@
  * @author   MONEI
  * @category Core
  * @package  Woocommerce_Gateway_Monei
- * @version  7.6.0
+ * @version  7.6.1
  */
 
 use Monei\Core\ContainerProvider;
@@ -37,7 +37,7 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 		 *
 		 * @var string
 		 */
-		public $version = '7.6.0';
+		public $version = '7.6.1';
 
 		/**
 		 * The single instance of the class.
@@ -447,7 +447,7 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 		/**
 		 * Load plugin text domain for translations.
 		 *
-		 * @since 7.6.0
+		 * @since 7.6.1
 		 */
 		private function load_plugin_textdomain() {
 			// Use local translations only if they're newer than WordPress.org translations or if WP.org version doesn't exist
