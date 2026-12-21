@@ -17,6 +17,7 @@ const {
 	callTool,
 	collectMoneiWarnings,
 	countOrders,
+	keepCheckoutAdapter,
 	listToolNames,
 	removeShippingZone,
 	removeTaxRate,
@@ -411,29 +412,7 @@ test.describe( 'WebMCP checkout tools on the Blocks checkout', () => {
 		page,
 	} ) => {
 		writeGatewaySettings( { monei: CARD_REDIRECT } );
-		// Keeps the plugin's adapter. The UMD build sets `window.monei` to an
-		// empty object first and adds the exports to it after.
-		await page.addInitScript( () => {
-			let monei;
-			Object.defineProperty( window, 'monei', {
-				configurable: true,
-				get: () => monei,
-				set: ( value ) => {
-					monei = value;
-					let register;
-					const registerAndKeep = ( adapter ) => {
-						window.moneiTestAdapter = adapter;
-						return register( adapter );
-					};
-					Object.defineProperty( value, 'registerCheckoutTools', {
-						configurable: true,
-						enumerable: true,
-						get: () => register && registerAndKeep,
-						set: ( fn ) => ( register = fn ),
-					} );
-				},
-			} );
-		} );
+		await keepCheckoutAdapter( page );
 		const orderRequests = watchOrderRequests( page );
 
 		await openCheckout( page );

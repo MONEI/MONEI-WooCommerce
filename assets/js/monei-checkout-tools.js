@@ -6,6 +6,7 @@
  * `window.moneiCheckoutTools` is printed by the plugin before this file.
  */
 import { createBlocksCheckoutAdapter } from './helpers/monei-checkout-tools-blocks';
+import { createClassicCheckoutAdapter } from './helpers/monei-checkout-tools-classic';
 
 const registerAdapter = () => {
 	const settings = window.moneiCheckoutTools;
@@ -17,11 +18,9 @@ const registerAdapter = () => {
 	}
 	// Decided by the checkout block, not by the stores: a mini-cart block
 	// registers the same stores on a classic checkout.
-	if ( ! document.querySelector( '.wp-block-woocommerce-checkout' ) ) {
-		// Classic store checkout: no adapter yet.
-		return;
-	}
-	const adapter = createBlocksCheckoutAdapter( settings );
+	const adapter = document.querySelector( '.wp-block-woocommerce-checkout' )
+		? createBlocksCheckoutAdapter( settings )
+		: createClassicCheckoutAdapter( settings );
 	if ( adapter ) {
 		window.monei.registerCheckoutTools( adapter );
 	}

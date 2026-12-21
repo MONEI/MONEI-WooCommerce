@@ -357,6 +357,35 @@ const waitForCheckoutTools = ( page ) =>
 		.toContain( 'monei_place_order' );
 
 /**
+ * Keep the plugin's adapter in `window.moneiTestAdapter`, so a test can call it
+ * directly. Call it before the first navigation. The UMD build sets
+ * `window.monei` to an empty object first and adds the exports to it after.
+ * @param {import('@playwright/test').Page} page - Page under test
+ */
+const keepCheckoutAdapter = ( page ) =>
+	page.addInitScript( () => {
+		let monei;
+		Object.defineProperty( window, 'monei', {
+			configurable: true,
+			get: () => monei,
+			set: ( value ) => {
+				monei = value;
+				let register;
+				const registerAndKeep = ( adapter ) => {
+					window.moneiTestAdapter = adapter;
+					return register( adapter );
+				};
+				Object.defineProperty( value, 'registerCheckoutTools', {
+					configurable: true,
+					enumerable: true,
+					get: () => register && registerAndKeep,
+					set: ( fn ) => ( register = fn ),
+				} );
+			},
+		} );
+	} );
+
+/**
  * Call a tool as the browser does and parse its JSON answer. Chromium 159
  * takes the input as an object and returns the result as a JSON string.
  * @param {import('@playwright/test').Page} page  - Page under test
@@ -391,6 +420,7 @@ module.exports = {
 	callTool,
 	collectMoneiWarnings,
 	countOrders,
+	keepCheckoutAdapter,
 	listToolNames,
 	removeShippingZone,
 	removeTaxRate,

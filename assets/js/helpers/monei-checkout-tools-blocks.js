@@ -7,19 +7,26 @@
  * drives the Blocks checkout.
  */
 
-/**
- * The contract's limits: getCheckout waits at most 10 s for settled totals,
- * placeOrder waits at most 15 s for a clear reaction. monei.js stops at 20 s.
- */
-const SETTLE_TIMEOUT_MS = 10000;
-const REACTION_TIMEOUT_MS = 15000;
+import {
+	BUSY_MESSAGE,
+	METHOD_CHANGED_MESSAGE,
+	NOT_SHOWN_MESSAGE,
+	NO_BUTTON_MESSAGE,
+	NOT_SELECTED_MESSAGE,
+	NO_REACTION_RESULT,
+	REACTION_TIMEOUT_MS,
+	RECALCULATING_MESSAGE,
+	REFUSED_MESSAGE,
+	SAVED_CARD_MESSAGE,
+	SETTLE_TIMEOUT_MS,
+	describeMissingFields,
+} from './monei-checkout-tools-shared';
+
 const SELECT_TIMEOUT_MS = 5000;
 
 const PLACE_ORDER_BUTTON = '.wc-block-components-checkout-place-order-button';
 const CHECKOUT_BLOCK = '.wp-block-woocommerce-checkout';
 const TERMS_CHECKBOX_ID = 'terms-and-conditions';
-
-const BUSY = 'The store checkout is busy. Try again in a moment.';
 
 /**
  * Blocks payment method name of each MONEI gateway, with its settings key and
@@ -279,25 +286,23 @@ const readCheckout = ( { testMode } ) => {
  */
 const findPlaceOrderProblem = ( expected ) => {
 	if ( ! isCheckoutIdle() ) {
-		return BUSY;
+		return BUSY_MESSAGE;
 	}
 	const { payment } = getStores();
 	const gateway = payment.getActivePaymentMethod();
 	if ( ! GATEWAYS[ gateway ]?.methods.includes( expected.method ) ) {
-		return 'The payment method selected on the page changed. Read the summary again.';
+		return METHOD_CHANGED_MESSAGE;
 	}
 	if ( payment.getActiveSavedToken() ) {
-		return 'A saved card is selected on the page. The buyer must confirm it.';
+		return SAVED_CARD_MESSAGE;
 	}
 	const missing = findMissingFields();
 	if ( missing.length ) {
-		return `Fill these fields first: ${ missing
-			.map( ( entry ) => entry.label )
-			.join( ', ' ) }.`;
+		return describeMissingFields( missing );
 	}
 	const button = document.querySelector( PLACE_ORDER_BUTTON );
 	if ( ! button || button.disabled ) {
-		return 'The place order button is not available. Read the page.';
+		return NO_BUTTON_MESSAGE;
 	}
 	return null;
 };
@@ -319,10 +324,7 @@ const readErrorText = () => {
 	]
 		.map( ( element ) => element.textContent.trim() )
 		.filter( Boolean );
-	return (
-		[ ...new Set( texts ) ].join( ' ' ) ||
-		'The store refused the order. Read the page.'
-	);
+	return [ ...new Set( texts ) ].join( ' ' ) || REFUSED_MESSAGE;
 };
 
 /**
@@ -384,12 +386,7 @@ const watchPlaceOrderReaction = () =>
 
 		window.addEventListener( 'pagehide', onPageHide );
 		timer = setTimeout(
-			() =>
-				settle( {
-					status: 'unknown',
-					message:
-						'No clear reaction from the store. Read the page and do not submit again.',
-				} ),
+			() => settle( NO_REACTION_RESULT ),
 			REACTION_TIMEOUT_MS
 		);
 		unsubscribe = wp.data.subscribe( readReaction );
@@ -414,24 +411,20 @@ export const createBlocksCheckoutAdapter = ( { testMode } ) => {
 				SETTLE_TIMEOUT_MS
 			);
 			if ( ! isSettled ) {
-				throw new Error(
-					'The store checkout is still recalculating. Reload the page.'
-				);
+				throw new Error( RECALCULATING_MESSAGE );
 			}
 			return readCheckout( { testMode } );
 		},
 		selectPaymentMethod: async ( method ) => {
 			if ( ! isCheckoutIdle() ) {
-				return { error: BUSY };
+				return { error: BUSY_MESSAGE };
 			}
 			const gateway = findGatewayOfMethod( method );
 			const radio = document.getElementById(
 				`radio-control-wc-payment-method-options-${ gateway }`
 			);
 			if ( ! radio ) {
-				return {
-					error: 'This payment method is not shown on the store checkout.',
-				};
+				return { error: NOT_SHOWN_MESSAGE };
 			}
 			radio.click();
 			const isSelected = await waitForStores( () => {
@@ -441,11 +434,7 @@ export const createBlocksCheckoutAdapter = ( { testMode } ) => {
 					! payment.getActiveSavedToken()
 				);
 			}, SELECT_TIMEOUT_MS );
-			return isSelected
-				? { ok: true }
-				: {
-						error: 'The store did not select this payment method. Read the page.',
-				  };
+			return isSelected ? { ok: true } : { error: NOT_SELECTED_MESSAGE };
 		},
 		placeOrder: ( expected ) => {
 			const problem = findPlaceOrderProblem( expected );
