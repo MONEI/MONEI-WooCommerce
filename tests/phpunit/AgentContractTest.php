@@ -406,6 +406,29 @@ class AgentContractTest extends TestCase {
 		$this->assertCount( 1, $this->create );
 	}
 
+	/** @dataProvider attempts_with_no_payment */
+	public function test_an_attempt_with_no_payment_cannot_hide_the_payment_before_it( ApiException $outcome, int $wait ): void {
+		$open = $this->answer();
+		$this->outcomes[] = $outcome;
+		$this->answer( array( 'attempt' => 2 ) );
+		$this->now += $wait;
+		$this->payment_states[ $open['paymentId'] ] = array(
+			'status'      => 'PENDING',
+			'next_action' => new PaymentNextAction( array( 'type' => 'CHALLENGE' ) ),
+		);
+		// Contract v1.2.1, "Closed attempt": an earlier attempt with no payment is skipped.
+		$this->assertSame( '{"error":"pending_processing","orderRef":"100"}', json_encode( $this->answer( array( 'attempt' => 3, 'submitBefore' => $this->now + 300 ) ) ) );
+		$this->payment_states[ $open['paymentId'] ] = array( 'status' => 'FAILED' );
+		$this->assertSame( 'payment-3', $this->answer( array( 'attempt' => 3, 'submitBefore' => $this->now + 300 ) )['paymentId'] );
+	}
+
+	public function attempts_with_no_payment(): array {
+		return array(
+			'its create got create_failed'      => array( new ApiException( 'Bad Request', 400, array(), self::MONEI_400_BODY ), 0 ),
+			'no known payment past the cutoff' => array( new ApiException( 'timeout', 0 ), 600 ),
+		);
+	}
+
 	public function test_a_blocked_attempt_after_one_that_sent_no_create_keeps_new_attempts_waiting(): void {
 		$this->answer( array( 'submitBefore' => $this->now - 1 ) );
 		$this->outcomes[] = new ApiException( 'duplicate', 400, array(), json_encode( array( 'message' => 'The order "100" is pending processing' ) ) );
