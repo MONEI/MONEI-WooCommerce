@@ -91,7 +91,8 @@ const EMBEDDED_GATEWAYS = {
  * every MONEI gateway. Bank transfer is on as the non-MONEI method.
  *
  * Key `fake` (default): a fake MONEI key in test mode, live too, and the cached
- * payment methods, so no MONEI call happens and no payment can start. Key
+ * payment methods, so the gateways show without a MONEI call and no payment
+ * can start (MONEI refuses the key when an order is placed). Key
  * `store`: the key the store already has (the E2E seed puts the
  * `MONEI_TEST_API_KEY` account there), for scenarios that open the MONEI
  * payment page.

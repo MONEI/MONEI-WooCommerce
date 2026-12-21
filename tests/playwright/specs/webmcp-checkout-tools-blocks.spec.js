@@ -32,9 +32,9 @@ const {
  * scenarios of docs/checkout-tools-contract.md in MONEI/monei-js, by their
  * exact names, plus the test mode the summary must carry.
  *
- * Expected run with MONEI_JS_LOCAL set: 7 passed, 2 skipped (scenarios 4 and 5
+ * Expected run with MONEI_JS_LOCAL set: 8 passed, 2 skipped (scenarios 4 and 5
  * need a real MONEI test key to open the MONEI payment page; they run when
- * MONEI_TEST_API_KEY is set, and then 9 pass). Scenario 6 needs a public HTTPS
+ * MONEI_TEST_API_KEY is set, and then 10 pass). Scenario 6 needs a public HTTPS
  * store and is not in this file.
  *
  * Every test fails on a `console.warn` from monei.js: it means the adapter
@@ -131,6 +131,27 @@ const gotoCheckout = async ( page ) => {
 const openCheckout = async ( page ) => {
 	await gotoCheckout( page );
 	await waitForCheckoutTools( page );
+};
+
+/**
+ * Record the place order requests. A payment method change also posts to
+ * /checkout, with `__experimental_calc_totals`, to update the draft order.
+ * @param {import('@playwright/test').Page} page - Page under test
+ * @return {string[]} Request URLs, filled while the page runs
+ */
+const watchOrderRequests = ( page ) => {
+	const requests = [];
+	page.on( 'request', ( request ) => {
+		const url = decodeURIComponent( request.url() );
+		if (
+			request.method() === 'POST' &&
+			/\/wc\/store\/v1\/checkout(?![\w/-])/.test( url ) &&
+			! url.includes( '__experimental_calc_totals' )
+		) {
+			requests.push( url );
+		}
+	} );
+	return requests;
 };
 
 const readSummary = ( page ) => callTool( page, 'monei_get_checkout_summary' );
@@ -297,6 +318,30 @@ test.describe( 'WebMCP checkout tools on the Blocks checkout', () => {
 		} );
 	} );
 
+	// Bug: after the store shows a payment error the agent cannot submit again
+	// (a flag or an error state left set), so the agent and the buyer are
+	// stuck. A refusal after the order request answers `submitted`: the request
+	// was sent. Here MONEI refuses the fake key.
+	test( 'place_order reaches the store again after a payment error', async ( {
+		page,
+	} ) => {
+		writeGatewaySettings( { monei: CARD_REDIRECT } );
+		const orderRequests = watchOrderRequests( page );
+		await openCheckout( page );
+		await fillBilling( page );
+
+		expect( ( await callTool( page, 'monei_place_order' ) ).status ).toBe(
+			'submitted'
+		);
+		await expect(
+			page.locator( '.wc-block-components-notice-banner.is-error' )
+		).toBeVisible();
+		expect( ( await callTool( page, 'monei_place_order' ) ).status ).toBe(
+			'submitted'
+		);
+		await expect.poll( () => orderRequests.length ).toBe( 2 );
+	} );
+
 	// Bug: the opt-out leaks the tools, the origin-trial token, or `tools` in
 	// the card frame. The setting-on load first shows that each one is there,
 	// so the absence is not a page that never rendered.
@@ -389,19 +434,7 @@ test.describe( 'WebMCP checkout tools on the Blocks checkout', () => {
 				},
 			} );
 		} );
-		// The place order request. A payment method change also posts to
-		// /checkout, with `__experimental_calc_totals`, to update the draft.
-		const orderRequests = [];
-		page.on( 'request', ( request ) => {
-			const url = decodeURIComponent( request.url() );
-			if (
-				request.method() === 'POST' &&
-				/\/wc\/store\/v1\/checkout(?![\w/-])/.test( url ) &&
-				! url.includes( '__experimental_calc_totals' )
-			) {
-				orderRequests.push( url );
-			}
-		} );
+		const orderRequests = watchOrderRequests( page );
 
 		await openCheckout( page );
 		await fillBilling( page );
@@ -448,8 +481,9 @@ test.describe( 'WebMCP checkout tools on the Blocks checkout, real MONEI key', (
 	} );
 
 	// Bug: a refused submit locks the agent out, or the retry never reaches the
-	// store. The first answer is `error`: WooCommerce refuses the postcode
-	// before the order request (recorded 2026-12-21, WooCommerce 11.0.1).
+	// store. The first answer is `error`: the server refuses the postcode when
+	// Blocks saves the address, before any place order request (recorded
+	// 2026-12-21, WooCommerce 11.0.1).
 	test( 'place_order works again after a refused submit', async ( {
 		page,
 	} ) => {

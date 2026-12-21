@@ -228,10 +228,10 @@ const findGatewayOfMethod = ( method ) =>
 /**
  * Read the checkout as the contract's StoreCheckout. Call it only with
  * settled totals.
- * @param {boolean} testMode - Whether the store charges in MONEI test mode
+ * @param {{testMode: boolean}} settings - From the plugin, printed by PHP
  * @return {Object} StoreCheckout
  */
-const readCheckout = ( testMode ) => {
+const readCheckout = ( { testMode } ) => {
 	const { cart, payment } = getStores();
 	const totals = cart.getCartTotals();
 	const minorUnit = totals.currency_minor_unit;
@@ -418,7 +418,7 @@ export const createBlocksCheckoutAdapter = ( { testMode } ) => {
 					'The store checkout is still recalculating. Reload the page.'
 				);
 			}
-			return readCheckout( testMode );
+			return readCheckout( { testMode } );
 		},
 		selectPaymentMethod: async ( method ) => {
 			if ( ! isCheckoutIdle() ) {
