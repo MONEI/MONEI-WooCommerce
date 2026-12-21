@@ -23,6 +23,12 @@ import {
 		}
 	} );
 
+	// A refused order used the token or will refuse it again: the retry must
+	// tokenize the card again, not resend it.
+	$( document.body ).on( 'checkout_error', function () {
+		$( '#monei_payment_token' ).remove();
+	} );
+
 	// Add Payment Method form.
 	$( 'form#add_payment_method' ).on( 'click payment_methods', function () {
 		if ( wc_monei_form.is_monei_selected() ) {
@@ -360,6 +366,10 @@ import {
 				wc_monei_form.print_errors( 'Payment error' );
 				return;
 			}
+			// The token step runs before WooCommerce marks the form `processing`,
+			// so the checkout tools adapter reads this class to refuse a second
+			// submit. Removed after `form.submit()` has set `processing`.
+			wc_monei_form.form.addClass( 'monei-card-tokenizing' );
 			// This will be trigger, when CC component is used and "Place order" has been clicked.
 			awaitComponentUpdate( wc_monei_form.$pendingAmountUpdate )
 				.then( function () {
@@ -386,6 +396,9 @@ import {
 					wc_monei_form.print_errors(
 						getMoneiErrorMessage( error, 'Payment error' )
 					);
+				} )
+				.finally( function () {
+					wc_monei_form.form.removeClass( 'monei-card-tokenizing' );
 				} );
 		},
 		place_order( e ) {

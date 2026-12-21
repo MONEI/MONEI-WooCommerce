@@ -7,6 +7,7 @@ use Monei\Repositories\PaymentMethodsRepository;
 use Monei\Services\agent\AgentRegistration;
 use Monei\Services\agent\AgentRoutes;
 use Monei\Services\ApiKeyService;
+use Monei\Services\webmcp\WebMcpAssets;
 use WC_Admin_Settings;
 use WC_Settings_Page;
 
@@ -114,6 +115,13 @@ class MoneiSettings extends WC_Settings_Page {
 					'3' => __( 'ERROR - Errors only (Recommended)', 'monei' ),
 					'4' => __( 'NONE - Disable logging', 'monei' ),
 				),
+			),
+			array(
+				'title'   => __( 'WebMCP for browser agents', 'monei' ),
+				'type'    => 'checkbox',
+				'desc'    => __( 'Give AI agents in the browser the MONEI tools to read the checkout and submit the order. Turn it off to remove these tools from your store.', 'monei' ),
+				'id'      => WebMcpAssets::OPTION,
+				'default' => 'yes',
 			),
 			array(
 				'type' => 'sectionend',
