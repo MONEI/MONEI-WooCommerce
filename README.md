@@ -4,7 +4,7 @@ Tags: woocommerce, credit card, payment gateway, payments, ecommerce
 Contributors: monei, furi3r
 Requires at least: 5.3
 Tested up to: 7.2
-Stable tag: 7.6.1
+Stable tag: 7.6.2
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -113,6 +113,10 @@ Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends wit
 
 ## Changelog
 
+### v7.6.2 - 2026-12-21
+
+-   fix(agent): late disable of the other mode, PAID_OUT after a lost SUCCEEDED (#153) ([add7b7b](https://github.com/MONEI/MONEI-WooCommerce/commit/add7b7b)), closes [#153](https://github.com/MONEI/MONEI-WooCommerce/issues/153)
+
 ### v7.6.1 - 2026-12-21
 
 -   test: e2e check of agent feed price and sale_price tax basis ([696a1bd](https://github.com/MONEI/MONEI-WooCommerce/commit/696a1bd))
@@ -199,11 +203,3 @@ Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends wit
 -   fix: give express orders a full billing address when PayPal returns only a country (#136) ([c740681](https://github.com/MONEI/MONEI-WooCommerce/commit/c740681)), closes [#136](https://github.com/MONEI/MONEI-WooCommerce/issues/136)
 -   chore(release): regenerate the readme in the release commit so WordPress.org gets the new changelog ([982bde6](https://github.com/MONEI/MONEI-WooCommerce/commit/982bde6)), closes [#137](https://github.com/MONEI/MONEI-WooCommerce/issues/137)
 -   docs: regenerate readme changelog for 7.4.0 ([11d5727](https://github.com/MONEI/MONEI-WooCommerce/commit/11d5727))
-
-### v7.4.0 - 2026-11-07
-
--   fix: send the guest session ID when the buyer creates an account at checkout (#135) ([b77e85a](https://github.com/MONEI/MONEI-WooCommerce/commit/b77e85a)), closes [#135](https://github.com/MONEI/MONEI-WooCommerce/issues/135)
--   fix: stop shoppers paying with another user's saved card (#132) ([72fde93](https://github.com/MONEI/MONEI-WooCommerce/commit/72fde93)), closes [#132](https://github.com/MONEI/MONEI-WooCommerce/issues/132)
--   test(e2e): cover MONEI customers and unbreak the PayPal express spec (#134) ([b0ddfa0](https://github.com/MONEI/MONEI-WooCommerce/commit/b0ddfa0)), closes [#134](https://github.com/MONEI/MONEI-WooCommerce/issues/134)
--   feat: link payments to MONEI customers and delete them with the WordPress user (#133) ([feeb9ca](https://github.com/MONEI/MONEI-WooCommerce/commit/feeb9ca)), closes [#133](https://github.com/MONEI/MONEI-WooCommerce/issues/133)
--   docs: regenerate readme changelog for 7.3.7 ([2c1c556](https://github.com/MONEI/MONEI-WooCommerce/commit/2c1c556))
