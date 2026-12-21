@@ -72,7 +72,16 @@ class AgentFeed {
 	}
 
 	public function product_rows( array $products ): Generator {
-		$seller    = get_bloginfo( 'name' );
+		$seller   = get_bloginfo( 'name' );
+		$terms_id = wc_get_page_id( 'terms' );
+		$urls     = array_filter(
+			array(
+				'seller_url'            => home_url( '/' ),
+				'seller_privacy_policy' => get_privacy_policy_url(),
+				// Not wc_get_page_permalink(): it gives the home URL when no terms page is set, and does not check that the page is published.
+				'seller_tos'            => $terms_id > 0 && 'publish' === get_post_status( $terms_id ) ? get_permalink( $terms_id ) : '',
+			)
+		);
 		$currency  = get_woocommerce_currency();
 		$countries = WC()->countries;
 		foreach ( $products as $product ) {
@@ -87,6 +96,10 @@ class AgentFeed {
 				if ( ! $image || ! $url ) {
 					continue;
 				}
+				$prices = $this->price_fields( $item, $currency );
+				if ( null === $prices ) {
+					continue;
+				}
 				$description = wp_strip_all_tags( $item->get_description() ?: $item->get_short_description() );
 				$brands      = wp_get_post_terms( $product->get_id(), 'product_brand', array( 'fields' => 'names' ) );
 				$row         = array(
@@ -98,10 +111,9 @@ class AgentFeed {
 					'url'              => $url,
 					'image_url'        => $image,
 					'availability'     => $this->availability( $item ),
-					'price'            => number_format( (float) wc_get_price_to_display( $item ), AgentCatalog::decimals( $currency ), '.', '' ) . ' ' . $currency,
 					'target_countries' => array_keys( $item->needs_shipping() && wc_shipping_enabled() ? $countries->get_shipping_countries() : $countries->get_allowed_countries() ),
 					'store_country'    => $countries->get_base_country(),
-				);
+				) + $prices + $urls;
 				if ( $item->is_type( 'variation' ) ) {
 					$attributes = array();
 					foreach ( $item->get_attributes() as $name => $value ) {
@@ -115,6 +127,36 @@ class AgentFeed {
 				yield $row;
 			}
 		}
+	}
+
+	/**
+	 * The charged price as `price`, or the regular price as `price` and the charged one as `sale_price`. Null when the charged price is 0.
+	 *
+	 * @return array{price: string, sale_price?: string}|null
+	 */
+	private function price_fields( WC_Product $item, string $currency ): ?array {
+		// One minor-unit comparison, not is_on_sale(): pricing plugins and the scheduled-sale cron can disagree with the charged price.
+		// Round to the currency decimals before minor units, as the order total does: on PHP 8.4+ minor() alone turns 1.005 into 100, not 101.
+		$decimals      = AgentCatalog::decimals( $currency );
+		$active        = round( (float) wc_get_price_to_display( $item ), $decimals );
+		$regular       = round( (float) wc_get_price_to_display( $item, array( 'price' => $item->get_regular_price() ) ), $decimals );
+		$active_minor  = AgentCatalog::minor( $active, $currency );
+		$regular_minor = AgentCatalog::minor( $regular, $currency );
+		if ( $active_minor <= 0 ) {
+			return null;
+		}
+		if ( $regular_minor <= $active_minor ) {
+			return array( 'price' => $this->format_price( $active_minor, $currency ) );
+		}
+		return array(
+			'price'      => $this->format_price( $regular_minor, $currency ),
+			'sale_price' => $this->format_price( $active_minor, $currency ),
+		);
+	}
+
+	private function format_price( int $minor, string $currency ): string {
+		$decimals = AgentCatalog::decimals( $currency );
+		return number_format( $minor / ( 10 ** $decimals ), $decimals, '.', '' ) . ' ' . $currency;
 	}
 
 	private function availability( WC_Product $product ): string {

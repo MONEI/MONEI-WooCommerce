@@ -76,6 +76,7 @@ class AgentContractTest extends TestCase {
 		$GLOBALS['agent_fixture_hook_priorities'] = array();
 		unset( $GLOBALS['wp_rewrite'], $GLOBALS['agent_fixture_home'], $_SERVER['REQUEST_URI'] );
 		$GLOBALS['agent_fixture_transients'] = array();
+		$GLOBALS['agent_fixture_pages'] = array();
 		new WC_Product( 42 );
 		$this->now      = 1796040000;
 		$this->records  = array();
@@ -1127,10 +1128,13 @@ class AgentContractTest extends TestCase {
 		new WC_Product( 50, array( 'password' => 'store-preview' ) );
 		new WC_Product( 48, array( 'type' => 'variable', 'children' => array( 49 ) ) );
 		new WC_Product( 49, array( 'type' => 'variation', 'parent' => 48, 'price' => 12 ) );
+		// On sale: regular 3.00, charged 2.00.
+		new WC_Product( 51, array( 'regular_price' => 3, 'price' => 2 ) );
 
 		$rows = iterator_to_array( $this->feed->rows(), false );
-		$this->assertSame( array( '42', '49' ), array_column( $rows, 'item_id' ) );
+		$this->assertSame( array( '42', '49', '51' ), array_column( $rows, 'item_id' ) );
 		$this->assertSame( '48', $rows[1]['group_id'] );
+		$this->assertSame( array( '3.00 EUR', '2.00 EUR' ), array( $rows[2]['price'], $rows[2]['sale_price'] ) );
 		$this->assertSame( array( 'Size' => 'Medium' ), (array) $rows[1]['variant_dict'] );
 		foreach ( $rows as $row ) {
 			$quote = $this->send(
@@ -1140,8 +1144,77 @@ class AgentContractTest extends TestCase {
 			$this->assertSame( 200, $quote['status'] );
 			$this->assertSame( array(), $quote['body']['messages'] );
 			$this->assertSame( $row['item_id'], $quote['body']['lines'][0]['id'] );
-			$this->assertSame( (int) ( (float) $row['price'] * 100 ), $quote['body']['totals']['total'] );
+			$this->assertSame( (int) round( (float) ( $row['sale_price'] ?? $row['price'] ) * 100 ), $quote['body']['totals']['total'] );
 		}
+	}
+
+	public function test_feed_regular_and_sale_prices_use_the_taxed_display_basis_the_quote_charges(): void {
+		new WC_Product( 42, array( 'regular_price' => 3, 'price' => 2, 'tax_rate' => 0.21 ) );
+		WC_Order::$display_prices_with_tax = true;
+		$row = iterator_to_array( $this->feed->rows(), false )[0];
+		$this->assertSame( array( '3.63 EUR', '2.42 EUR' ), array( $row['price'], $row['sale_price'] ) );
+		$quote = $this->send(
+			array( 'type' => 'agent.quote', 'lines' => array( array( 'id' => '42', 'quantity' => 1 ) ) ) + $this->request(),
+			'agent.quote'
+		);
+		$this->assertSame( 242, $quote['body']['totals']['total'] );
+	}
+
+	public function test_feed_never_sends_a_zero_price_or_a_sale_price_that_is_not_lower(): void {
+		new WC_Product( 42, array( 'regular_price' => '', 'price' => 2 ) );
+		new WC_Product( 43, array( 'regular_price' => 2.004, 'price' => 2.001 ) );
+		// The charged price, not the regular one, decides that a row is free.
+		new WC_Product( 44, array( 'regular_price' => 3, 'price' => 0 ) );
+		// A pricing plugin can raise the charged price above the regular one.
+		new WC_Product( 45, array( 'regular_price' => 2, 'price' => 3 ) );
+		$rows = iterator_to_array( $this->feed->rows(), false );
+		$this->assertSame( array( '42', '43', '45' ), array_column( $rows, 'item_id' ) );
+		$this->assertSame( array( '2.00 EUR', '2.00 EUR', '3.00 EUR' ), array_column( $rows, 'price' ) );
+		$this->assertSame( array(), array_column( $rows, 'sale_price' ) );
+	}
+
+	public function test_feed_prices_are_the_minor_units_the_quote_charges(): void {
+		// The quote rounds both to 1.01 first. On PHP 8.4+, cents of the raw float give 101 and 100, a sale the shop never charges.
+		new WC_Product( 42, array( 'regular_price' => 1.0051, 'price' => 1.005 ) );
+		$row   = iterator_to_array( $this->feed->rows(), false )[0];
+		$quote = $this->send(
+			array( 'type' => 'agent.quote', 'lines' => array( array( 'id' => '42', 'quantity' => 1 ) ) ) + $this->request(),
+			'agent.quote'
+		);
+		$charged = sprintf( '%.2f EUR', $quote['body']['totals']['total'] / 100 );
+		$this->assertSame( '1.01 EUR', $charged );
+		$this->assertSame( '1.01 EUR', $row['price'] );
+		$this->assertArrayNotHasKey( 'sale_price', $row );
+	}
+
+	public function test_feed_rows_carry_the_seller_page_and_the_published_privacy_and_terms_urls(): void {
+		$GLOBALS['agent_fixture_pages'] = array( 'privacy' => array( 3, 'publish' ), 'terms' => array( 7, 'publish' ) );
+		new WC_Product( 43 );
+		$rows = iterator_to_array( $this->feed->rows(), false );
+		$this->assertCount( 2, $rows );
+		foreach ( $rows as $row ) {
+			$this->assertSame(
+				array(
+					'https://store.example/shop/',
+					'https://store.example/shop/?page_id=3',
+					'https://store.example/shop/?page_id=7',
+				),
+				array( $row['seller_url'], $row['seller_privacy_policy'], $row['seller_tos'] )
+			);
+		}
+	}
+
+	public function test_feed_sends_terms_without_an_unpublished_privacy_page(): void {
+		$GLOBALS['agent_fixture_pages'] = array( 'privacy' => array( 3, 'draft' ), 'terms' => array( 7, 'publish' ) );
+		$row = iterator_to_array( $this->feed->rows(), false )[0];
+		$this->assertSame( 'https://store.example/shop/?page_id=7', $row['seller_tos'] );
+		$this->assertArrayNotHasKey( 'seller_privacy_policy', $row );
+	}
+
+	public function test_feed_never_sends_a_draft_terms_page_or_the_home_url_as_terms(): void {
+		$GLOBALS['agent_fixture_pages'] = array( 'terms' => array( 7, 'draft' ) );
+		$row = iterator_to_array( $this->feed->rows(), false )[0];
+		$this->assertArrayNotHasKey( 'seller_tos', $row );
 	}
 
 	public function test_quote_uses_woo_rounded_line_nets_when_the_display_unit_does_not_multiply_to_the_total(): void {
