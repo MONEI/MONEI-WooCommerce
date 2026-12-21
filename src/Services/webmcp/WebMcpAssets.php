@@ -7,6 +7,8 @@
 
 namespace Monei\Services\webmcp;
 
+use Monei\Services\ApiKeyService;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -32,6 +34,20 @@ class WebMcpAssets {
 	 * Handle of the checkout tools adapter.
 	 */
 	const SCRIPT_HANDLE = 'monei-checkout-tools';
+
+	/**
+	 * API key service, for the MONEI test mode.
+	 *
+	 * @var ApiKeyService
+	 */
+	private $api_key_service;
+
+	/**
+	 * @param ApiKeyService $api_key_service API key service.
+	 */
+	public function __construct( ApiKeyService $api_key_service ) {
+		$this->api_key_service = $api_key_service;
+	}
 
 	/**
 	 * Register the frontend hooks.
@@ -73,6 +89,13 @@ class WebMcpAssets {
 			array( 'monei' ),
 			MONEI_VERSION,
 			true
+		);
+		// JSON, not wp_localize_script: that turns false into "". Every MONEI gateway
+		// charges in the one mode of the API key, so one flag serves every method.
+		wp_add_inline_script(
+			self::SCRIPT_HANDLE,
+			'window.moneiCheckoutTools = ' . wp_json_encode( array( 'testMode' => $this->api_key_service->is_test_mode() ) ) . ';',
+			'before'
 		);
 	}
 

@@ -103,7 +103,7 @@ return array(
 	ExpressCartBackup::class                => fn() => new ExpressCartBackup(),
 	ExpressCheckoutAjaxHandler::class       => fn( Container $c ) => new ExpressCheckoutAjaxHandler( $c->get( ExpressCartBackup::class ) ),
 	ExpressCheckoutAssets::class            => fn() => new ExpressCheckoutAssets(),
-	WebMcpAssets::class                     => fn() => new WebMcpAssets(),
+	WebMcpAssets::class                     => fn( Container $c ) => new WebMcpAssets( $c->get( ApiKeyService::class ) ),
 	WooCommerceSubscriptionsHandler::class  => fn( Container $c ) => new WooCommerceSubscriptionsHandler( $c->get( MoneiSdkClientFactory::class ) ),
 	YithSubscriptionPluginHandler::class    => fn( Container $c ) => new YithSubscriptionPluginHandler( $c->get( MoneiSdkClientFactory::class ) ),
 	SubscriptionService::class              => fn( Container $c ) => new SubscriptionService(

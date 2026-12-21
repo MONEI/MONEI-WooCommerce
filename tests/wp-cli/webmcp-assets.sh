@@ -2,7 +2,7 @@
 # The "WebMCP for browser agents" setting over real HTTP.
 # Off: each page that loads monei.js prints `disableWebMCP()` right after it, and no checkout tools adapter.
 # On: no disable; the store checkout loads monei.js and the adapter, also when every MONEI method is a redirect,
-# and order-pay and order-received never load the adapter.
+# and order-pay and order-received never load the adapter. The adapter gets the MONEI test mode of the API key.
 # It seeds a test key, the cached MONEI payment methods, the gateway settings, a customer, a product and an order,
 # then deletes them. It writes the WordPress rewrite `.htaccess` when the tests WordPress has none, then deletes it.
 # Run it in the wp-env tests environment only, never `cli`: the dev environment serves the tunnel shop.
@@ -38,7 +38,7 @@ for gateway in "${gateways[@]}"; do
 	owned+=("woocommerce_${gateway}_settings")
 done
 # Store options the test changes and puts back. Their saved values, as JSON, null when absent.
-restored=(woocommerce_currency woocommerce_coming_soon monei_apikey_mode)
+restored=(woocommerce_currency woocommerce_coming_soon monei_apikey_mode monei_live_apikey monei_live_accountid)
 saved=""
 product_id=""
 user_id=""
@@ -126,6 +126,9 @@ wp option update woocommerce_coming_soon no > /dev/null
 wp option update monei_apikey_mode test > /dev/null
 wp option update monei_test_apikey pk_test_00000000000000000000000000000000 > /dev/null
 wp option update monei_test_accountid "$account_id" > /dev/null
+# Live on the same account, so the same cached payment methods make the gateways available in live mode.
+wp option update monei_live_apikey pk_live_00000000000000000000000000000000 > /dev/null
+wp option update monei_live_accountid "$account_id" > /dev/null
 wp option delete monei_payment_methods_backoff > /dev/null || true
 # With the cached answer the gateways never call MONEI with the fake key.
 wp eval "
@@ -271,8 +274,20 @@ has redirect-received 'woocommerce-order-received' 'order-received body class'
 has redirect-received ">$order_id</" 'order number'
 lacks redirect-received "$adapter" 'the checkout tools adapter'
 
+# Test mode reaches the adapter as a JSON boolean, before it runs. Agents refuse a sandbox order they cannot
+# tell is a test (ChatGPT, 2026-12-21).
+test_mode_data='window.moneiCheckoutTools = {"testMode":true};'
+has redirect-checkout "$test_mode_data" 'testMode true'
+wp option update monei_apikey_mode live > /dev/null
+# The order-received page emptied the cart.
+curl -s -b "$jar" -c "$jar" -o /dev/null "$base/?add-to-cart=$product_id"
+fetch live-checkout "$checkout_url"
+has live-checkout 'wp-block-woocommerce-checkout' 'Blocks checkout'
+has live-checkout "$adapter" 'checkout tools adapter'
+has live-checkout 'window.moneiCheckoutTools = {"testMode":false};' 'testMode false'
+
 if [ ${#fails[@]} -gt 0 ]; then
 	printf 'webmcp assets: %s\n' "${fails[@]}" >&2
 	exit 1
 fi
-echo 'webmcp assets: off disables WebMCP after monei.js on every page; on loads the adapter on the store checkout only'
+echo 'webmcp assets: off disables WebMCP after monei.js on every page; on loads the adapter on the store checkout only, with the test mode'
