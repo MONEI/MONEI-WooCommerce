@@ -3,10 +3,33 @@
  *
  * Contract: docs/checkout-tools-contract.md in MONEI/monei-js. A monei.js
  * build without `registerCheckoutTools` gets nothing from this file.
+ * `window.moneiCheckoutTools` is printed by the plugin before this file.
  */
-( () => {
-	if ( typeof window.monei?.registerCheckoutTools !== 'function' ) {
+import { createBlocksCheckoutAdapter } from './helpers/monei-checkout-tools-blocks';
+
+const registerAdapter = () => {
+	const settings = window.moneiCheckoutTools;
+	if (
+		! settings ||
+		typeof window.monei?.registerCheckoutTools !== 'function'
+	) {
 		return;
 	}
-	// No platform adapter yet: nothing registers.
-} )();
+	// Decided by the checkout block, not by the stores: a mini-cart block
+	// registers the same stores on a classic checkout.
+	if ( ! document.querySelector( '.wp-block-woocommerce-checkout' ) ) {
+		// Classic store checkout: no adapter yet.
+		return;
+	}
+	const adapter = createBlocksCheckoutAdapter( settings );
+	if ( adapter ) {
+		window.monei.registerCheckoutTools( adapter );
+	}
+};
+
+// After the footer scripts, so the Blocks data stores exist.
+if ( document.readyState === 'loading' ) {
+	document.addEventListener( 'DOMContentLoaded', registerAdapter );
+} else {
+	registerAdapter();
+}

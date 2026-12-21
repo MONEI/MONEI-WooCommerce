@@ -28,4 +28,4 @@ const routeLocalMoneiJs = async ( page ) => {
 	);
 };
 
-module.exports = { routeLocalMoneiJs };
+module.exports = { MONEI_JS_LOCAL_SKIP_REASON, routeLocalMoneiJs };
