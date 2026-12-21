@@ -3,7 +3,7 @@
 Tags: woocommerce, credit card, payment gateway, payments, ecommerce
 Contributors: monei, furi3r
 Requires at least: 5.3
-Tested up to: 7.1
+Tested up to: 7.2
 Stable tag: 7.6.0
 Requires PHP: 8.0
 License: GPLv2 or later

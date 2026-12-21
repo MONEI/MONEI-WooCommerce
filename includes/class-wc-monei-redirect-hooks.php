@@ -301,7 +301,7 @@ class WC_Monei_Redirect_Hooks {
 				$order_note .= __( 'MONEI Transaction id: ', 'monei' ) . $payment->getId() . '. <br><br>';
 				$order_note .= __( 'MONEI Status Message: ', 'monei' ) . $payment->getStatusMessage();
 				$order->add_order_note( $order_note );
-				$order->payment_complete();
+				$order->payment_complete( $payment->getId() );
 
 				if ( 'completed' === monei_get_settings( 'orderdo', monei_get_option_key_from_order( $order ) ) ) {
 					$order->update_status( 'completed', __( 'Order Completed by MONEI', 'monei' ) );
