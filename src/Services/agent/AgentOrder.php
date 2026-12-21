@@ -9,6 +9,7 @@ use Monei\Model\PaymentCustomer;
 use Monei\Model\PaymentNextAction;
 use Monei\Model\PaymentPaymentMethodBizumInput;
 use Monei\Model\PaymentPaymentMethodInput;
+use Monei\Services\CallbackVerifier;
 use Monei\Services\payment\MoneiPaymentServices;
 use RuntimeException;
 use Throwable;
@@ -158,7 +159,9 @@ class AgentOrder {
 		}
 		$id         = (string) $payment['id'];
 		$status     = (string) $payment['status'];
-		$is_success = in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true );
+		$winning_id = (string) $order->get_meta( '_payment_order_number_monei', true );
+		$is_success = in_array( $status, array( 'SUCCEEDED', 'AUTHORIZED' ), true )
+			|| CallbackVerifier::is_lost_success( $status, $id, $winning_id, (string) $order->get_meta( '_payment_order_status_monei', true ) );
 		$matches    = (int) $record['amount'] === ( $payment['amount'] ?? null ) && $record['currency'] === ( $payment['currency'] ?? null );
 		// A payment that differs from its attempt can only hold the order, below, and is never written to the attempt.
 		if ( ! $matches && ! $is_success ) {
@@ -168,9 +171,8 @@ class AgentOrder {
 			$this->remember_callback( $record, $payment );
 		}
 
-		$winning_id = $order->get_meta( '_payment_order_number_monei', true );
 		if ( $order->is_paid() && ( $id !== $winning_id || $is_success || in_array( $status, array( 'PENDING', 'EXPIRED' ), true ) ) ) {
-			return 'SUCCEEDED' === $status && $id !== $winning_id
+			return in_array( $status, array( 'SUCCEEDED', 'PAID_OUT' ), true ) && $id !== $winning_id
 				? self::callback_with_note(
 					self::CALLBACK_NOTE,
 					/* translators: %s: MONEI payment ID. */

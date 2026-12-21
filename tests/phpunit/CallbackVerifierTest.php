@@ -231,6 +231,8 @@ class CallbackVerifierTest extends TestCase {
 			'stored AUTHORIZED, captured'                           => array( 'AUTHORIZED', 'SUCCEEDED', true ),
 			'stored AUTHORIZED, voided'                             => array( 'AUTHORIZED', 'CANCELED', true ),
 			'stored SUCCEEDED, AUTHORIZED'                          => array( 'SUCCEEDED', 'AUTHORIZED', false ),
+			// Contract v1.2.1: PAID_OUT counts as SUCCEEDED.
+			'no stored payment, SUCCEEDED callback lost, PAID_OUT'  => array( '', 'PAID_OUT', true ),
 		);
 	}
 

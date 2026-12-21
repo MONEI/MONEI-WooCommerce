@@ -844,6 +844,39 @@ class AgentContractTest extends TestCase {
 		return array(
 			'authorized' => array( 'AUTHORIZED' ),
 			'succeeded'  => array( 'SUCCEEDED' ),
+			'paid out'   => array( 'PAID_OUT' ),
+		);
+	}
+
+	/**
+	 * Bug: PAID_OUT follows SUCCEEDED on every payment. A payout adds a second "Payment Completed" note to a paid
+	 * order, or moves an order the merchant cancelled after payment back to processing.
+	 *
+	 * @dataProvider orders_after_payment
+	 */
+	public function test_a_payout_changes_no_paid_or_settled_ordinary_order( bool $succeeded_callback, string $status, int $notes ): void {
+		$order = new WC_Order();
+		$order->set_total( 10.0 );
+		$order->save();
+		$payment = array(
+			'id'       => 'ordinary-payment',
+			'orderId'  => (string) $order->get_id(),
+			'amount'   => 1000,
+			'currency' => 'EUR',
+		);
+		if ( $succeeded_callback ) {
+			$this->deliver( array( 'status' => 'SUCCEEDED' ) + $payment );
+		}
+		$order->update_status( $status );
+		$this->deliver( array( 'status' => 'PAID_OUT' ) + $payment );
+		$this->assertSame( array( $status, $notes ), array( $order->get_status(), count( $order->notes ) ) );
+	}
+
+	public function orders_after_payment(): array {
+		return array(
+			'paid'                    => array( true, 'processing', 1 ),
+			'cancelled after payment' => array( true, 'cancelled', 1 ),
+			'paid by hand'            => array( false, 'processing', 0 ),
 		);
 	}
 
@@ -947,6 +980,23 @@ class AgentContractTest extends TestCase {
 		$this->assertTrue( $this->answer( array( 'attempt' => 2 ) )['orderPaid'] );
 	}
 
+	/** Contract v1.2.1: PAID_OUT counts as SUCCEEDED, and is the only success callback when that one was lost. */
+	public function test_a_payout_pays_an_agent_order_whose_success_callback_was_lost(): void {
+		$payment = $this->answer();
+		$this->ipn( $payment, 1, 'PAID_OUT' );
+		$order = wc_get_order( $payment['orderRef'] );
+		$this->assertSame( array( 'processing', 'payment-1' ), array( $order->get_status(), $order->get_transaction_id() ) );
+		$this->assertTrue( $this->answer()['orderPaid'] );
+	}
+
+	public function test_a_payout_that_differs_from_its_attempt_holds_the_agent_order(): void {
+		$payment = $this->answer();
+		$this->ipn( array( 'amount' => 999 ) + $payment, 1, 'PAID_OUT' );
+		$order = wc_get_order( $payment['orderRef'] );
+		$this->assertSame( array( 'on-hold', 'yes' ), array( $order->get_status(), $order->get_meta( AgentOrder::REVIEW_META, true ) ) );
+		$this->assertFalse( $order->is_paid() );
+	}
+
 	public function test_a_replay_answers_paid_when_the_merchant_paid_the_order_by_hand(): void {
 		$prior = $this->answer();
 		$this->ipn( $prior, 1, 'FAILED' );
@@ -1023,6 +1073,18 @@ class AgentContractTest extends TestCase {
 		$this->assertCount( 2, $order->notes );
 		$this->assertStringContainsString( $prior['paymentId'], $order->notes[1] );
 		$this->assertStringContainsString( 'refund', $order->notes[1] );
+	}
+
+	public function test_a_payout_of_another_payment_on_a_paid_order_is_flagged_for_refund(): void {
+		$prior   = $this->answer();
+		$current = $this->answer( array( 'attempt' => 2 ) );
+		$this->ipn( $current, 2, 'SUCCEEDED' );
+		$this->ipn( $prior, 1, 'PAID_OUT' );
+		$order = wc_get_order( $current['orderRef'] );
+		$this->assertSame(
+			array( 'processing', 'payment-2', 'An additional MONEI payment (payment-1) succeeded on this paid order. Review for a possible duplicate charge and refund.' ),
+			array( $order->get_status(), $order->get_meta( '_payment_order_number_monei', true ), $order->notes[1] ?? null )
+		);
 	}
 
 	public function test_a_numeric_string_attempt_in_signed_payment_metadata_still_pays_the_order(): void {
