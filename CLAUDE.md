@@ -335,7 +335,7 @@ Block checkout payment methods must implement:
 ### MONEI SDK Integration
 
 -   PHP SDK: `monei/monei-php-sdk` (Composer)
--   JS SDK: Loaded via `https://js.monei.com/v2/monei.js`
+-   JS SDK: Loaded via `https://js.monei.com/v3/monei.js`
 -   Components: CardInput, Bizum, PayPal, PaymentRequest (Apple/Google Pay)
 
 ### MONEI Customers
