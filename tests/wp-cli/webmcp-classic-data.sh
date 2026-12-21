@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The data element of the classic checkout tools adapter, over real HTTP.
 # The amounts are what the gateway charges for the cart, the element refreshes with the review table after a
-# shipping change, and a product name cannot break out of it.
+# shipping change, stays with an empty payment method list when no MONEI method is available, and a product
+# name cannot break out of it.
 # It seeds a test key, the cached MONEI payment methods, the gateway settings, a tax rate, a shipping zone, two
 # products and a page with [woocommerce_checkout], then deletes them. It writes the WordPress rewrite
 # `.htaccess` when the tests WordPress has none, then deletes it.
@@ -197,6 +198,28 @@ code="$(curl -s -b "$work/cart.jar" -c "$work/cart.jar" -o "$work/update.json" -
 # 19.99 + 4.20 + 9.00 + 1.89.
 check "$work/update.json" '{"amountTotal": 3508, "amountShipping": 1089}' 'update_order_review with the 9.00 rate'
 
+# An address change that leaves no MONEI method available: the data stays, with no payment method, so an
+# agent can still read the checkout.
+wp eval "
+	\$data = array(
+		'paymentMethods' => array( 'card', 'bizum' ),
+		'metadata'       => array(
+			'card'  => array( 'countries' => array( 'ES' ) ),
+			'bizum' => array( 'countries' => array( 'ES' ) ),
+		),
+	);
+	\$key  = 'payment_methods_' . md5( '$account_id' );
+	set_transient( \$key, \$data, DAY_IN_SECONDS );
+	set_transient( \$key . '_last_ok', \$data, DAY_IN_SECONDS );
+" > /dev/null
+code="$(curl -s -b "$work/cart.jar" -c "$work/cart.jar" -o "$work/abroad.json" -w '%{http_code}' \
+	--data-urlencode "security=$nonce" --data-urlencode 'payment_method=monei' \
+	--data-urlencode 'country=PT' --data-urlencode 'postcode=1100-148' --data-urlencode 'city=Lisboa' \
+	--data-urlencode 'address=Rua Augusta 1' --data-urlencode 'has_full_address=true' --data-urlencode 'post_data=' \
+	"$base/?wc-ajax=update_order_review")"
+[ "$code" = 200 ] || fails+=("update_order_review to PT answers $code")
+check "$work/abroad.json" '{"currency": "EUR", "paymentMethods": []}' 'update_order_review with no MONEI method available'
+
 # A name that would close a plain <script> element.
 stored_name="$(wp post get "$script_product_id" --field=post_title)"
 stored_name="${stored_name#$'\n'}"
@@ -211,4 +234,4 @@ if [ ${#fails[@]} -gt 0 ]; then
 	printf "$test_name: %s\n" "${fails[@]}" >&2
 	exit 1
 fi
-echo "$test_name: the amounts equal the charge, refresh after a shipping change, and a product name stays inside the element"
+echo "$test_name: the amounts equal the charge, refresh after a shipping change, stay with no MONEI method available, and a product name stays inside the element"

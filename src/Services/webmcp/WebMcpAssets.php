@@ -66,16 +66,14 @@ class WebMcpAssets {
 
 	/**
 	 * Print what the classic adapter reports: the amounts the gateway charges and
-	 * the flow of each available MONEI payment method.
+	 * the flow of each available MONEI payment method, if any.
 	 *
 	 * @return void
 	 */
 	public function print_checkout_data() {
-		if ( ! self::is_enabled() || null === WC()->cart ) {
-			return;
-		}
-		$payment_methods = $this->list_payment_methods();
-		if ( ! $payment_methods ) {
+		// The same rule as the adapter script. With no available method the data
+		// still shows the totals, with an empty payment method list.
+		if ( ! self::is_enabled() || null === WC()->cart || ! $this->has_enabled_monei_gateway() ) {
 			return;
 		}
 
@@ -90,7 +88,7 @@ class WebMcpAssets {
 			'amountShipping' => self::to_monei_amount( array( $cart->get_shipping_total(), $cart->get_shipping_tax() ), $decimals ),
 			'amountTax'      => self::to_monei_amount( array( $cart->get_total_tax() ), $decimals ),
 			'lineItems'      => array(),
-			'paymentMethods' => $payment_methods,
+			'paymentMethods' => $this->list_payment_methods(),
 		);
 		foreach ( $cart->get_cart() as $item ) {
 			$data['lineItems'][] = array(
