@@ -304,7 +304,7 @@ class AgentContractTest extends TestCase {
 			$this->assertSame( $meta, $order->payment_meta() );
 		}
 		$this->assertSame( $paid['paymentId'], $order->get_meta( '_payment_order_number_monei', true ) );
-		// Bug: payment_complete() with no ID leaves the order transaction ID empty, so WooCommerce shows and refunds no MONEI payment.
+		// Bug: payment_complete() with no ID leaves the order transaction ID empty, so the order shows no MONEI payment.
 		$this->assertSame( $paid['paymentId'], $order->get_transaction_id() );
 	}
 

@@ -1,6 +1,6 @@
 <?php
 /**
- * Every payment_complete() call names the MONEI payment.
+ * The redirect check names the MONEI payment when it completes an order.
  *
  * @package Monei
  */
@@ -14,21 +14,13 @@ class PaymentCompleteTransactionIdTest extends TestCase {
 	use SourceCode;
 
 	/**
-	 * Bug: payment_complete() with no argument leaves the order transaction ID empty. The order then shows no
-	 * MONEI payment, and the redirect path, which no behaviour test runs, could lose the ID again unnoticed.
-	 *
-	 * @dataProvider callers
+	 * Bug: payment_complete() with no ID leaves the order transaction ID empty, so the order shows no MONEI payment.
+	 * AgentContractTest covers the IPN; no unit test runs the redirect path, so this scan guards it.
 	 */
-	public function test_payment_complete_gets_the_payment_id( string $file ) {
-		$code = $this->code( $file );
-		$this->assertStringContainsString( '->payment_complete(', $code );
-		$this->assertStringNotContainsString( '->payment_complete()', $code );
-	}
-
-	public function callers() {
-		return array(
-			'IPN'      => array( 'includes/class-wc-monei-ipn.php' ),
-			'redirect' => array( 'includes/class-wc-monei-redirect-hooks.php' ),
+	public function test_the_redirect_check_completes_the_order_with_the_verified_payment_id() {
+		$this->assertStringContainsString(
+			'$order->payment_complete($payment->getId());',
+			$this->code( 'includes/class-wc-monei-redirect-hooks.php' )
 		);
 	}
 }
