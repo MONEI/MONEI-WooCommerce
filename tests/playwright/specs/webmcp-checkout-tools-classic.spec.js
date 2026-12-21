@@ -33,9 +33,9 @@ const {
  * conformance scenarios of docs/checkout-tools-contract.md in MONEI/monei-js,
  * by their exact names, plus the test mode the summary must carry.
  *
- * Expected run with MONEI_JS_LOCAL set: 9 passed, 2 skipped (scenarios 4 and 5
+ * Expected run with MONEI_JS_LOCAL set: 11 passed, 2 skipped (scenarios 4 and 5
  * with the MONEI payment page need a real MONEI test key; they run when
- * MONEI_TEST_API_KEY is set, and then 11 pass). Scenario 6 needs a public
+ * MONEI_TEST_API_KEY is set, and then 13 pass). Scenario 6 needs a public
  * HTTPS store and is not in this file.
  *
  * Every test fails on a `console.warn` from monei.js: it means the adapter
@@ -330,6 +330,24 @@ test.describe( 'WebMCP checkout tools on the classic checkout', () => {
 		} );
 	} );
 
+	// Bug: the empty MONEI cardholder name of the embedded card is not
+	// reported, so the agent submits and the card step refuses it.
+	test( 'summary missing lists the empty cardholder name of the embedded card', async ( {
+		page,
+	} ) => {
+		await openCheckout( page );
+		await page.locator( '#payment_method_monei' ).check();
+		await fillBilling( page );
+		await waitForIdleCheckout( page );
+
+		// The payment box slides open.
+		await expect
+			.poll( async () => ( await readSummary( page ) ).missing )
+			.toEqual( [
+				{ field: 'monei_cardholder_name', label: 'Cardholder Name' },
+			] );
+	} );
+
 	// Bug: a refused submit locks the agent out (a flag or an error state left
 	// set), or the retry never reaches the store. The server refuses the
 	// postcode after the form is `processing`, so the first answer is
@@ -475,6 +493,37 @@ test.describe( 'WebMCP checkout tools on the classic checkout', () => {
 		} finally {
 			removeShippingZone( zoneId );
 		}
+	} );
+
+	// Bug: a second submit while the MONEI card step tokenizes sends the
+	// order twice, before WooCommerce marks the form `processing`.
+	test( 'place_order refuses while the card token step runs', async ( {
+		page,
+	} ) => {
+		writeGatewaySettings( { monei: CARD_REDIRECT } );
+		await keepCheckoutAdapter( page );
+		const orderRequests = watchOrderRequests( page );
+
+		await openCheckout( page );
+		await page.locator( '#payment_method_monei' ).check();
+		await fillBilling( page );
+		await waitForIdleCheckout( page );
+
+		expect(
+			await page.evaluate( async () => {
+				await window.moneiTestAdapter.getCheckout();
+				// As monei-cc-classic.js marks the form while it tokenizes.
+				document
+					.querySelector( 'form.checkout' )
+					.classList.add( 'monei-card-tokenizing' );
+				return window.moneiTestAdapter.placeOrder( { method: 'card' } );
+			} )
+		).toEqual( {
+			status: 'error',
+			message: 'The store checkout is busy. Try again in a moment.',
+		} );
+		await page.waitForTimeout( 1000 );
+		expect( orderRequests ).toEqual( [] );
 	} );
 
 	// Bug: the adapter clicks Place order for a method the buyer changed after
