@@ -1,6 +1,9 @@
 const { defineConfig, devices } = require( '@playwright/test' );
 const { baseUrl } = require( './utils/env' );
 
+// Anchored to the file name: this checkout's own path can contain "webmcp-".
+const WEBMCP_SPECS = /[\\/]webmcp-[^\\/]*\.spec\.js$/;
+
 /**
  * Playwright config for the MONEI card payment E2E suite.
  *
@@ -56,7 +59,7 @@ module.exports = defineConfig( {
 	projects: [
 		{
 			name: 'chromium',
-			testIgnore: /payment-methods-rendering\.spec\.js/,
+			testIgnore: [ /payment-methods-rendering\.spec\.js/, WEBMCP_SPECS ],
 			use: { ...devices[ 'Desktop Chrome' ] },
 		},
 		{
@@ -66,6 +69,20 @@ module.exports = defineConfig( {
 			testMatch: /payment-methods-rendering\.spec\.js/,
 			retries: 0,
 			use: { ...devices[ 'Desktop Chrome' ] },
+		},
+		{
+			// WebMCP checkout tools conformance (docs/checkout-tools-contract.md in
+			// monei-js). `document.modelContext` is behind the experimental flag.
+			// No retries, as in `visual`.
+			name: 'webmcp',
+			testMatch: WEBMCP_SPECS,
+			retries: 0,
+			use: {
+				...devices[ 'Desktop Chrome' ],
+				launchOptions: {
+					args: [ '--enable-experimental-web-platform-features' ],
+				},
+			},
 		},
 	],
 } );
