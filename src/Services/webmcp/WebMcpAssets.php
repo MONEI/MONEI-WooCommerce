@@ -187,7 +187,7 @@ class WebMcpAssets {
 			return;
 		}
 
-		if ( ! $this->is_store_checkout_page() || ! $this->has_available_monei_gateway() ) {
+		if ( ! $this->is_store_checkout_page() || ! $this->has_enabled_monei_gateway() ) {
 			return;
 		}
 
@@ -237,13 +237,20 @@ class WebMcpAssets {
 	}
 
 	/**
-	 * Whether the buyer can pay with at least one MONEI gateway here.
+	 * Whether the merchant turned on a MONEI gateway and saved a key.
+	 *
+	 * Not current availability: a country-limited method can become available
+	 * when the buyer changes the billing country, and the adapters report
+	 * availability as it changes.
 	 *
 	 * @return bool
 	 */
-	private function has_available_monei_gateway() {
-		foreach ( array_keys( WC()->payment_gateways()->get_available_payment_gateways() ) as $id ) {
-			if ( 0 === strpos( (string) $id, MONEI_GATEWAY_ID ) ) {
+	private function has_enabled_monei_gateway() {
+		if ( '' === $this->api_key_service->get_api_key() || '' === $this->api_key_service->get_account_id() ) {
+			return false;
+		}
+		foreach ( WC()->payment_gateways()->payment_gateways() as $id => $gateway ) {
+			if ( 0 === strpos( (string) $id, MONEI_GATEWAY_ID ) && 'yes' === $gateway->enabled ) {
 				return true;
 			}
 		}

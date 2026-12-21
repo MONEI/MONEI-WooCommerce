@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The "WebMCP for browser agents" setting over real HTTP.
 # Off: each page that loads monei.js prints `disableWebMCP()` right after it, and no checkout tools adapter.
-# On: no disable; the store checkout loads monei.js and the adapter, also when every MONEI method is a redirect,
-# and order-pay and order-received never load the adapter. The adapter gets the MONEI test mode of the API key.
+# On: no disable; the store checkout loads monei.js and the adapter, also when every MONEI method is a redirect or
+# no enabled method serves the buyer country, and order-pay and order-received never load the adapter.
+# The adapter gets the MONEI test mode of the API key.
 # It seeds a test key, the cached MONEI payment methods, the gateway settings, a customer, a product and an order,
 # then deletes them. It writes the WordPress rewrite `.htaccess` when the tests WordPress has none, then deletes it.
 # Run it in the wp-env tests environment only, never `cli`: the dev environment serves the tunnel shop.
@@ -220,8 +221,34 @@ has live-checkout 'wp-block-woocommerce-checkout' 'Blocks checkout'
 has live-checkout "$adapter" 'checkout tools adapter'
 has live-checkout 'window.moneiCheckoutTools = {"testMode":false};' 'testMode false'
 
+# The only enabled MONEI method serves another country than the buyer's: it can become available when the buyer
+# changes the billing country on the page, so the adapter still loads.
+settings '{
+	"monei": {"enabled": "no"},
+	"monei_bizum": {"enabled": "yes", "mode": "yes"},
+	"monei_paypal": {"enabled": "no"},
+	"monei_mbway": {"enabled": "no"},
+	"monei_multibanco": {"enabled": "no"},
+	"monei_apple_google": {"enabled": "no"}
+}'
+wp eval "
+	\$other = 'ES' === WC()->countries->get_base_country() ? 'PT' : 'ES';
+	\$data  = array(
+		'paymentMethods' => array( 'bizum' ),
+		'metadata'       => array( 'bizum' => array( 'countries' => array( \$other ) ) ),
+	);
+	\$key   = 'payment_methods_' . md5( '$account_id' );
+	set_transient( \$key, \$data, DAY_IN_SECONDS );
+	set_transient( \$key . '_last_ok', \$data, DAY_IN_SECONDS );
+" > /dev/null
+fetch country-checkout "$checkout_url"
+has country-checkout 'wp-block-woocommerce-checkout' 'Blocks checkout'
+# The Store API cart preload, URL-encoded, lists no available method: Bizum is enabled but not available.
+has country-checkout '%22payment_methods%22%3A%5B%5D' 'an empty available payment method list'
+has country-checkout "$adapter" 'checkout tools adapter'
+
 if [ ${#fails[@]} -gt 0 ]; then
 	printf 'webmcp assets: %s\n' "${fails[@]}" >&2
 	exit 1
 fi
-echo 'webmcp assets: off disables WebMCP after monei.js on every page; on loads the adapter on the store checkout only, with the test mode'
+echo 'webmcp assets: off disables WebMCP after monei.js on every page; on loads the adapter on the store checkout only, with the test mode, also while no enabled MONEI method serves the buyer country'
