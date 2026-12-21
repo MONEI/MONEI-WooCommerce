@@ -273,7 +273,7 @@ class WC_Monei_IPN {
 			// Payment completed.
 			$order->add_order_note( $order_note );
 
-			$order->payment_complete();
+			$order->payment_complete( $monei_id );
 			if ( 'completed' === monei_get_settings( 'orderdo', monei_get_option_key_from_order( $order ) ) ) {
 				$order->update_status( 'completed', __( 'Order Completed by MONEI', 'monei' ) );
 			}
