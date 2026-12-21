@@ -38,6 +38,7 @@ use Monei\Services\payment\MoneiPaymentServices;
 use Monei\Services\PaymentMethodFormatter;
 use Monei\Services\PaymentMethodsService;
 use Monei\Services\sdk\MoneiSdkClientFactory;
+use Monei\Services\webmcp\WebMcpAssets;
 use Monei\Services\WpOptionStore;
 use Monei\Templates\NoticeAdminDependency;
 use Monei\Templates\NoticeAdminNewInstall;
@@ -102,6 +103,7 @@ return array(
 	ExpressCartBackup::class                => fn() => new ExpressCartBackup(),
 	ExpressCheckoutAjaxHandler::class       => fn( Container $c ) => new ExpressCheckoutAjaxHandler( $c->get( ExpressCartBackup::class ) ),
 	ExpressCheckoutAssets::class            => fn() => new ExpressCheckoutAssets(),
+	WebMcpAssets::class                     => fn() => new WebMcpAssets(),
 	WooCommerceSubscriptionsHandler::class  => fn( Container $c ) => new WooCommerceSubscriptionsHandler( $c->get( MoneiSdkClientFactory::class ) ),
 	YithSubscriptionPluginHandler::class    => fn( Container $c ) => new YithSubscriptionPluginHandler( $c->get( MoneiSdkClientFactory::class ) ),
 	SubscriptionService::class              => fn( Container $c ) => new SubscriptionService(

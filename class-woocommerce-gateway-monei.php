@@ -16,6 +16,7 @@ use Monei\Services\BlockSupportService;
 use Monei\Services\CustomerService;
 use Monei\Services\express\ExpressCheckoutAjaxHandler;
 use Monei\Services\express\ExpressCheckoutAssets;
+use Monei\Services\webmcp\WebMcpAssets;
 use Monei\Services\MoneiApplePayVerificationService;
 use Monei\Services\payment\MoneiPaymentServices;
 use Monei\Services\payment\TokenSessionId;
@@ -354,6 +355,7 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 			// resolve the handler here and register them.
 			ContainerProvider::getContainer()->get( ExpressCheckoutAjaxHandler::class )->init();
 			ContainerProvider::getContainer()->get( ExpressCheckoutAssets::class )->init();
+			ContainerProvider::getContainer()->get( WebMcpAssets::class )->init();
 			// Runs on every request, so a failure must not take down the site.
 			try {
 				ContainerProvider::getContainer()->get( CustomerService::class )->init();

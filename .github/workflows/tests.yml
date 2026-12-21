@@ -121,6 +121,9 @@ jobs:
             - name: Feed URLs answer the gzip file
               run: tests/wp-cli/agent-feed.sh http://localhost:8889
 
+            - name: WebMCP setting controls monei.js and the checkout tools
+              run: tests/wp-cli/webmcp-assets.sh http://localhost:8889
+
     # `secrets` is not readable from a job level `if`, so the gate has to be a job
     # that reads them and publishes a plain output.
     e2e-environment:
