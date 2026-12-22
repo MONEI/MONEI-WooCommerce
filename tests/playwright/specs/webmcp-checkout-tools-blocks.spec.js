@@ -1,4 +1,5 @@
 const { test, expect } = require( '@playwright/test' );
+const { CARDS, fillCard, waitForCardFields } = require( '../utils/checkout' );
 const { isStoreSeeded } = require( '../utils/fixtures' );
 const { routeLocalMoneiJs } = require( '../utils/monei-js-local' );
 const {
@@ -31,8 +32,8 @@ const {
  * scenarios of docs/checkout-tools-contract.md in MONEI/monei-js, by their
  * exact names, plus the test mode the summary must carry.
  *
- * Expected run on a seeded store, as in CI: 10 passed. On a store that
- * `pnpm test:e2e:seed` did not seed: 8 passed, 2 skipped (scenarios 4 and 5 need
+ * Expected run on a seeded store, as in CI: 12 passed. On a store that
+ * `pnpm test:e2e:seed` did not seed: 10 passed, 2 skipped (scenarios 4 and 5 need
  * a real MONEI test key to open the MONEI payment page). Scenario 6 needs an
  * HTTPS store and is not in this file.
  *
@@ -151,6 +152,22 @@ const watchOrderRequests = ( page ) => {
 	} );
 	return requests;
 };
+
+/**
+ * Answer the card token requests in the place of MONEI. The last call wins.
+ * @param {import('@playwright/test').Page} page          - Page under test
+ * @param {Object}                          answer        - The answer
+ * @param {number}                          answer.status - HTTP status
+ * @param {Object}                          answer.json   - Body
+ */
+const answerCardToken = ( page, { status, json } ) =>
+	page.route( /\/v1\/tokens(\?|$)/, ( route ) =>
+		route.fulfill( {
+			status,
+			json,
+			headers: { 'access-control-allow-origin': '*' },
+		} )
+	);
 
 const readSummary = ( page ) => callTool( page, 'monei_get_checkout_summary' );
 
@@ -336,6 +353,65 @@ test.describe( 'WebMCP checkout tools on the Blocks checkout', () => {
 		);
 		await expect.poll( () => orderRequests.length ).toBe( 2 );
 	} );
+
+	// Bug: the card form refuses the submit but Blocks does not see the refusal,
+	// so the agent gets `submitted` for an order that was never sent. Or the
+	// error of a failed card request stays and blocks every later try.
+	for ( const layout of [ 'split', 'single' ] ) {
+		test( `place_order answers error when the ${ layout } card form refuses, and works again`, async ( {
+			page,
+		} ) => {
+			writeGatewaySettings( {
+				monei: {
+					...EMBEDDED_GATEWAYS.monei,
+					card_field_layout: layout,
+				},
+			} );
+			const orderRequests = watchOrderRequests( page );
+			await openCheckout( page );
+			await fillBilling( page );
+			// The apostrophe breaks the name rule of the plugin, but the buyer can pay.
+			await page
+				.getByTestId( 'cardholder-name-input' )
+				.fill( "Ana O'Brien" );
+			await waitForCardFields( page, layout );
+
+			await test.step( 'empty card', async () => {
+				expect( await callTool( page, 'monei_place_order' ) ).toEqual( {
+					status: 'error',
+					message: expect.stringContaining(
+						'Please check your card details.'
+					),
+				} );
+			} );
+
+			await test.step( 'MONEI refuses the card request', async () => {
+				await answerCardToken( page, {
+					status: 400,
+					json: { status: 'ERROR', message: 'Refused by the test' },
+				} );
+				await fillCard( page, layout, CARDS.visaFrictionless );
+				expect( await callTool( page, 'monei_place_order' ) ).toEqual( {
+					status: 'error',
+					message: expect.stringContaining(
+						'MONEI token could not be generated.'
+					),
+				} );
+			} );
+			expect( orderRequests ).toEqual( [] );
+
+			await test.step( 'MONEI accepts the card request', async () => {
+				await answerCardToken( page, {
+					status: 200,
+					json: { token: 'e2e-card-token' },
+				} );
+				expect(
+					( await callTool( page, 'monei_place_order' ) ).status
+				).toBe( 'submitted' );
+				await expect.poll( () => orderRequests.length ).toBe( 1 );
+			} );
+		} );
+	}
 
 	// Bug: the opt-out leaks the tools, the origin-trial token, or `tools` in
 	// the card frame. The setting-on load first shows that each one is there,

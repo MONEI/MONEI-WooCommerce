@@ -138,33 +138,28 @@ const MoneiCCSingleContent = ( props ) => {
 				return true;
 			}
 
-			// Validate cardholder name
-			if ( ! cardholderName.validate() ) {
+			// The name rule also refuses real names, for example O'Brien. It shows
+			// its error on the field, but only an empty name stops the order.
+			cardholderName.validate();
+			// Blocks ignores an answer that has no `type`.
+			if ( ! cardholderName.value.trim() ) {
 				return {
-					errorMessage: cardholderName.error,
+					type: responseTypes.ERROR,
+					errorMessage: moneiData.nameErrorString,
 				};
 			}
 
-			// Check card input error
-			if ( cardInput.error ) {
-				return {
-					errorMessage: cardInput.error,
-				};
-			}
-
-			// Check card input validity
-			if ( ! cardInput.isValid ) {
-				return {
-					errorMessage: moneiData.cardErrorString,
-				};
-			}
-
-			// Try to create token if not exists
+			// The token request validates the card. `cardInput.error` must not stop
+			// it: it also keeps the error of the last failed request, and the
+			// shopper must be able to try again.
 			if ( ! tokenRef.current && ! cardInput.token ) {
 				const newToken = await createPaymentToken();
 				if ( ! newToken ) {
 					return {
-						errorMessage: moneiData.tokenErrorString,
+						type: responseTypes.ERROR,
+						errorMessage: cardInput.isValid
+							? moneiData.tokenErrorString
+							: moneiData.cardErrorString,
 					};
 				}
 			}
@@ -179,7 +174,9 @@ const MoneiCCSingleContent = ( props ) => {
 		cardholderName,
 		cardInput,
 		createPaymentToken,
+		responseTypes,
 		moneiData.cardErrorString,
+		moneiData.nameErrorString,
 		moneiData.tokenErrorString,
 	] );
 
