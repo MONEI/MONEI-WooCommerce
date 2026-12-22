@@ -1,5 +1,10 @@
 const { test, expect } = require( '@playwright/test' );
-const { CARDS, fillCard, waitForCardFields } = require( '../utils/checkout' );
+const {
+	CARDS,
+	cardInput,
+	fillCard,
+	waitForCardFields,
+} = require( '../utils/checkout' );
 const { isStoreSeeded } = require( '../utils/fixtures' );
 const { routeLocalMoneiJs } = require( '../utils/monei-js-local' );
 const {
@@ -409,6 +414,34 @@ test.describe( 'WebMCP checkout tools on the Blocks checkout', () => {
 					( await callTool( page, 'monei_place_order' ) ).status
 				).toBe( 'submitted' );
 				await expect.poll( () => orderRequests.length ).toBe( 1 );
+				await expect(
+					page.locator(
+						'.wc-block-components-notice-banner.is-error'
+					)
+				).toBeVisible();
+			} );
+
+			// Bug: the store refuses the order, the buyer changes the card, and
+			// the token of the first card pays.
+			await test.step( 'a changed card gets a new token', async () => {
+				await answerCardToken( page, {
+					status: 200,
+					json: { token: 'e2e-changed-card-token' },
+				} );
+				const cvc = cardInput( page, layout, 'cvc' );
+				await cvc.click();
+				await cvc.press( 'End' );
+				await cvc.press( 'Backspace' );
+				await cvc.press( '4' );
+				const order = page.waitForRequest( ( request ) =>
+					( request.postData() || '' ).includes(
+						'monei_payment_token'
+					)
+				);
+				await callTool( page, 'monei_place_order' );
+				expect( ( await order ).postData() ).toContain(
+					'e2e-changed-card-token'
+				);
 			} );
 		} );
 	}

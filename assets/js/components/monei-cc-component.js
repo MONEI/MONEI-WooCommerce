@@ -83,6 +83,13 @@ const MoneiCCSingleContent = ( props ) => {
 		cardInput.updateProps( { amount } );
 	}, [ amount, cardInput ] );
 
+	// The hook drops the token when the shopper changes the card.
+	useEffect( () => {
+		if ( ! cardInput.token ) {
+			tokenRef.current = null;
+		}
+	}, [ cardInput.token ] );
+
 	/**
 	 * Create payment token
 	 */
@@ -138,12 +145,12 @@ const MoneiCCSingleContent = ( props ) => {
 				return true;
 			}
 
-			// The name rule also refuses real names, for example O'Brien. It shows
-			// its error on the field, but only an empty name stops the order.
-			cardholderName.validate();
-			// Blocks ignores an answer that has no `type`.
+			// The name rule also refuses real names, for example O'Brien, so only
+			// an empty name stops the order.
 			if ( ! cardholderName.value.trim() ) {
+				cardholderName.validate();
 				return {
+					// WooCommerce 9.8 and later ignore an answer that has no `type`.
 					type: responseTypes.ERROR,
 					errorMessage: moneiData.nameErrorString,
 				};
@@ -157,9 +164,9 @@ const MoneiCCSingleContent = ( props ) => {
 				if ( ! newToken ) {
 					return {
 						type: responseTypes.ERROR,
-						errorMessage: cardInput.isValid
-							? moneiData.tokenErrorString
-							: moneiData.cardErrorString,
+						errorMessage: cardInput.isCardRefusedRef.current
+							? moneiData.cardErrorString
+							: moneiData.tokenErrorString,
 					};
 				}
 			}

@@ -67,6 +67,13 @@ export const MoneiCCGroupContent = ( props ) => {
 	// Card group management — the hook owns the amount sync
 	const cardGroup = useMoneiCardGroup( cardGroupConfig, props.amount );
 
+	// The hook drops the token when the shopper changes the card.
+	useEffect( () => {
+		if ( ! cardGroup.token ) {
+			tokenRef.current = null;
+		}
+	}, [ cardGroup.token ] );
+
 	/**
 	 * Create payment token
 	 */
@@ -100,12 +107,12 @@ export const MoneiCCGroupContent = ( props ) => {
 				return true;
 			}
 
-			// The name rule also refuses real names, for example O'Brien. It shows
-			// its error on the field, but only an empty name stops the order.
-			cardholderName.validate();
-			// Blocks ignores an answer that has no `type`.
+			// The name rule also refuses real names, for example O'Brien, so only
+			// an empty name stops the order.
 			if ( ! cardholderName.value.trim() ) {
+				cardholderName.validate();
 				return {
+					// WooCommerce 9.8 and later ignore an answer that has no `type`.
 					type: responseTypes.ERROR,
 					errorMessage: moneiData.nameErrorString,
 				};
@@ -119,9 +126,9 @@ export const MoneiCCGroupContent = ( props ) => {
 				if ( ! newToken ) {
 					return {
 						type: responseTypes.ERROR,
-						errorMessage: cardGroup.isValid
-							? moneiData.tokenErrorString
-							: moneiData.cardErrorString,
+						errorMessage: cardGroup.isCardRefusedRef.current
+							? moneiData.cardErrorString
+							: moneiData.tokenErrorString,
 					};
 				}
 			}
