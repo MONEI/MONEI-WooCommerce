@@ -430,15 +430,17 @@ test.describe( 'WebMCP checkout tools on the Blocks checkout', () => {
 				} );
 				const cvc = cardInput( page, layout, 'cvc' );
 				await cvc.click();
-				await cvc.press( 'End' );
-				await cvc.press( 'Backspace' );
-				await cvc.press( '4' );
+				await cvc.press( 'ControlOrMeta+a' );
+				await cvc.pressSequentially( '124', { delay: 40 } );
+				await expect( cvc ).toHaveValue( '124' );
 				const order = page.waitForRequest( ( request ) =>
 					( request.postData() || '' ).includes(
 						'monei_payment_token'
 					)
 				);
-				await callTool( page, 'monei_place_order' );
+				expect(
+					( await callTool( page, 'monei_place_order' ) ).status
+				).toBe( 'submitted' );
 				expect( ( await order ).postData() ).toContain(
 					'e2e-changed-card-token'
 				);
