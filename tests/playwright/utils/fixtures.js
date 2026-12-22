@@ -45,4 +45,17 @@ const writeFixtures = ( values ) =>
 const fixture = ( key, envName, fallback ) =>
 	process.env[ envName ] || readFixtures()[ key ] || fallback;
 
-module.exports = { FIXTURES_FILE, fixture, readFixtures, writeFixtures };
+/**
+ * Whether the seed ran on this site. It writes the fixtures only after MONEI
+ * accepted `MONEI_TEST_API_KEY` and the store holds it.
+ * @return {boolean} Whether the store has a real MONEI test key
+ */
+const isStoreSeeded = () => fs.existsSync( FIXTURES_FILE );
+
+module.exports = {
+	FIXTURES_FILE,
+	fixture,
+	isStoreSeeded,
+	readFixtures,
+	writeFixtures,
+};
