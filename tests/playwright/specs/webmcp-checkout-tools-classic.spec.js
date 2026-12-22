@@ -88,6 +88,17 @@ const fillBilling = async ( page, overrides = {} ) => {
 };
 
 /**
+ * Select a payment method as a buyer does. Storefront hides the radio, so only
+ * its label takes the click.
+ * @param {import('@playwright/test').Page} page - Page under test
+ * @param {string}                          id   - WooCommerce gateway id
+ */
+const selectGateway = async ( page, id ) => {
+	await page.locator( `label[for="payment_method_${ id }"]` ).click();
+	await expect( page.locator( `#payment_method_${ id }` ) ).toBeChecked();
+};
+
+/**
  * Hold the next classic recalculation request.
  * @param {import('@playwright/test').Page} page - Page under test
  * @return {Promise<{isHeld: Promise<void>, release: Function}>} Controls
@@ -313,7 +324,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout', () => {
 	} ) => {
 		writeGatewaySettings( { monei: CARD_REDIRECT } );
 		await openCheckout( page );
-		await page.locator( '#payment_method_monei' ).check();
+		await selectGateway( page, 'monei' );
 		await fillBilling( page, { billing_city: null } );
 		await waitForIdleCheckout( page );
 
@@ -330,7 +341,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout', () => {
 		page,
 	} ) => {
 		await openCheckout( page );
-		await page.locator( '#payment_method_monei' ).check();
+		await selectGateway( page, 'monei' );
 		await fillBilling( page );
 		await waitForIdleCheckout( page );
 
@@ -352,7 +363,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout', () => {
 		writeGatewaySettings( { monei: CARD_REDIRECT } );
 		const orderRequests = watchOrderRequests( page );
 		await openCheckout( page );
-		await page.locator( '#payment_method_monei' ).check();
+		await selectGateway( page, 'monei' );
 		await fillBilling( page, { billing_postcode: 'ABCDE' } );
 		await waitForIdleCheckout( page );
 		const ordersBefore = countOrders();
@@ -499,7 +510,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout', () => {
 		const orderRequests = watchOrderRequests( page );
 
 		await openCheckout( page );
-		await page.locator( '#payment_method_monei' ).check();
+		await selectGateway( page, 'monei' );
 		await fillBilling( page );
 		await waitForIdleCheckout( page );
 
@@ -531,7 +542,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout', () => {
 
 		await openCheckout( page );
 		await fillBilling( page );
-		await page.locator( '#payment_method_bacs' ).check();
+		await selectGateway( page, 'bacs' );
 		await waitForIdleCheckout( page );
 		const ordersBefore = countOrders();
 
@@ -562,7 +573,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout, real MONEI key', 
 	} ) => {
 		writeGatewaySettings( { monei: CARD_REDIRECT } );
 		await openCheckout( page );
-		await page.locator( '#payment_method_monei' ).check();
+		await selectGateway( page, 'monei' );
 		await fillBilling( page );
 		await waitForIdleCheckout( page );
 
@@ -581,7 +592,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout, real MONEI key', 
 	} ) => {
 		writeGatewaySettings( { monei: CARD_REDIRECT } );
 		await openCheckout( page );
-		await page.locator( '#payment_method_monei' ).check();
+		await selectGateway( page, 'monei' );
 		await fillBilling( page, { billing_postcode: 'ABCDE' } );
 		await waitForIdleCheckout( page );
 

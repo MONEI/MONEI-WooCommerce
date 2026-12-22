@@ -33,6 +33,7 @@ const OPTIONS = [
 	'woocommerce_price_num_decimals',
 	'woocommerce_enable_guest_checkout',
 	'woocommerce_bacs_settings',
+	'woocommerce_gateway_order',
 	'woocommerce_checkout_page_id',
 	'monei_apikey_mode',
 	'monei_test_apikey',
@@ -89,7 +90,7 @@ const EMBEDDED_GATEWAYS = {
 
 /**
  * Seed the store the specs read: EUR, Madrid, no tax, one 19.99 product and
- * every MONEI gateway. Bank transfer is on as the non-MONEI method.
+ * every MONEI gateway, card first. Bank transfer is on as the non-MONEI method.
  *
  * Key `fake` (default): a fake MONEI key in test mode, live too, and the cached
  * payment methods, so the gateways show without a MONEI call and no payment
@@ -149,6 +150,11 @@ const writeStore = ( { key } ) => {
 		woocommerce_price_num_decimals: '2',
 		woocommerce_enable_guest_checkout: 'yes',
 		woocommerce_bacs_settings: { enabled: 'yes' },
+		// The checkout preselects the first method. A fresh store lists bank
+		// transfer first, so the card would not be selected.
+		woocommerce_gateway_order: Object.fromEntries(
+			[ ...GATEWAY_IDS, 'bacs' ].map( ( id, index ) => [ id, index ] )
+		),
 		monei_apikey_mode: 'test',
 		monei_webmcp_enabled: null,
 		monei_payment_methods_backoff: null,
@@ -218,19 +224,22 @@ const restoreStore = ( state ) => {
 	if ( ! state ) {
 		return;
 	}
-	// First: a WP-CLI call that still loads the fake key caches its payment
-	// methods again.
-	writeOptions( state.saved );
-	wpCli( [
-		'eval',
-		`$key = 'payment_methods_' . md5( '${ ACCOUNT_ID }' );
-		delete_transient( $key );
-		delete_transient( $key . '_last_ok' );
-		wp_delete_post( ${ Number( state.productId ) }, true );
-		if ( ${ Number( state.classicPageId ) } ) {
-			wp_delete_post( ${ Number( state.classicPageId ) }, true );
-		}`,
-	] );
+	try {
+		// First: a WP-CLI call that still loads the fake key caches its payment
+		// methods again.
+		writeOptions( state.saved );
+	} finally {
+		wpCli( [
+			'eval',
+			`$key = 'payment_methods_' . md5( '${ ACCOUNT_ID }' );
+			delete_transient( $key );
+			delete_transient( $key . '_last_ok' );
+			wp_delete_post( ${ Number( state.productId ) }, true );
+			if ( ${ Number( state.classicPageId ) } ) {
+				wp_delete_post( ${ Number( state.classicPageId ) }, true );
+			}`,
+		] );
+	}
 };
 
 /**
