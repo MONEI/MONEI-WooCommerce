@@ -1,8 +1,6 @@
 const { test, expect } = require( '@playwright/test' );
-const {
-	MONEI_JS_LOCAL_SKIP_REASON,
-	routeLocalMoneiJs,
-} = require( '../utils/monei-js-local' );
+const { isStoreSeeded } = require( '../utils/fixtures' );
+const { routeLocalMoneiJs } = require( '../utils/monei-js-local' );
 const {
 	activatePluginUnderTest,
 	wpCli,
@@ -33,10 +31,10 @@ const {
  * scenarios of docs/checkout-tools-contract.md in MONEI/monei-js, by their
  * exact names, plus the test mode the summary must carry.
  *
- * Expected run with MONEI_JS_LOCAL set: 8 passed, 2 skipped (scenarios 4 and 5
- * need a real MONEI test key to open the MONEI payment page; they run when
- * MONEI_TEST_API_KEY is set, and then 10 pass). Scenario 6 needs a public HTTPS
- * store and is not in this file.
+ * Expected run on a seeded store, as in CI: 10 passed. On a store that
+ * `pnpm test:e2e:seed` did not seed: 8 passed, 2 skipped (scenarios 4 and 5 need
+ * a real MONEI test key to open the MONEI payment page). Scenario 6 needs an
+ * HTTPS store and is not in this file.
  *
  * Every test fails on a `console.warn` from monei.js: it means the adapter
  * returned a shape the contract refuses.
@@ -51,9 +49,8 @@ const BILLING_FIELDS = {
 	'billing-city': BILLING.city,
 	'billing-phone': BILLING.phone,
 };
-const HAS_REAL_KEY = Boolean( process.env.MONEI_TEST_API_KEY );
-const REAL_KEY_SKIP_REASON =
-	'Opening the MONEI payment page needs a real MONEI test key; set MONEI_TEST_API_KEY and seed the store with it';
+const NOT_SEEDED_SKIP_REASON =
+	'Opening the MONEI payment page needs a store with a real MONEI test key; set MONEI_TEST_API_KEY and run pnpm test:e2e:seed';
 
 /**
  * Fill the Blocks billing form, except the fields the test leaves untouched.
@@ -161,9 +158,6 @@ const findMethod = ( summary, method ) =>
 	summary.paymentMethods.find( ( entry ) => entry.method === method );
 
 const setUpSuite = ( { key } ) => {
-	// Before beforeAll, so a run that skips never seeds the store.
-	test.skip( ! process.env.MONEI_JS_LOCAL, MONEI_JS_LOCAL_SKIP_REASON );
-
 	test.beforeAll( () => {
 		activatePluginUnderTest();
 		state = seedStore( { key } );
@@ -440,7 +434,7 @@ test.describe( 'WebMCP checkout tools on the Blocks checkout', () => {
 } );
 
 test.describe( 'WebMCP checkout tools on the Blocks checkout, real MONEI key', () => {
-	test.skip( ! HAS_REAL_KEY, REAL_KEY_SKIP_REASON );
+	test.skip( ! isStoreSeeded(), NOT_SEEDED_SKIP_REASON );
 	setUpSuite( { key: 'store' } );
 
 	// Bug: a redirect method never reaches the MONEI payment page.

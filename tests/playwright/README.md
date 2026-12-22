@@ -74,6 +74,18 @@ The gate sits on each card spec's `describe`, so it takes the whole file with it
 
 The Bizum **registration** test runs everywhere — it asks WordPress what the blocks integration registered, which no IP can change.
 
+## WebMCP checkout tools
+
+`specs/webmcp-checkout-tools-{blocks,classic}.spec.js` are the conformance scenarios of `docs/checkout-tools-contract.md` in MONEI/monei-js. They run in their own Playwright project, `webmcp`, which starts Chromium with `--enable-experimental-web-platform-features` for `document.modelContext`, with no retries:
+
+```bash
+pnpm test:e2e --project=webmcp
+```
+
+They use the released monei.js. Set `MONEI_JS_LOCAL` to a monei.js build file to test a change that is not released yet; `utils/monei-js-local.js` says how to build it.
+
+Most scenarios use a fake MONEI key and put the store back after. The two per checkout that open the MONEI payment page need the key the seed stores, and skip on a store that was not seeded.
+
 ## Screenshot comparisons
 
 `specs/payment-methods-rendering.spec.js` photographs the payment methods at checkout — the card field in both layouts, with and without the save-card checkbox, focused and invalid, and the Bizum, PayPal, wallet and express components — and compares each against a committed PNG. It runs in its own Playwright project, `visual`, with no retries: a comparison that passes on the second attempt is nondeterministic, and a retry would hide that.
@@ -106,7 +118,7 @@ The `e2e` job in `.github/workflows/tests.yml` runs on a GitHub hosted runner: i
 
 `MONEI_TEST_API_KEY` alone starts the job. Without it the job skips with a notice instead of failing, so a fork or a clone with no MONEI account behind it still gets a green run.
 
-Because CI serves `http://localhost:8888`, the card specs and the Bizum component test skip there. What CI does gate is express checkout end to end with a real token, express amount verification both ways, the Bizum script registration, and the agent feed price basis (`agent-feed.spec.js`: under a 21 % rate and a tax-inclusive display, `price` and `sale_price` match `wc_get_price_to_display`).
+Because CI serves `http://localhost:8888`, the card specs and the Bizum component test skip there. What CI does gate is express checkout end to end with a real token, express amount verification both ways, the Bizum script registration, the WebMCP checkout tools on both checkouts, and the agent feed price basis (`agent-feed.spec.js`: under a 21 % rate and a tax-inclusive display, `price` and `sale_price` match `wc_get_price_to_display`).
 
 To gate the card journeys as well, give the runner a publicly reachable HTTPS store — a tunnel step, or `MONEI_E2E_WP_DIR` and `MONEI_E2E_BASE_URL` pointing at staging.
 

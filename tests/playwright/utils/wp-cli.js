@@ -114,13 +114,20 @@ const readOptions = ( names ) =>
  * result of readOptions puts the store back as it was.
  * @param {Object} values - Option name to value, or null to delete
  */
-const writeOptions = ( values ) =>
-	wpCli( [
-		'eval',
-		`foreach ( ${ toPhpValue(
-			values
-		) } as $name => $value ) { null === $value ? delete_option( $name ) : update_option( $name, $value ); }`,
-	] );
+const writeOptions = ( values ) => {
+	const phpValues = toPhpValue( values );
+	try {
+		return wpCli( [
+			'eval',
+			`foreach ( ${ phpValues } as $name => $value ) { null === $value ? delete_option( $name ) : update_option( $name, $value ); }`,
+		] );
+	} catch ( error ) {
+		// The failed command carries the values as base64, the store's MONEI key
+		// too. CI masks only the plain key, and its log is public.
+		const encoded = phpValues.match( /'(.*)'/ )[ 1 ];
+		throw new Error( error.message.replaceAll( encoded, '<values>' ) );
+	}
+};
 
 /**
  * Set the MONEI credit card field layout.

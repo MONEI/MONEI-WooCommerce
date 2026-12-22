@@ -1,8 +1,6 @@
 const { test, expect } = require( '@playwright/test' );
-const {
-	MONEI_JS_LOCAL_SKIP_REASON,
-	routeLocalMoneiJs,
-} = require( '../utils/monei-js-local' );
+const { isStoreSeeded } = require( '../utils/fixtures' );
+const { routeLocalMoneiJs } = require( '../utils/monei-js-local' );
 const {
 	activatePluginUnderTest,
 	wpCli,
@@ -33,10 +31,10 @@ const {
  * conformance scenarios of docs/checkout-tools-contract.md in MONEI/monei-js,
  * by their exact names, plus the test mode the summary must carry.
  *
- * Expected run with MONEI_JS_LOCAL set: 11 passed, 2 skipped (scenarios 4 and 5
- * with the MONEI payment page need a real MONEI test key; they run when
- * MONEI_TEST_API_KEY is set, and then 13 pass). Scenario 6 needs a public
- * HTTPS store and is not in this file.
+ * Expected run on a seeded store, as in CI: 13 passed. On a store that
+ * `pnpm test:e2e:seed` did not seed: 11 passed, 2 skipped (scenarios 4 and 5 with
+ * the MONEI payment page need a real MONEI test key). Scenario 6 needs an HTTPS
+ * store and is not in this file.
  *
  * Every test fails on a `console.warn` from monei.js: it means the adapter
  * returned a shape the contract refuses.
@@ -52,9 +50,8 @@ const BILLING_FIELDS = {
 	billing_phone: BILLING.phone,
 	billing_email: BILLING.email,
 };
-const HAS_REAL_KEY = Boolean( process.env.MONEI_TEST_API_KEY );
-const REAL_KEY_SKIP_REASON =
-	'Opening the MONEI payment page needs a real MONEI test key; set MONEI_TEST_API_KEY and seed the store with it';
+const NOT_SEEDED_SKIP_REASON =
+	'Opening the MONEI payment page needs a store with a real MONEI test key; set MONEI_TEST_API_KEY and run pnpm test:e2e:seed';
 /**
  * The first answer to a server refusal. WooCommerce marks the form
  * `processing` before it sends the order request, so the adapter answers
@@ -88,6 +85,17 @@ const fillBilling = async ( page, overrides = {} ) => {
 			await page.locator( `#${ id }` ).fill( value );
 		}
 	}
+};
+
+/**
+ * Select a payment method as a buyer does. Storefront hides the radio, so only
+ * its label takes the click.
+ * @param {import('@playwright/test').Page} page - Page under test
+ * @param {string}                          id   - WooCommerce gateway id
+ */
+const selectGateway = async ( page, id ) => {
+	await page.locator( `label[for="payment_method_${ id }"]` ).click();
+	await expect( page.locator( `#payment_method_${ id }` ) ).toBeChecked();
 };
 
 /**
@@ -170,9 +178,6 @@ const findMethod = ( summary, method ) =>
 	summary.paymentMethods.find( ( entry ) => entry.method === method );
 
 const setUpSuite = ( { key } ) => {
-	// Before beforeAll, so a run that skips never seeds the store.
-	test.skip( ! process.env.MONEI_JS_LOCAL, MONEI_JS_LOCAL_SKIP_REASON );
-
 	test.beforeAll( () => {
 		activatePluginUnderTest();
 		state = seedStore( { key, checkout: 'classic' } );
@@ -319,7 +324,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout', () => {
 	} ) => {
 		writeGatewaySettings( { monei: CARD_REDIRECT } );
 		await openCheckout( page );
-		await page.locator( '#payment_method_monei' ).check();
+		await selectGateway( page, 'monei' );
 		await fillBilling( page, { billing_city: null } );
 		await waitForIdleCheckout( page );
 
@@ -336,7 +341,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout', () => {
 		page,
 	} ) => {
 		await openCheckout( page );
-		await page.locator( '#payment_method_monei' ).check();
+		await selectGateway( page, 'monei' );
 		await fillBilling( page );
 		await waitForIdleCheckout( page );
 
@@ -358,7 +363,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout', () => {
 		writeGatewaySettings( { monei: CARD_REDIRECT } );
 		const orderRequests = watchOrderRequests( page );
 		await openCheckout( page );
-		await page.locator( '#payment_method_monei' ).check();
+		await selectGateway( page, 'monei' );
 		await fillBilling( page, { billing_postcode: 'ABCDE' } );
 		await waitForIdleCheckout( page );
 		const ordersBefore = countOrders();
@@ -505,7 +510,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout', () => {
 		const orderRequests = watchOrderRequests( page );
 
 		await openCheckout( page );
-		await page.locator( '#payment_method_monei' ).check();
+		await selectGateway( page, 'monei' );
 		await fillBilling( page );
 		await waitForIdleCheckout( page );
 
@@ -537,7 +542,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout', () => {
 
 		await openCheckout( page );
 		await fillBilling( page );
-		await page.locator( '#payment_method_bacs' ).check();
+		await selectGateway( page, 'bacs' );
 		await waitForIdleCheckout( page );
 		const ordersBefore = countOrders();
 
@@ -559,7 +564,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout', () => {
 } );
 
 test.describe( 'WebMCP checkout tools on the classic checkout, real MONEI key', () => {
-	test.skip( ! HAS_REAL_KEY, REAL_KEY_SKIP_REASON );
+	test.skip( ! isStoreSeeded(), NOT_SEEDED_SKIP_REASON );
 	setUpSuite( { key: 'store' } );
 
 	// Bug: a redirect method never reaches the MONEI payment page.
@@ -568,7 +573,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout, real MONEI key', 
 	} ) => {
 		writeGatewaySettings( { monei: CARD_REDIRECT } );
 		await openCheckout( page );
-		await page.locator( '#payment_method_monei' ).check();
+		await selectGateway( page, 'monei' );
 		await fillBilling( page );
 		await waitForIdleCheckout( page );
 
@@ -587,7 +592,7 @@ test.describe( 'WebMCP checkout tools on the classic checkout, real MONEI key', 
 	} ) => {
 		writeGatewaySettings( { monei: CARD_REDIRECT } );
 		await openCheckout( page );
-		await page.locator( '#payment_method_monei' ).check();
+		await selectGateway( page, 'monei' );
 		await fillBilling( page, { billing_postcode: 'ABCDE' } );
 		await waitForIdleCheckout( page );
 
