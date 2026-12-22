@@ -218,6 +218,9 @@ const restoreStore = ( state ) => {
 	if ( ! state ) {
 		return;
 	}
+	// First: a WP-CLI call that still loads the fake key caches its payment
+	// methods again.
+	writeOptions( state.saved );
 	wpCli( [
 		'eval',
 		`$key = 'payment_methods_' . md5( '${ ACCOUNT_ID }' );
@@ -228,7 +231,6 @@ const restoreStore = ( state ) => {
 			wp_delete_post( ${ Number( state.classicPageId ) }, true );
 		}`,
 	] );
-	writeOptions( state.saved );
 };
 
 /**
