@@ -1,5 +1,10 @@
 # Changelog
 
+## <small>7.7.1 (2026-12-23)</small>
+
+-   fix: tell the Blocks checkout when the card form refuses the order (#159) ([fe51548](https://github.com/MONEI/MONEI-WooCommerce/commit/fe51548)), closes [#159](https://github.com/MONEI/MONEI-WooCommerce/issues/159)
+-   test: run the WebMCP checkout specs in CI (#158) ([f2d80d3](https://github.com/MONEI/MONEI-WooCommerce/commit/f2d80d3)), closes [#158](https://github.com/MONEI/MONEI-WooCommerce/issues/158)
+
 ## 7.7.0 (2026-12-21)
 
 -   feat: WebMCP checkout tools for browser agents (classic and Blocks) (#156) ([5b2570e](https://github.com/MONEI/MONEI-WooCommerce/commit/5b2570e)), closes [#156](https://github.com/MONEI/MONEI-WooCommerce/issues/156)
