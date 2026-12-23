@@ -19,7 +19,6 @@ const { MoneiCCGroupContent } = require( './monei-cc-group-component' );
 const { MoneiCCContent } = require( './monei-cc-component' );
 
 const TOKEN_ERROR = 'MONEI token could not be generated.';
-const STILL_LOADING = 'The card form is still loading. Please try again.';
 
 /**
  * Render a card form and place the order as the Blocks checkout does.
@@ -61,7 +60,6 @@ const placeOrder = async ( Content, submit ) => {
 				accountId: 'acc_123',
 				sessionId: 'sess_123',
 				redirect: 'no',
-				cardErrorString: 'Please check your card details.',
 				tokenErrorString: TOKEN_ERROR,
 			} }
 		/>
@@ -79,9 +77,13 @@ const placeOrder = async ( Content, submit ) => {
 };
 
 describe.each( [
-	[ 'split', MoneiCCGroupContent ],
-	[ 'single', MoneiCCContent ],
-] )( 'notice of a refused order, %s layout', ( layout, Content ) => {
+	[
+		'split',
+		MoneiCCGroupContent,
+		'The card form is still loading. Please try again.',
+	],
+	[ 'single', MoneiCCContent, 'Enter a card number' ],
+] )( 'notice of a refused order, %s layout', ( layout, Content, error ) => {
 	beforeEach( () => {
 		jest.useFakeTimers();
 	} );
@@ -95,10 +97,8 @@ describe.each( [
 	// the card was fine and the fields had not loaded yet.
 	it( 'shows the error that monei.js returned', async () => {
 		expect(
-			await placeOrder( Content, async () => ( {
-				error: STILL_LOADING,
-			} ) )
-		).toEqual( { type: 'error', errorMessage: STILL_LOADING } );
+			await placeOrder( Content, async () => ( { error } ) )
+		).toEqual( { type: 'error', errorMessage: error } );
 	} );
 
 	it( 'shows the store text when the token request fails', async () => {

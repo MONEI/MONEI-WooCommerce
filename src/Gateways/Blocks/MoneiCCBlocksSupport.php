@@ -124,7 +124,6 @@ final class MoneiCCBlocksSupport extends AbstractPaymentMethodType {
 			'logo'             => WC_Monei()->plugin_url() . '/public/images/monei-cards.svg',
 			'cardholderName'   => esc_attr__( 'Cardholder Name', 'monei' ),
 			'nameErrorString'  => esc_html__( 'Please enter a valid name. Special characters are not allowed.', 'monei' ),
-			'cardErrorString'  => esc_html__( 'Please check your card details.', 'monei' ),
 			'tokenErrorString' => esc_html__( 'MONEI token could not be generated.', 'monei' ),
 			'redirected'       => esc_html__( 'You will be redirected to the payment page', 'monei' ),
 			'supports'         => $supports,

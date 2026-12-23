@@ -35,8 +35,8 @@ export const useMoneiCardGroup = ( config, amount ) => {
 	// Latest in flight updateProps(). The token request carries the amount the
 	// group holds, so tokenization has to wait for it.
 	const pendingUpdateRef = useRef( null );
-	// The error that monei.js returned for the last createToken(), in the
-	// language of the buyer. Empty when the token request itself failed.
+	// The error that monei.js returned for the last createToken(). Empty when
+	// the token request itself failed.
 	const submitErrorRef = useRef( '' );
 
 	/**
