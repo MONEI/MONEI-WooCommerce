@@ -164,9 +164,9 @@ const MoneiCCSingleContent = ( props ) => {
 				if ( ! newToken ) {
 					return {
 						type: responseTypes.ERROR,
-						errorMessage: cardInput.isCardRefusedRef.current
-							? moneiData.cardErrorString
-							: moneiData.tokenErrorString,
+						errorMessage:
+							cardInput.submitErrorRef.current ||
+							moneiData.tokenErrorString,
 					};
 				}
 			}
@@ -182,7 +182,6 @@ const MoneiCCSingleContent = ( props ) => {
 		cardInput,
 		createPaymentToken,
 		responseTypes,
-		moneiData.cardErrorString,
 		moneiData.nameErrorString,
 		moneiData.tokenErrorString,
 	] );

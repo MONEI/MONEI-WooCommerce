@@ -384,9 +384,7 @@ test.describe( 'WebMCP checkout tools on the Blocks checkout', () => {
 			await test.step( 'empty card', async () => {
 				expect( await callTool( page, 'monei_place_order' ) ).toEqual( {
 					status: 'error',
-					message: expect.stringContaining(
-						'Please check your card details.'
-					),
+					message: expect.stringContaining( 'Enter a card number' ),
 				} );
 			} );
 
