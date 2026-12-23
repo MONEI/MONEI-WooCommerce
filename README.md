@@ -4,7 +4,7 @@ Tags: woocommerce, credit card, payment gateway, payments, ecommerce
 Contributors: monei, furi3r
 Requires at least: 5.3
 Tested up to: 7.2
-Stable tag: 7.7.1
+Stable tag: 7.7.2
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -113,6 +113,10 @@ Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends wit
 
 ## Changelog
 
+### v7.7.2 - 2026-12-23
+
+-   fix(deps): update monei-php-sdk to 2.21.1 for the HTTP timeout (#161) ([c45d27e](https://github.com/MONEI/MONEI-WooCommerce/commit/c45d27e)), closes [#161](https://github.com/MONEI/MONEI-WooCommerce/issues/161)
+
 ### v7.7.1 - 2026-12-23
 
 -   fix: tell the Blocks checkout when the card form refuses the order (#159) ([fe51548](https://github.com/MONEI/MONEI-WooCommerce/commit/fe51548)), closes [#159](https://github.com/MONEI/MONEI-WooCommerce/issues/159)
@@ -196,10 +200,3 @@ Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends wit
 ### v7.5.1 - 2026-11-25
 
 -   fix(ipn): refuse a signed callback of the other mode (#141) ([482397b](https://github.com/MONEI/MONEI-WooCommerce/commit/482397b)), closes [#141](https://github.com/MONEI/MONEI-WooCommerce/issues/141)
-
-### v7.5.0 - 2026-11-25
-
--   feat: connect with MONEI (#140) ([39d84cc](https://github.com/MONEI/MONEI-WooCommerce/commit/39d84cc)), closes [#140](https://github.com/MONEI/MONEI-WooCommerce/issues/140)
--   fix: cap the shopper-posted values in the express refusal log ([54f72b7](https://github.com/MONEI/MONEI-WooCommerce/commit/54f72b7))
--   fix: log every refused express checkout order ([1fab155](https://github.com/MONEI/MONEI-WooCommerce/commit/1fab155))
--   fix: pin the express refusal log to ERROR and log the fallback message ([b303b08](https://github.com/MONEI/MONEI-WooCommerce/commit/b303b08))
