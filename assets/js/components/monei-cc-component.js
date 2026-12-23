@@ -83,6 +83,13 @@ const MoneiCCSingleContent = ( props ) => {
 		cardInput.updateProps( { amount } );
 	}, [ amount, cardInput ] );
 
+	// The hook drops the token when the shopper changes the card.
+	useEffect( () => {
+		if ( ! cardInput.token ) {
+			tokenRef.current = null;
+		}
+	}, [ cardInput.token ] );
+
 	/**
 	 * Create payment token
 	 */
@@ -138,33 +145,28 @@ const MoneiCCSingleContent = ( props ) => {
 				return true;
 			}
 
-			// Validate cardholder name
-			if ( ! cardholderName.validate() ) {
+			// The name rule also refuses real names, for example O'Brien, so only
+			// an empty name stops the order.
+			if ( ! cardholderName.value.trim() ) {
+				cardholderName.validate();
 				return {
-					errorMessage: cardholderName.error,
+					// WooCommerce 9.8 and later ignore an answer that has no `type`.
+					type: responseTypes.ERROR,
+					errorMessage: moneiData.nameErrorString,
 				};
 			}
 
-			// Check card input error
-			if ( cardInput.error ) {
-				return {
-					errorMessage: cardInput.error,
-				};
-			}
-
-			// Check card input validity
-			if ( ! cardInput.isValid ) {
-				return {
-					errorMessage: moneiData.cardErrorString,
-				};
-			}
-
-			// Try to create token if not exists
+			// The token request validates the card. `cardInput.error` must not stop
+			// it: it also keeps the error of the last failed request, and the
+			// shopper must be able to try again.
 			if ( ! tokenRef.current && ! cardInput.token ) {
 				const newToken = await createPaymentToken();
 				if ( ! newToken ) {
 					return {
-						errorMessage: moneiData.tokenErrorString,
+						type: responseTypes.ERROR,
+						errorMessage: cardInput.isCardRefusedRef.current
+							? moneiData.cardErrorString
+							: moneiData.tokenErrorString,
 					};
 				}
 			}
@@ -179,7 +181,9 @@ const MoneiCCSingleContent = ( props ) => {
 		cardholderName,
 		cardInput,
 		createPaymentToken,
+		responseTypes,
 		moneiData.cardErrorString,
+		moneiData.nameErrorString,
 		moneiData.tokenErrorString,
 	] );
 

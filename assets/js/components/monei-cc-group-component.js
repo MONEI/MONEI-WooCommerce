@@ -67,6 +67,13 @@ export const MoneiCCGroupContent = ( props ) => {
 	// Card group management — the hook owns the amount sync
 	const cardGroup = useMoneiCardGroup( cardGroupConfig, props.amount );
 
+	// The hook drops the token when the shopper changes the card.
+	useEffect( () => {
+		if ( ! cardGroup.token ) {
+			tokenRef.current = null;
+		}
+	}, [ cardGroup.token ] );
+
 	/**
 	 * Create payment token
 	 */
@@ -100,33 +107,28 @@ export const MoneiCCGroupContent = ( props ) => {
 				return true;
 			}
 
-			// Validate cardholder name
-			if ( ! cardholderName.validate() ) {
+			// The name rule also refuses real names, for example O'Brien, so only
+			// an empty name stops the order.
+			if ( ! cardholderName.value.trim() ) {
+				cardholderName.validate();
 				return {
-					errorMessage: cardholderName.error,
+					// WooCommerce 9.8 and later ignore an answer that has no `type`.
+					type: responseTypes.ERROR,
+					errorMessage: moneiData.nameErrorString,
 				};
 			}
 
-			// Check card group error
-			if ( cardGroup.error ) {
-				return {
-					errorMessage: cardGroup.error,
-				};
-			}
-
-			// Check card group validity
-			if ( ! cardGroup.isValid ) {
-				return {
-					errorMessage: moneiData.cardErrorString,
-				};
-			}
-
-			// Try to create token if not exists
+			// The token request validates the card. `cardGroup.error` must not stop
+			// it: it also keeps the error of the last failed request, and the
+			// shopper must be able to try again.
 			if ( ! tokenRef.current && ! cardGroup.token ) {
 				const newToken = await createPaymentToken();
 				if ( ! newToken ) {
 					return {
-						errorMessage: moneiData.tokenErrorString,
+						type: responseTypes.ERROR,
+						errorMessage: cardGroup.isCardRefusedRef.current
+							? moneiData.cardErrorString
+							: moneiData.tokenErrorString,
 					};
 				}
 			}
@@ -141,7 +143,9 @@ export const MoneiCCGroupContent = ( props ) => {
 		cardholderName,
 		cardGroup,
 		createPaymentToken,
+		responseTypes,
 		moneiData.cardErrorString,
+		moneiData.nameErrorString,
 		moneiData.tokenErrorString,
 	] );
 
