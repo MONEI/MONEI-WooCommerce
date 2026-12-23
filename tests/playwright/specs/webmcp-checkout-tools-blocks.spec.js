@@ -384,10 +384,14 @@ test.describe( 'WebMCP checkout tools on the Blocks checkout', () => {
 			await test.step( 'empty card', async () => {
 				expect( await callTool( page, 'monei_place_order' ) ).toEqual( {
 					status: 'error',
-					message: expect.stringContaining(
-						'Please check your card details.'
-					),
+					message: expect.stringContaining( 'Enter a card number' ),
 				} );
+				// The tool also reads the text under the fields.
+				await expect(
+					page.locator(
+						'.wc-block-components-notice-banner.is-error'
+					)
+				).toContainText( 'Enter a card number' );
 			} );
 
 			await test.step( 'MONEI refuses the card request', async () => {

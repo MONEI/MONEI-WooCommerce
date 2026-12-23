@@ -95,8 +95,9 @@ export const useMoneiCardInput = ( config, amount ) => {
 	// Latest in flight updateProps(). The token request carries the amount the
 	// component holds, so tokenization has to wait for it.
 	const pendingUpdateRef = useRef( null );
-	// Why the last createToken() gave no token: the card, or the request.
-	const isCardRefusedRef = useRef( false );
+	// The error that monei.js returned for the last createToken(). Empty when
+	// the token request itself failed.
+	const submitErrorRef = useRef( '' );
 
 	/**
 	 * Create payment token
@@ -109,7 +110,7 @@ export const useMoneiCardInput = ( config, amount ) => {
 
 		setIsCreatingToken( true );
 		setError( '' );
-		isCardRefusedRef.current = false;
+		submitErrorRef.current = '';
 
 		try {
 			await awaitComponentUpdate( pendingUpdateRef.current );
@@ -117,13 +118,11 @@ export const useMoneiCardInput = ( config, amount ) => {
 			const result = await cardInputRef.current.submit();
 
 			if ( result.error ) {
-				isCardRefusedRef.current = true;
-				setError(
-					getMoneiErrorMessage(
-						result.error,
-						'Token creation failed'
-					)
+				submitErrorRef.current = getMoneiErrorMessage(
+					result.error,
+					'Token creation failed'
 				);
+				setError( submitErrorRef.current );
 				return null;
 			}
 
@@ -273,7 +272,7 @@ export const useMoneiCardInput = ( config, amount ) => {
 			isReady,
 			error,
 			isValid,
-			isCardRefusedRef,
+			submitErrorRef,
 			token,
 			isCreatingToken,
 			containerRef,

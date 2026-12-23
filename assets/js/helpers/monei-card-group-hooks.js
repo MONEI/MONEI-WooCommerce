@@ -35,8 +35,9 @@ export const useMoneiCardGroup = ( config, amount ) => {
 	// Latest in flight updateProps(). The token request carries the amount the
 	// group holds, so tokenization has to wait for it.
 	const pendingUpdateRef = useRef( null );
-	// Why the last createToken() gave no token: the card, or the request.
-	const isCardRefusedRef = useRef( false );
+	// The error that monei.js returned for the last createToken(). Empty when
+	// the token request itself failed.
+	const submitErrorRef = useRef( '' );
 
 	/**
 	 * Create payment token
@@ -49,7 +50,7 @@ export const useMoneiCardGroup = ( config, amount ) => {
 
 		setIsCreatingToken( true );
 		setError( '' );
-		isCardRefusedRef.current = false;
+		submitErrorRef.current = '';
 
 		try {
 			await awaitComponentUpdate( pendingUpdateRef.current );
@@ -57,13 +58,11 @@ export const useMoneiCardGroup = ( config, amount ) => {
 			const result = await groupRef.current.submit();
 
 			if ( result.error ) {
-				isCardRefusedRef.current = true;
-				setError(
-					getMoneiErrorMessage(
-						result.error,
-						'Token creation failed'
-					)
+				submitErrorRef.current = getMoneiErrorMessage(
+					result.error,
+					'Token creation failed'
 				);
+				setError( submitErrorRef.current );
 				return null;
 			}
 
@@ -226,7 +225,7 @@ export const useMoneiCardGroup = ( config, amount ) => {
 			isReady,
 			error,
 			isValid,
-			isCardRefusedRef,
+			submitErrorRef,
 			token,
 			isCreatingToken,
 			cardNumberRef,

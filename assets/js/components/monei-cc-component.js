@@ -115,28 +115,6 @@ const MoneiCCSingleContent = ( props ) => {
 		return tokenPromiseRef.current;
 	}, [ cardInput ] );
 
-	/**
-	 * Validate form
-	 */
-	const validateForm = useCallback( () => {
-		let isValid = true;
-
-		// Validate cardholder name
-		if ( ! cardholderName.validate() ) {
-			isValid = false;
-		}
-
-		// Check card input validity
-		if ( ! cardInput.isValid ) {
-			formErrors.setError( 'card', moneiData.cardErrorString );
-			isValid = false;
-		} else {
-			formErrors.clearError( 'card' );
-		}
-
-		return isValid;
-	}, [ cardholderName, cardInput, formErrors, moneiData.cardErrorString ] );
-
 	// Setup validation hook
 	useEffect( () => {
 		const unsubscribe = onCheckoutValidation( async () => {
@@ -164,9 +142,9 @@ const MoneiCCSingleContent = ( props ) => {
 				if ( ! newToken ) {
 					return {
 						type: responseTypes.ERROR,
-						errorMessage: cardInput.isCardRefusedRef.current
-							? moneiData.cardErrorString
-							: moneiData.tokenErrorString,
+						errorMessage:
+							cardInput.submitErrorRef.current ||
+							moneiData.tokenErrorString,
 					};
 				}
 			}
@@ -182,7 +160,6 @@ const MoneiCCSingleContent = ( props ) => {
 		cardInput,
 		createPaymentToken,
 		responseTypes,
-		moneiData.cardErrorString,
 		moneiData.nameErrorString,
 		moneiData.tokenErrorString,
 	] );

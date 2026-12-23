@@ -126,9 +126,9 @@ export const MoneiCCGroupContent = ( props ) => {
 				if ( ! newToken ) {
 					return {
 						type: responseTypes.ERROR,
-						errorMessage: cardGroup.isCardRefusedRef.current
-							? moneiData.cardErrorString
-							: moneiData.tokenErrorString,
+						errorMessage:
+							cardGroup.submitErrorRef.current ||
+							moneiData.tokenErrorString,
 					};
 				}
 			}
@@ -144,7 +144,6 @@ export const MoneiCCGroupContent = ( props ) => {
 		cardGroup,
 		createPaymentToken,
 		responseTypes,
-		moneiData.cardErrorString,
 		moneiData.nameErrorString,
 		moneiData.tokenErrorString,
 	] );
