@@ -128,6 +128,9 @@ jobs:
             - name: Each instrument has its own gateway switch
               run: pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/agent-gateway-switch.php
 
+            - name: The shop asks MONEI for the payment methods only when it must
+              run: pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/payment-methods-cache.php
+
             - name: Feed URLs answer the gzip file
               run: tests/wp-cli/agent-feed.sh http://localhost:8889
 

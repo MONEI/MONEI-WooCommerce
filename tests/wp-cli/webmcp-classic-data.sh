@@ -3,7 +3,7 @@
 # The amounts are what the gateway charges for the cart, the element refreshes with the review table after a
 # shipping change, stays with an empty payment method list when no MONEI method is available, and a product
 # name cannot break out of it.
-# It seeds a test key, the cached MONEI payment methods, the gateway settings, a tax rate, a shipping zone, two
+# It seeds a test key, the stored MONEI payment methods, the gateway settings, a tax rate, a shipping zone, two
 # products and a page with [woocommerce_checkout], then deletes them. It writes the WordPress rewrite
 # `.htaccess` when the tests WordPress has none, then deletes it.
 # Run it in the wp-env tests environment only, never `cli`. Activate WooCommerce and the plugin first.
@@ -12,7 +12,6 @@
 set -euo pipefail
 
 test_name='webmcp classic data'
-# A fixed id: the cached payment methods are keyed by the account id.
 account_id='00000000-0000-4000-8000-00000wmcpcls'
 # shellcheck source=tests/wp-cli/webmcp-common.sh
 source "$(dirname "$0")/webmcp-common.sh"
@@ -49,7 +48,7 @@ saved="$(wp eval "
 
 cleanup() {
 	wp eval "
-		foreach ( $(php_list "${owned[@]}" monei_payment_methods_backoff monei_payment_methods_cache) as \$name ) {
+		foreach ( $(php_list "${owned[@]}") as \$name ) {
 			delete_option( \$name );
 		}
 		foreach ( json_decode( '$saved', true ) as \$name => \$value ) {
@@ -197,19 +196,13 @@ check "$work/update.json" '{"amountTotal": 3508, "amountShipping": 1089}' 'updat
 
 # An address change that leaves no MONEI method available: the data stays, with no payment method, so an
 # agent can still read the checkout.
-wp eval "
-	\$data = array(
-		'paymentMethods' => array( 'card', 'bizum' ),
-		'metadata'       => array(
-			'card'  => array( 'countries' => array( 'ES' ) ),
-			'bizum' => array( 'countries' => array( 'ES' ) ),
-		),
-	);
-	\$until = time() + DAY_IN_SECONDS;
-	update_option( 'monei_payment_methods_cache', array(
-		md5( '$account_id' ) => array( 'data' => \$data, 'fresh_until' => \$until, 'usable_until' => \$until ),
-	), false );
-" > /dev/null
+seed_payment_methods "array(
+	'paymentMethods' => array( 'card', 'bizum' ),
+	'metadata'       => array(
+		'card'  => array( 'countries' => array( 'ES' ) ),
+		'bizum' => array( 'countries' => array( 'ES' ) ),
+	),
+)"
 code="$(curl -s -b "$work/cart.jar" -c "$work/cart.jar" -o "$work/abroad.json" -w '%{http_code}' \
 	--data-urlencode "security=$nonce" --data-urlencode 'payment_method=monei' \
 	--data-urlencode 'country=PT' --data-urlencode 'postcode=1100-148' --data-urlencode 'city=Lisboa' \
