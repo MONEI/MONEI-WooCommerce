@@ -3,7 +3,7 @@ Tags: woocommerce, credit card, payment gateway, payments, ecommerce
 Contributors: monei, furi3r
 Requires at least: 5.3
 Tested up to: 7.2
-Stable tag: 7.7.2
+Stable tag: 7.7.3
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -116,8 +116,12 @@ Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends wit
 
 == Changelog ==
 
+= v7.7.3 - 2026-12-28 =
+* fix: cache the payment methods for five minutes, in an option (#164) ([0405678](https://github.com/MONEI/MONEI-WooCommerce/commit/0405678)), closes [#164](https://github.com/MONEI/MONEI-WooCommerce/issues/164)
+* fix: show the card form's own error in the Blocks checkout notice (#163) ([01bc930](https://github.com/MONEI/MONEI-WooCommerce/commit/01bc930)), closes [#163](https://github.com/MONEI/MONEI-WooCommerce/issues/163)
+
 = v7.7.2 - 2026-12-23 =
-* fix(deps): update monei-php-sdk to 2.21.1 for the HTTP timeout (#161) ([c45d27e](https://github.com/MONEI/MONEI-WooCommerce/commit/c45d27e)), closes [#161](https://github.com/MONEI/MONEI-WooCommerce/issues/161)
+-   fix(deps): update monei-php-sdk to 2.21.1 for the HTTP timeout (#161) ([c45d27e](https://github.com/MONEI/MONEI-WooCommerce/commit/c45d27e)), closes [#161](https://github.com/MONEI/MONEI-WooCommerce/issues/161)
 
 = v7.7.1 - 2026-12-23 =
 -   fix: tell the Blocks checkout when the card form refuses the order (#159) ([fe51548](https://github.com/MONEI/MONEI-WooCommerce/commit/fe51548)), closes [#159](https://github.com/MONEI/MONEI-WooCommerce/issues/159)
@@ -190,6 +194,3 @@ Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends wit
 = v7.5.2 - 2026-11-27 =
 -   fix(deps): update monei-php-sdk to 2.18.3 for Connect on MONEI's demo store (#143) ([d323dff](https://github.com/MONEI/MONEI-WooCommerce/commit/d323dff)), closes [#143](https://github.com/MONEI/MONEI-WooCommerce/issues/143)
 -   test(ipn): mixed shop callbacks and the IPN status pass-through (#142) ([86df10c](https://github.com/MONEI/MONEI-WooCommerce/commit/86df10c)), closes [#142](https://github.com/MONEI/MONEI-WooCommerce/issues/142)
-
-= v7.5.1 - 2026-11-25 =
--   fix(ipn): refuse a signed callback of the other mode (#141) ([482397b](https://github.com/MONEI/MONEI-WooCommerce/commit/482397b)), closes [#141](https://github.com/MONEI/MONEI-WooCommerce/issues/141)
