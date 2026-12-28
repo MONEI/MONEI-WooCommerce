@@ -16,6 +16,8 @@ class MoneiSettings extends WC_Settings_Page {
 	protected Container $container;
 	/** @var ApiKeyService */
 	private $apiKeyService;
+	/** @var array{result: string, paymentMethods: string[]}|null The answer of MONEI to the save of this request. */
+	private $save_answer = null;
 
 	public function __construct( Container $container ) {
 		$this->id            = 'monei_settings';
@@ -161,6 +163,7 @@ class MoneiSettings extends WC_Settings_Page {
 		if ( $template ) {
 			$template->render( $data );
 		}
+		$this->render_save_answer();
 		$this->render_connect_section();
 		$settings = $this->get_settings();
 		WC_Admin_Settings::output_fields( $settings );
@@ -177,9 +180,10 @@ class MoneiSettings extends WC_Settings_Page {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WC_Admin_Settings::save() checked the nonce.
 			$posted_keys[ $mode ] = isset( $_POST[ "monei_{$mode}_apikey" ] ) ? sanitize_text_field( wp_unslash( $_POST[ "monei_{$mode}_apikey" ] ) ) : '';
 		}
-		$keys_before = $connect->api_keys();
-		$settings    = $this->get_settings();
-		$skipped     = array();
+		$keys_before        = $connect->api_keys();
+		$credentials_before = self::get_credentials();
+		$settings           = $this->get_settings();
+		$skipped            = array();
 		if ( $changed ) {
 			// A connect can also set the mode.
 			$skipped[] = 'monei_apikey_mode';
@@ -217,6 +221,36 @@ class MoneiSettings extends WC_Settings_Page {
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		PaymentMethodsRepository::forget( $keys_before, $keys_after );
+		if ( self::get_credentials() !== $credentials_before && $this->apiKeyService->has_credentials() ) {
+			$this->save_answer = $this->container->get( PaymentMethodsRepository::class )->refreshAfterSave();
+			// output() shows this answer. The stored one can be older and say the opposite.
+			remove_action( 'admin_notices', array( WC_Monei(), 'api_key_rejected_notice' ) );
+		}
+	}
+
+	/**
+	 * The stored options that decide which payment methods MONEI returns.
+	 *
+	 * @return string[]
+	 */
+	private static function get_credentials(): array {
+		return array(
+			get_option( 'monei_apikey_mode', 'test' ),
+			get_option( 'monei_test_accountid', '' ),
+			get_option( 'monei_test_apikey', '' ),
+			get_option( 'monei_live_accountid', '' ),
+			get_option( 'monei_live_apikey', '' ),
+		);
+	}
+
+	private function render_save_answer(): void {
+		if ( ! $this->save_answer ) {
+			return;
+		}
+		$text = $this->container->get( PaymentMethodNotices::class )->getText( $this->save_answer, PaymentMethodNotices::getGatewayIdsOn() );
+		if ( '' !== $text ) {
+			echo '<div class="notice notice-' . esc_attr( PaymentMethodNotices::getNoticeType( $this->save_answer ) ) . ' inline"><p>' . esc_html( $text ) . '</p></div>';
+		}
 	}
 
 	private function render_agent_settings(): void {

@@ -76,6 +76,13 @@ class PaymentMethodsService {
 	}
 
 	/**
+	 * Whether the MONEI gateways support the currency of the shop.
+	 */
+	public static function isCurrencySupported(): bool {
+		return in_array( get_woocommerce_currency(), array( 'EUR', 'USD', 'GBP' ), true );
+	}
+
+	/**
 	 * Whether a list of MONEI payment methods has the one that a gateway needs.
 	 *
 	 * @param string   $gateway_id      A key of GATEWAY_METHODS. Any other ID is never on.

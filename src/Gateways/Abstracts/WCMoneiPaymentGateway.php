@@ -5,12 +5,14 @@ namespace Monei\Gateways\Abstracts;
 use Monei\Core\ContainerProvider;
 use Monei\Features\Subscriptions\SubscriptionHandlerInterface;
 use Monei\Model\PaymentStatus;
+use Monei\Repositories\PaymentMethodsRepository;
 use Monei\Services\payment\MoneiPaymentServices;
 use Monei\Services\payment\PaymentTokenGuard;
 use Monei\Services\ApiKeyService;
 use Monei\Services\CustomerService;
 use Monei\Services\MoneiStatusCodeHandler;
 use Monei\Services\PaymentMethodsService;
+use Monei\Settings\PaymentMethodNotices;
 use Monei\Templates\TemplateManager;
 use Exception;
 use Throwable;
@@ -155,31 +157,21 @@ abstract class WCMoneiPaymentGateway extends WC_Payment_Gateway {
 	}
 
 	/**
-	 * Check if this gateway is enabled and available in the user's country
-	 * todo: check if the gateway is enabled in the user account
+	 * Whether the checkout can offer this gateway: the shop has a key and an account ID, the
+	 * method is on in MONEI and MONEI supports the currency of the shop.
 	 *
-	 * Calls the MONEI API (cached 30 s), so keep it out of gateway constructors:
-	 * gateways are built on every product page for the express buttons, crawlers
-	 * included, and a constructor call made thousands of API calls a day per store.
+	 * Reads the stored payment methods, and calls MONEI when they are due. Keep it out of
+	 * gateway constructors: pages without a checkout also build the gateways.
 	 *
 	 * @access public
 	 * @return bool
 	 */
 	protected function is_valid_for_use() {
-		if ( empty( $this->getAccountId() ) || empty( $this->getApiKey() ) ) {
-			return false;
-		}
-		$methodAvailability = $this->paymentMethodsService->getMethodAvailability( $this->id );
-
-		if ( ! $methodAvailability ) {
+		if ( ! $this->apiKeyService->has_credentials() ) {
 			return false;
 		}
 
-		if ( ! in_array( get_woocommerce_currency(), array( 'EUR', 'USD', 'GBP' ), true ) ) {
-			return false;
-		} else {
-			return true;
-		}
+		return $this->paymentMethodsService->getMethodAvailability( $this->id ) && PaymentMethodsService::isCurrencySupported();
 	}
 
 	public function is_available() {
@@ -214,28 +206,35 @@ abstract class WCMoneiPaymentGateway extends WC_Payment_Gateway {
 	 * @return void
 	 */
 	public function admin_options() {
-		if ( $this->is_valid_for_use() ) {
-			parent::admin_options();
-		} else {
-			if ( ! $this->getAccountId() || ! $this->getApiKey() ) {
-				$template = $this->templateManager->getTemplate( 'notice-admin-gateway-not-available-api' );
-				if ( $template ) {
-					$template->render( array() );
-				}
-				return;
-			}
-			$methodAvailability = $this->paymentMethodsService->getMethodAvailability( $this->id );
-			if ( ! $methodAvailability ) {
-				$template = $this->templateManager->getTemplate( 'notice-admin-gateway-not-enabled-monei' );
-				if ( $template ) {
-					$template->render( array() );
-				}
-				return;
-			}
-			$template = $this->templateManager->getTemplate( 'notice-admin-gateway-not-available' );
-			if ( $template ) {
-				$template->render( array() );
-			}
+		if ( ! $this->apiKeyService->has_credentials() ) {
+			$this->render_notice( 'notice-admin-gateway-not-available-api' );
+			return;
+		}
+		if ( ! PaymentMethodsService::isCurrencySupported() ) {
+			$this->render_notice( 'notice-admin-gateway-not-available' );
+			return;
+		}
+		$container = ContainerProvider::getContainer();
+		$answer    = $container->get( PaymentMethodsRepository::class )->refresh();
+		$text      = $container->get( PaymentMethodNotices::class )->getText( $answer, array( $this->id ) );
+		if ( '' !== $text ) {
+			$this->render_notice(
+				'notice-admin-gateway-not-enabled-monei',
+				array(
+					'text'               => $text,
+					'type'               => PaymentMethodNotices::getNoticeType( $answer ),
+					// In an outage the MONEI Dashboard does not help: the text names the MONEI settings.
+					'has_dashboard_link' => PaymentMethodsRepository::NO_ANSWER !== $answer['result'],
+				)
+			);
+		}
+		parent::admin_options();
+	}
+
+	private function render_notice( string $template_name, array $data = array() ): void {
+		$template = $this->templateManager->getTemplate( $template_name );
+		if ( $template ) {
+			$template->render( $data );
 		}
 	}
 
@@ -391,17 +390,13 @@ abstract class WCMoneiPaymentGateway extends WC_Payment_Gateway {
 	 * Setting checks when saving.
 	 *
 	 * @param $is_post
-	 * @param $option string name of the option to enable/disable the method
 	 * @return bool
 	 */
-	public function checks_before_save( $is_post, $option ) {
+	public function checks_before_save( $is_post ) {
 		if ( $is_post ) {
 			// Check if API key is saved in general settings
-			$api_key    = $this->getApiKey();
-			$account_id = $this->getAccountId();
-			if ( ! $api_key || ! $account_id ) {
-				WC_Admin_Settings::add_error( __( 'MONEI needs an API Key in order to work. Disabling the gateway.', 'monei' ) );
-				unset( $_POST[ $option ] );
+			if ( ! $this->apiKeyService->has_credentials() ) {
+				WC_Admin_Settings::add_error( __( 'MONEI API Key or Account ID is missing.', 'monei' ) . ' ' . __( 'The checkout does not show this payment method until you add them.', 'monei' ) );
 			}
 		}
 		return $is_post;

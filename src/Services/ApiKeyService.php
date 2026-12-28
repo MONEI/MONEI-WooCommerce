@@ -50,6 +50,13 @@ class ApiKeyService {
 	}
 
 	/**
+	 * Whether the selected mode has an API key and an account ID.
+	 */
+	public function has_credentials(): bool {
+		return '' !== $this->get_api_key() && '' !== $this->get_account_id();
+	}
+
+	/**
 	 * API key of a mode, whatever the selected mode.
 	 *
 	 * @param string $mode 'test' or 'live'.

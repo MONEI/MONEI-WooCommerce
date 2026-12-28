@@ -222,7 +222,6 @@ class ConnectWiringTest extends TestCase {
 
 		$this->assertBefore( 'if(!current_user_can(\'manage_woocommerce\')){wp_die(', '->complete(', $callback, 'capability before the connect' );
 		$this->assertStringNotContainsString( 'get_client()', $this->code( self::HANDLER ) );
-		$this->assertStringContainsString( 'self::client_factory()->client_for_key($api_key)->paymentMethods->getAllowed();', $this->method( self::HANDLER, 'connect_service' ) );
 		$this->assertStringContainsString( 'return$this->build_client($api_key,newConfiguration());', $this->method( 'src/Services/sdk/MoneiSdkClientFactory.php', 'client_for_key' ) );
 		$this->assertSame( 1, preg_match( '/try\{MoneiApplePayVerificationService::register_domain\(self::client_factory\(\)->client_for_key\(\$keys\[\'apiKey\'\]\)\);\}catch\(Throwable\$e\)/', $switch ) );
 	}

@@ -2,11 +2,11 @@
 
 namespace Monei\Settings;
 
-use Monei\ApiException;
 use Monei\Connect;
 use Monei\Core\ContainerProvider;
 use Monei\Repositories\PaymentMethodsRepository;
 use Monei\Services\agent\AgentRegistration;
+use Monei\Services\ApiKeyService;
 use Monei\Services\ConnectService;
 use Monei\Services\MoneiApplePayVerificationService;
 use Monei\Services\sdk\MoneiSdkClientFactory;
@@ -63,14 +63,14 @@ class ConnectHandler {
 			'time',
 			array( Connect::class, 'exchange' ),
 			function ( string $api_key ): int {
-				try {
-					self::client_factory()->client_for_key( $api_key )->paymentMethods->getAllowed();
-					return 200;
-				} catch ( ApiException $e ) {
-					return (int) $e->getCode();
-				} catch ( Throwable $e ) {
-					return 0;
-				}
+				$answer   = self::payment_methods()->refresh( $api_key );
+				$statuses = array(
+					PaymentMethodsRepository::METHODS      => 200,
+					PaymentMethodsRepository::NONE         => 400,
+					PaymentMethodsRepository::KEY_REJECTED => 401,
+					PaymentMethodsRepository::NO_ANSWER    => 0,
+				);
+				return $statuses[ $answer['result'] ];
 			},
 			self::broker_url()
 		);
@@ -150,6 +150,18 @@ class ConnectHandler {
 				'ok'   => false,
 				'text' => self::problem_message( $problem['mode'], $problem['code'] ),
 			);
+		}
+		$api_keys = ContainerProvider::getContainer()->get( ApiKeyService::class );
+		$api_keys->update_keys();
+		if ( isset( $result['switched'][ $api_keys->is_test_mode() ? 'test' : 'live' ] ) ) {
+			// Not in $messages: they print later, when this answer can be old.
+			$text = ContainerProvider::getContainer()->get( PaymentMethodNotices::class )->getText( self::payment_methods()->refresh(), PaymentMethodNotices::getGatewayIdsOn() );
+			if ( '' !== $text ) {
+				$lines[] = array(
+					'ok'   => false,
+					'text' => $text,
+				);
+			}
 		}
 		$refused = ! $result['switched'] && in_array( $result['problems'][0]['code'] ?? '', array( 'missingCode', 'unknownState', 'expiredState' ), true );
 		if ( ! $refused ) {
@@ -262,6 +274,10 @@ class ConnectHandler {
 
 	private static function agent_registration(): AgentRegistration {
 		return ContainerProvider::getContainer()->get( AgentRegistration::class );
+	}
+
+	private static function payment_methods(): PaymentMethodsRepository {
+		return ContainerProvider::getContainer()->get( PaymentMethodsRepository::class );
 	}
 
 	private static function client_factory(): MoneiSdkClientFactory {

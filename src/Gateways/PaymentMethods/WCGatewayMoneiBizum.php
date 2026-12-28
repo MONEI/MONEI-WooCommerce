@@ -88,12 +88,7 @@ class WCGatewayMoneiBizum extends WCMoneiPaymentGatewayHosted {
 		);
 
 		add_action( 'woocommerce_update_options_payment_gateways_' . $this->id, array( $this, 'process_admin_options' ) );
-		add_filter(
-			'woocommerce_save_settings_checkout_' . $this->id,
-			function ( $is_post ) {
-				return $this->checks_before_save( $is_post, 'woocommerce_monei_bizum_enabled' );
-			}
-		);
+		add_filter( 'woocommerce_save_settings_checkout_' . $this->id, array( $this, 'checks_before_save' ) );
 
 		add_action( 'wp_enqueue_scripts', array( $this, 'bizum_scripts' ) );
 	}

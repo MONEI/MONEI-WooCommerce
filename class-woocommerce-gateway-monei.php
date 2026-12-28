@@ -23,6 +23,7 @@ use Monei\Services\payment\TokenSessionId;
 use Monei\Services\sdk\MoneiSdkClientFactory;
 use Monei\Settings\ConnectHandler;
 use Monei\Settings\MoneiSettings;
+use Monei\Settings\PaymentMethodNotices;
 use Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -231,6 +232,8 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 		/**
 		 * Prints a notice while the last stored answer of MONEI is a rejected API key.
 		 *
+		 * Not on a page that asks MONEI itself: this notice prints first, and the new answer can say the opposite.
+		 *
 		 * @return void
 		 */
 		public function api_key_rejected_notice() {
@@ -238,6 +241,10 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 				return;
 			}
 			$container = ContainerProvider::getContainer();
+			$notices   = $container->get( PaymentMethodNotices::class );
+			if ( $notices->isMethodPageWithAnswer() ) {
+				return;
+			}
 			if ( ! $container->get( PaymentMethodsRepository::class )->isKeyRejected() ) {
 				return;
 			}
@@ -355,6 +362,7 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 			ContainerProvider::getContainer()->get( ExpressCheckoutAjaxHandler::class )->init();
 			ContainerProvider::getContainer()->get( ExpressCheckoutAssets::class )->init();
 			ContainerProvider::getContainer()->get( WebMcpAssets::class )->init();
+			ContainerProvider::getContainer()->get( PaymentMethodNotices::class )->init();
 			// Runs on every request, so a failure must not take down the site.
 			try {
 				ContainerProvider::getContainer()->get( CustomerService::class )->init();
