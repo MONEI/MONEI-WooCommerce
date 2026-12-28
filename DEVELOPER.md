@@ -118,11 +118,12 @@ pnpm exec wp-env run tests-cli wp plugin activate woocommerce "$(basename "$PWD"
 pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/agent-attempts-unique.php
 pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/agent-redirect.php
 pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/agent-gateway-switch.php
+pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/payment-methods-cache.php
 tests/wp-cli/agent-feed.sh http://localhost:8889
 ```
 
 **Warning:** run these checks in the wp-env tests environment (`tests-cli`, port 8889) only, never `cli`. The dev environment serves the tunnel shop, and the
-checks drop tables, seed options and write a rewrite `.htaccess` when the tests WordPress has none.
+checks drop tables, change the MONEI settings, seed options and write a rewrite `.htaccess` when the tests WordPress has none.
 
 ### Connect with MONEI against a development broker
 
