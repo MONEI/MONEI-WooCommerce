@@ -242,7 +242,7 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 			}
 			$container = ContainerProvider::getContainer();
 			$notices   = $container->get( PaymentMethodNotices::class );
-			if ( $notices->isMethodPageWithAnswer() ) {
+			if ( $notices->isMethodPageWithAnswer() || $notices->isRefreshRequested() ) {
 				return;
 			}
 			if ( ! $container->get( PaymentMethodsRepository::class )->isKeyRejected() ) {

@@ -12,6 +12,9 @@ use Monei\Services\PaymentMethodsService;
  */
 class PaymentMethodNotices {
 
+	/** Nonce action and query parameter of the "Refresh payment methods" button. */
+	public const REFRESH_ACTION = 'monei_payment_methods_refresh';
+
 	/**
 	 * User option with the gateways that the user turned on where no page can show that they are off in MONEI:
 	 * array{gateway_ids: string[], next_call: int}.
@@ -110,6 +113,19 @@ class PaymentMethodNotices {
 	}
 
 	/**
+	 * Whether this request is a click on the "Refresh payment methods" button by a shop admin, and the shop can ask
+	 * MONEI.
+	 */
+	public function isRefreshRequested(): bool {
+		// The settings form posts to the URL of the page, so after a click the nonce is also in the URL of a save.
+		return isset( $_SERVER['REQUEST_METHOD'] ) && 'GET' === sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) )
+			&& isset( $_GET[ self::REFRESH_ACTION ] )
+			&& current_user_can( 'manage_woocommerce' )
+			&& wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET[ self::REFRESH_ACTION ] ) ), self::REFRESH_ACTION )
+			&& $this->api_keys->has_credentials();
+	}
+
+	/**
 	 * The text for an answer of MONEI. Plain text: escape it on output.
 	 *
 	 * @param array{result: string, paymentMethods: string[]} $answer      Answer of PaymentMethodsRepository::refresh() or refreshAfterSave().
@@ -145,6 +161,27 @@ class PaymentMethodNotices {
 	}
 
 	/**
+	 * The text after a click on the "Refresh payment methods" button. Plain text: escape it on output.
+	 *
+	 * @param array{result: string, paymentMethods: string[]} $answer Answer of PaymentMethodsRepository::refresh() in this request.
+	 */
+	public function getRefreshText( array $answer ): string {
+		$gateway_ids = array_keys( PaymentMethodsService::GATEWAY_METHODS );
+		if ( ! PaymentMethodsRepository::isAnswer( $answer['result'] ) ) {
+			return $this->getText( $answer, $gateway_ids );
+		}
+		/* translators: %s: time of day, for example "14:32". */
+		$time  = sprintf( __( 'MONEI answered at %s.', 'monei' ), wp_date( get_option( 'time_format' ) ) );
+		$names = array_map( array( $this, 'getMethodName' ), self::getMethodsOn( $answer ) );
+		if ( ! $names ) {
+			return $time . ' ' . $this->getText( $answer, $gateway_ids );
+		}
+		/* translators: %s: names of payment methods, for example "Bizum, PayPal". */
+		$text = sprintf( __( 'On in MONEI: %s.', 'monei' ), implode( ', ', $names ) );
+		return implode( ' ', array( $time, $text, self::getRecentChangeText() ) );
+	}
+
+	/**
 	 * The style of a notice with the text of getText().
 	 *
 	 * @param array{result: string, paymentMethods: string[]} $answer
@@ -152,6 +189,26 @@ class PaymentMethodNotices {
 	 */
 	public static function getNoticeType( array $answer ): string {
 		return PaymentMethodsRepository::KEY_REJECTED === $answer['result'] ? 'error' : 'warning';
+	}
+
+	/**
+	 * The style of a notice with the text of getRefreshText().
+	 *
+	 * @param array{result: string, paymentMethods: string[]} $answer
+	 * @return string 'success', 'error' or 'warning'.
+	 */
+	public static function getRefreshNoticeType( array $answer ): string {
+		return self::getMethodsOn( $answer ) ? 'success' : self::getNoticeType( $answer );
+	}
+
+	/**
+	 * The methods of the plugin that are on in MONEI.
+	 *
+	 * @param array{result: string, paymentMethods: string[]} $answer
+	 * @return string[]
+	 */
+	private static function getMethodsOn( array $answer ): array {
+		return array_values( array_intersect( PaymentMethodsService::GATEWAY_METHODS, $answer['paymentMethods'] ) );
 	}
 
 	private static function getRecentChangeText(): string {

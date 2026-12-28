@@ -165,6 +165,7 @@ class MoneiSettings extends WC_Settings_Page {
 		}
 		$this->render_save_answer();
 		$this->render_connect_section();
+		$this->render_payment_methods_refresh();
 		$settings = $this->get_settings();
 		WC_Admin_Settings::output_fields( $settings );
 		$this->render_agent_settings();
@@ -251,6 +252,19 @@ class MoneiSettings extends WC_Settings_Page {
 		if ( '' !== $text ) {
 			echo '<div class="notice notice-' . esc_attr( PaymentMethodNotices::getNoticeType( $this->save_answer ) ) . ' inline"><p>' . esc_html( $text ) . '</p></div>';
 		}
+	}
+
+	private function render_payment_methods_refresh(): void {
+		if ( ! $this->apiKeyService->has_credentials() ) {
+			return;
+		}
+		$notices = $this->container->get( PaymentMethodNotices::class );
+		if ( $notices->isRefreshRequested() ) {
+			$answer = $this->container->get( PaymentMethodsRepository::class )->refresh();
+			echo '<div class="notice notice-' . esc_attr( PaymentMethodNotices::getRefreshNoticeType( $answer ) ) . ' inline"><p>' . esc_html( $notices->getRefreshText( $answer ) ) . '</p></div>';
+		}
+		$refresh_url = wp_nonce_url( ConnectHandler::settings_url(), PaymentMethodNotices::REFRESH_ACTION, PaymentMethodNotices::REFRESH_ACTION );
+		echo '<p><a class="button" href="' . esc_url( $refresh_url ) . '">' . esc_html__( 'Refresh payment methods', 'monei' ) . '</a></p>';
 	}
 
 	private function render_agent_settings(): void {

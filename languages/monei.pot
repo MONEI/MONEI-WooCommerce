@@ -1354,6 +1354,10 @@ msgstr ""
 msgid "Leave a review"
 msgstr ""
 
+#: src/Settings/MoneiSettings.php:270
+msgid "Refresh payment methods"
+msgstr ""
+
 #: src/Settings/PaymentMethodNotices.php:135
 #: src/Templates/NoticeApiKeyRejected.php:20
 msgid "MONEI rejected the API key."
@@ -1375,6 +1379,18 @@ msgstr ""
 
 #: src/Settings/PaymentMethodNotices.php:154
 msgid "Turn on payment methods in the MONEI Dashboard."
+msgstr ""
+
+#. translators: %s: time of day, for example "14:32".
+#: src/Settings/PaymentMethodNotices.php:171
+#, php-format
+msgid "MONEI answered at %s."
+msgstr ""
+
+#. translators: %s: names of payment methods, for example "Bizum, PayPal".
+#: src/Settings/PaymentMethodNotices.php:180
+#, php-format
+msgid "On in MONEI: %s."
 msgstr ""
 
 #: src/Settings/PaymentMethodNotices.php:195
@@ -1407,6 +1423,10 @@ msgstr ""
 
 #: src/Templates/NoticeApiKeyRejected.php:21
 msgid "MONEI payment methods may be missing from the checkout until the key is corrected."
+msgstr ""
+
+#: src/Templates/NoticeApiKeyRejected.php:22
+msgid "The plugin asks MONEI again by itself. You can also correct the key, or click \"Refresh payment methods\" in the MONEI settings."
 msgstr ""
 
 #: src/Templates/NoticeGatewayNotAvailable.php:24
