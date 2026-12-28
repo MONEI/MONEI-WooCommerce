@@ -159,16 +159,6 @@ class ConnectWiringTest extends TestCase {
 	}
 
 	/**
-	 * Bug: a 401 of the old key keeps MONEI hidden at checkout for up to a day after the connect.
-	 */
-	public function test_the_switch_deletes_the_payment_methods_backoff() {
-		$callback = $this->method( self::HANDLER, 'callback' );
-
-		$this->assertStringContainsString( 'if($result[\'switched\']){$this->after_switch($result[\'switched\']);}', $callback );
-		$this->assertStringContainsString( 'delete_option(PaymentMethodsRepository::BACKOFF_OPTION);', $this->method( self::HANDLER, 'after_switch' ) );
-	}
-
-	/**
 	 * Bug: a caller who is not an admin of the shop stores a state, then consents with an attacker's MONEI account.
 	 */
 	public function test_the_start_checks_the_admin_before_it_stores_a_state() {

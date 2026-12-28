@@ -2,205 +2,377 @@
 
 namespace Monei\Repositories;
 
-use Monei\ApiException;
-use Monei\MoneiClient;
-use Exception;
+use Monei\Api\PaymentMethodsApi;
+use Monei\Internal\GuzzleHttp\Client;
+use Monei\Internal\GuzzleHttp\HandlerStack;
+use Throwable;
+use WC_Monei_Logger;
 
-class PaymentMethodsRepository implements PaymentMethodsRepositoryInterface {
-	/**
-	 * Option that keeps the last answer of each account. An option, not a transient:
-	 * on some hosts transients do not persist, and there every page view would call
-	 * the API.
-	 */
-	public const CACHE_OPTION = 'monei_payment_methods_cache';
+/**
+ * The payment methods that are on in MONEI, stored for each API key.
+ */
+class PaymentMethodsRepository {
 
-	/**
-	 * Option that holds off the API after it rejected the key. An option for the
-	 * same reason as the cache.
-	 */
-	public const BACKOFF_OPTION = 'monei_payment_methods_backoff';
-
-	/**
-	 * Seconds a good answer is served before the API is asked again. A payment method
-	 * that the merchant turns on or off in MONEI reaches the checkout after this time.
-	 */
-	private const FRESH_SECONDS = 300;
+	/** MONEI returned payment methods. */
+	public const METHODS = 'methods';
+	/** MONEI answered that no payment method is on. */
+	public const NONE = 'none';
+	/** MONEI refused the API key. */
+	public const KEY_REJECTED = 'key_rejected';
+	/** No answer, or an answer that the plugin cannot read. */
+	public const NO_ANSWER = 'no_answer';
 
 	/**
-	 * Seconds between two tries while the API gives no answer.
+	 * An option, not a transient: on some hosts transients do not persist, and there
+	 * every page view would call the API.
 	 */
+	private const OPTION_PREFIX = 'monei_payment_methods_';
+
+	/** Seconds until the next call after an answer at the checkout. */
+	private const ANSWER_SECONDS = 300;
+	/** Seconds until the next call after an answer to an admin action. */
+	private const REFRESH_SECONDS = 60;
+	/** Seconds until the next call after no answer. It is also the time that one request has for its call. */
 	private const RETRY_SECONDS = 30;
 
-	private $accountId;
-	private MoneiClient $moneiClient;
+	/** Seconds that a start time can be in the future before the entry counts as broken. */
+	private const CLOCK_TOLERANCE_SECONDS = 60;
+
+	/** @var callable(): string */
+	private $api_key;
+	/** @var callable(string): PaymentMethodsApi */
+	private $api;
+	/** @var callable|null */
+	private $handler;
 
 	/**
-	 * Answers already resolved during this request, keyed by cache key. Every gateway
-	 * asks several times per render, and one render must see one answer.
+	 * The calls of this request by option name, failures too: one request asks MONEI once for each key.
+	 *
+	 * @var array<string, array{result: string, list: array|null, started_at: float, ended_at: int}>
 	 */
-	private array $memo = array();
+	private array $calls = array();
 
-	public function __construct( string $accountId, MoneiClient $moneiClient ) {
-		$this->accountId   = $accountId;
-		$this->moneiClient = $moneiClient;
+	/**
+	 * @param callable(): string                  $api_key The stored API key of the current mode, read at the time of the call.
+	 * @param callable(string): PaymentMethodsApi $api     The SDK API object of an API key. It only builds the request.
+	 * @param callable|null                       $handler HTTP handler. Null is the network.
+	 */
+	public function __construct( callable $api_key, callable $api, ?callable $handler = null ) {
+		$this->api_key = $api_key;
+		$this->api     = $api;
+		$this->handler = $handler;
 	}
 
 	/**
-	 * Fetch payment methods from the API.
-	 */
-	private function fetchFromAPI(): ?array {
-		// The account id no longer reaches the API — getAllowed() derives the account
-		// from the API key. It still gates the call because it is what separates the
-		// test cache from the live one, and because an unset one means the plugin is
-		// not configured yet.
-		if ( ! $this->accountId || $this->getBackoffUntil() ) {
-			return null;
-		}
-		try {
-			// /allowed-payment-methods, the API key authenticated replacement for the
-			// deprecated /payment-methods. Amount, currency and country are left out on
-			// purpose: this repository is a container singleton that answers admin
-			// screens as well as the checkout, so it has no one cart to describe.
-			$response = $this->moneiClient->paymentMethods->getAllowed();
-		} catch ( ApiException $e ) {
-			// A rejected key does not fix itself, so retrying every 30 seconds only
-			// costs. Anything else (network, 5xx) keeps the short retry.
-			if ( in_array( $e->getCode(), array( 401, 403 ), true ) ) {
-				$this->extendBackoff();
-			}
-			$response = null;
-		} catch ( Exception $e ) {
-			$response = null;
-		}
-
-		if ( $response ) {
-			delete_option( self::BACKOFF_OPTION );
-		}
-
-		return $response ? json_decode( $response, true ) : array();
-	}
-
-	/**
-	 * Get payment methods (fetch from the cache or the API).
+	 * The payment methods for the checkout: the stored list, or a call when it is due.
+	 *
+	 * @return array{paymentMethods: string[], metadata: array}|array{} Empty when there is no usable list.
 	 */
 	public function getPaymentMethods(): array {
-		$key = self::cacheKey( $this->accountId );
-		if ( isset( $this->memo[ $key ] ) ) {
-			return $this->memo[ $key ];
+		$api_key = ( $this->api_key )();
+		if ( '' === $api_key ) {
+			return array();
+		}
+		$name  = self::getOptionName( $api_key );
+		$entry = self::readEntry( $name );
+		if ( isset( $this->calls[ $name ] ) || ! self::isDue( $entry ) ) {
+			return self::getUsableList( $entry );
 		}
 
-		$entry = self::readCache()[ $key ] ?? null;
-		if ( ! $entry || $entry['fresh_until'] <= time() ) {
-			$data = $this->fetchFromAPI();
-			// The call can take longer than the retry time, and another request can store
-			// a good answer meanwhile. So take the time and the entry again after it.
-			$now = time();
-			self::dropOptionFromMemory();
-			$entry = self::readCache()[ $key ] ?? null;
-			if ( $data ) {
-				$entry = array(
-					'data'         => $data,
-					'fresh_until'  => $now + self::FRESH_SECONDS,
-					'usable_until' => $now + HOUR_IN_SECONDS,
-				);
-			} elseif ( $entry && $entry['usable_until'] > $now ) {
-				// An empty answer marks every gateway unavailable, which takes the
-				// payment methods off the checkout, so one failed call must not
-				// replace the last answer that worked.
-				$entry['fresh_until'] = max( $entry['fresh_until'], $now + self::RETRY_SECONDS );
-			} else {
-				// The failure is cached too. Without this every request during an
-				// outage, or with a wrong API key, repeats the failing call.
-				$entry = array(
-					'data'         => array(),
-					'fresh_until'  => $now + self::RETRY_SECONDS,
-					'usable_until' => $now + self::RETRY_SECONDS,
-				);
-			}
-			self::writeCache( $key, $entry );
+		// Another request can have stored an answer or claimed the call since WordPress loaded the option.
+		$entry = self::readStoredEntry( $name );
+		if ( ! self::isDue( $entry ) ) {
+			return self::getUsableList( $entry );
+		}
+		if ( self::getUsableList( $entry ) ) {
+			// This request claims the call. The others use the stored list and do not wait.
+			$entry['next_call'] = time() + self::RETRY_SECONDS;
+			self::writeEntry( $name, $entry );
 		}
 
-		$this->memo[ $key ] = $entry['data'];
+		$call  = $this->callOnce( $api_key );
+		$entry = self::isAnswer( $call['result'] )
+			? self::storeAnswer( $name, $call, self::ANSWER_SECONDS )
+			: self::storeFailure( $name, $call );
 
-		return $this->memo[ $key ];
+		return self::getUsableList( $entry );
 	}
 
 	/**
-	 * When the plugin will next ask the API after it rejected the key, as a Unix
-	 * timestamp. Null while the plugin is asking normally.
-	 */
-	public function getBackoffUntil(): ?int {
-		$backoff = get_option( self::BACKOFF_OPTION );
-		$until   = is_array( $backoff ) ? (int) ( $backoff['until'] ?? 0 ) : 0;
-
-		return $until > time() ? $until : null;
-	}
-
-	/**
-	 * Hold off the API for an hour, doubling on every further rejection up to a day.
-	 */
-	private function extendBackoff(): void {
-		$previous = get_option( self::BACKOFF_OPTION );
-		$delay    = HOUR_IN_SECONDS;
-		if ( is_array( $previous ) ) {
-			$delay = min( max( $delay, 2 * (int) ( $previous['delay'] ?? 0 ) ), DAY_IN_SECONDS );
-		}
-		update_option(
-			self::BACKOFF_OPTION,
-			array(
-				'until' => time() + $delay,
-				'delay' => $delay,
-			),
-			false
-		);
-	}
-
-	/**
-	 * Drop the cached answer of an account, so the next request asks MONEI with the current key.
-	 */
-	public static function forget( string $accountId ): void {
-		$cache = self::readCache();
-		unset( $cache[ self::cacheKey( $accountId ) ] );
-		update_option( self::CACHE_OPTION, $cache, false );
-	}
-
-	private static function cacheKey( string $accountId ): string {
-		return md5( $accountId );
-	}
-
-	/**
-	 * @return array<string, array{data: array, fresh_until: int, usable_until: int}>
-	 */
-	private static function readCache(): array {
-		$cache = get_option( self::CACHE_OPTION );
-		return array_filter(
-			is_array( $cache ) ? $cache : array(),
-			static fn( $entry ): bool => isset( $entry['data'], $entry['fresh_until'], $entry['usable_until'] )
-		);
-	}
-
-	/**
-	 * Make the next get_option() read the database. WordPress keeps an option, or the fact
-	 * that it does not exist, in memory for the whole request.
-	 */
-	private static function dropOptionFromMemory(): void {
-		wp_cache_delete( self::CACHE_OPTION, 'options' );
-		wp_cache_delete( 'notoptions', 'options' );
-	}
-
-	/**
-	 * Store the entry of one account and drop the entries that nothing can use any more,
-	 * such as those of an account the store has left.
+	 * Ask MONEI now, whatever is stored. A failure changes nothing in the storage.
 	 *
-	 * @param array{data: array, fresh_until: int, usable_until: int} $entry
+	 * @param string|null $api_key Null is the stored API key of the current mode.
+	 * @return array{result: string, paymentMethods: string[]} `paymentMethods` is empty unless `result` is METHODS.
 	 */
-	private static function writeCache( string $key, array $entry ): void {
-		$now           = time();
-		$cache         = array_filter(
-			self::readCache(),
-			static fn( array $cached ): bool => $cached['usable_until'] > $now
+	public function refresh( ?string $api_key = null ): array {
+		$api_key = $api_key ?? ( $this->api_key )();
+		if ( '' === $api_key ) {
+			return self::buildAnswer( self::NO_ANSWER );
+		}
+		$call = $this->callOnce( $api_key );
+		if ( ! self::isAnswer( $call['result'] ) ) {
+			return self::buildAnswer( $call['result'] );
+		}
+		$entry = self::storeAnswer( self::getOptionName( $api_key ), $call, self::REFRESH_SECONDS );
+
+		return null === $entry['list']
+			? self::buildAnswer( self::NONE )
+			: self::buildAnswer( self::METHODS, $entry['list']['paymentMethods'] );
+	}
+
+	/**
+	 * Ask MONEI now, after a change of the settings. After a failure the next checkout asks again.
+	 *
+	 * @return array{result: string, paymentMethods: string[]} As in refresh().
+	 */
+	public function refreshAfterSave(): array {
+		$api_key = ( $this->api_key )();
+		$answer  = $this->refresh( $api_key );
+		if ( '' === $api_key || self::isAnswer( $answer['result'] ) ) {
+			return $answer;
+		}
+		$name  = self::getOptionName( $api_key );
+		$entry = self::readStoredEntry( $name );
+		if ( $entry && ! self::hasLaterResult( $entry, $this->calls[ $name ]['started_at'] ) ) {
+			$entry['next_call'] = time();
+			self::writeEntry( $name, $entry );
+		}
+		return $answer;
+	}
+
+	/**
+	 * Whether MONEI refused the stored API key at the last stored call. Never calls MONEI.
+	 */
+	public function isKeyRejected(): bool {
+		$api_key = ( $this->api_key )();
+		if ( '' === $api_key ) {
+			return false;
+		}
+		$entry = self::readEntry( self::getOptionName( $api_key ) );
+
+		return $entry && self::KEY_REJECTED === $entry['result'];
+	}
+
+	/**
+	 * Delete what is stored for the API keys that the shop no longer uses.
+	 *
+	 * @param string[] $keys_before
+	 * @param string[] $keys_after
+	 */
+	public static function forget( array $keys_before, array $keys_after ): void {
+		foreach ( array_diff( $keys_before, $keys_after, array( '' ) ) as $api_key ) {
+			delete_option( self::getOptionName( $api_key ) );
+		}
+	}
+
+	/**
+	 * Call MONEI, or give the result of the call that this request already made for the key.
+	 *
+	 * @return array{result: string, list: array|null, started_at: float, ended_at: int}
+	 */
+	private function callOnce( string $api_key ): array {
+		$name = self::getOptionName( $api_key );
+		if ( ! isset( $this->calls[ $name ] ) ) {
+			$started_at = microtime( true );
+			$call       = $this->fetch( $api_key );
+			// The waits count from the end of the call: it can take longer than a wait.
+			$call['ended_at']     = time();
+			$call['started_at']   = $started_at;
+			$this->calls[ $name ] = $call;
+		}
+		return $this->calls[ $name ];
+	}
+
+	/**
+	 * @return array{result: string, list: array|null}
+	 */
+	private function fetch( string $api_key ): array {
+		$result = self::NO_ANSWER;
+		$list   = null;
+		try {
+			// Not getAllowed() of the SDK: it throws for the whole list when it does not know one method.
+			$http     = new Client(
+				array(
+					'handler'         => HandlerStack::create( $this->handler ),
+					'timeout'         => 5,
+					'connect_timeout' => 3,
+					'http_errors'     => false,
+					'allow_redirects' => false,
+				)
+			);
+			$response = $http->send( ( $this->api )( $api_key )->getAllowedRequest() );
+			$status   = $response->getStatusCode();
+			if ( 200 === $status ) {
+				$data = json_decode( (string) $response->getBody(), true );
+				$list = self::parseList( $data );
+				if ( $list ) {
+					$result = $data['paymentMethods'] ? self::METHODS : self::NONE;
+				}
+			} elseif ( 400 === $status ) {
+				$result = self::NONE;
+			} elseif ( 401 === $status || 403 === $status ) {
+				$result = self::KEY_REJECTED;
+			}
+		} catch ( Throwable $e ) {
+			// Not the message: it can contain the API key.
+			WC_Monei_Logger::logError( '[MONEI] The payment methods call failed: ' . get_class( $e ) . ' ' . $e->getCode() );
+		}
+		return array(
+			'result' => $result,
+			'list'   => self::METHODS === $result ? $list : null,
 		);
-		$cache[ $key ] = $entry;
-		update_option( self::CACHE_OPTION, $cache, false );
+	}
+
+	/**
+	 * Store METHODS or NONE, unless a call that started later already stored one of them.
+	 *
+	 * @return array The entry that is stored now.
+	 */
+	private static function storeAnswer( string $name, array $call, int $seconds ): array {
+		$stored = self::readStoredEntry( $name );
+		if ( $stored && null !== $stored['answer_at'] && $stored['answer_at'] > $call['started_at'] ) {
+			return $stored;
+		}
+		$entry = array(
+			'list'       => $call['list'],
+			'list_at'    => $call['ended_at'],
+			'result'     => $call['result'],
+			'started_at' => $call['started_at'],
+			'answer_at'  => $call['started_at'],
+			'next_call'  => $call['ended_at'] + $seconds,
+		);
+		self::writeEntry( $name, $entry );
+
+		return $entry;
+	}
+
+	/**
+	 * Store KEY_REJECTED or NO_ANSWER and keep the last list, unless a call that started later already stored a result.
+	 *
+	 * @return array The entry that is stored now.
+	 */
+	private static function storeFailure( string $name, array $call ): array {
+		$stored = self::readStoredEntry( $name );
+		if ( $stored && self::hasLaterResult( $stored, $call['started_at'] ) ) {
+			return $stored;
+		}
+		$seconds = self::RETRY_SECONDS;
+		if ( self::KEY_REJECTED === $call['result'] ) {
+			$seconds = self::getUsableList( $stored ) ? self::ANSWER_SECONDS : HOUR_IN_SECONDS;
+		}
+		$entry = array(
+			'list'       => $stored['list'] ?? null,
+			'list_at'    => $stored['list_at'] ?? 0,
+			'result'     => $call['result'],
+			'started_at' => $call['started_at'],
+			'answer_at'  => $stored['answer_at'] ?? null,
+			'next_call'  => $call['ended_at'] + $seconds,
+		);
+		self::writeEntry( $name, $entry );
+
+		return $entry;
+	}
+
+	/**
+	 * Whether MONEI said which payment methods are on. A rejected key and no answer say nothing about them.
+	 *
+	 * @param string $result One of the result constants.
+	 */
+	public static function isAnswer( string $result ): bool {
+		return self::METHODS === $result || self::NONE === $result;
+	}
+
+	/**
+	 * @param string[] $payment_methods
+	 * @return array{result: string, paymentMethods: string[]}
+	 */
+	private static function buildAnswer( string $result, array $payment_methods = array() ): array {
+		return array(
+			'result'         => $result,
+			'paymentMethods' => $payment_methods,
+		);
+	}
+
+	private static function hasLaterResult( array $entry, float $started_at ): bool {
+		return max( $entry['started_at'], $entry['answer_at'] ?? 0 ) > $started_at;
+	}
+
+	private static function isDue( ?array $entry ): bool {
+		return ! $entry || $entry['next_call'] <= time();
+	}
+
+	/**
+	 * The last list for one hour after MONEI gave it, else an empty array.
+	 */
+	private static function getUsableList( ?array $entry ): array {
+		return $entry && $entry['list'] && $entry['list_at'] + HOUR_IN_SECONDS > time() ? $entry['list'] : array();
+	}
+
+	/**
+	 * @param mixed $data
+	 * @return array{paymentMethods: string[], metadata: array}|null Null when the data has no list of payment methods.
+	 */
+	private static function parseList( $data ): ?array {
+		if ( ! is_array( $data ) || ! is_array( $data['paymentMethods'] ?? null ) ) {
+			return null;
+		}
+		return array(
+			'paymentMethods' => array_values( array_filter( $data['paymentMethods'], 'is_string' ) ),
+			'metadata'       => is_array( $data['metadata'] ?? null ) ? $data['metadata'] : array(),
+		);
+	}
+
+	private static function getOptionName( string $api_key ): string {
+		return self::OPTION_PREFIX . hash( 'sha256', $api_key );
+	}
+
+	/**
+	 * The entry of an API key as this request knows it. Null when there is none or it is broken.
+	 *
+	 * @return array{list: array|null, list_at: int, result: string, started_at: float|int, answer_at: float|int|null, next_call: int}|null
+	 */
+	private static function readEntry( string $name ): ?array {
+		$entry = get_option( $name );
+		if ( ! is_array( $entry ) || ! array_key_exists( 'list', $entry ) || ! array_key_exists( 'answer_at', $entry ) ) {
+			return null;
+		}
+		$has_valid_types = is_int( $entry['list_at'] ?? null )
+			&& is_int( $entry['next_call'] ?? null )
+			&& in_array( $entry['result'] ?? null, array( self::METHODS, self::NONE, self::KEY_REJECTED, self::NO_ANSWER ), true )
+			&& self::isNumber( $entry['started_at'] ?? null )
+			&& ( null === $entry['answer_at'] || self::isNumber( $entry['answer_at'] ) );
+		// After a clock error, a start time in the future would block every later answer.
+		if ( ! $has_valid_types || self::hasLaterResult( $entry, microtime( true ) + self::CLOCK_TOLERANCE_SECONDS ) ) {
+			return null;
+		}
+		if ( null !== $entry['list'] ) {
+			$entry['list'] = self::parseList( $entry['list'] );
+			if ( null === $entry['list'] ) {
+				return null;
+			}
+		}
+		return $entry;
+	}
+
+	/**
+	 * @param mixed $value
+	 */
+	private static function isNumber( $value ): bool {
+		return is_int( $value ) || is_float( $value );
+	}
+
+	/**
+	 * The entry in the database. WordPress keeps an option, or the fact that it does not
+	 * exist, in memory for the whole request.
+	 */
+	private static function readStoredEntry( string $name ): ?array {
+		wp_cache_delete( $name, 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
+
+		return self::readEntry( $name );
+	}
+
+	private static function writeEntry( string $name, array $entry ): void {
+		update_option( $name, $entry, false );
 	}
 }

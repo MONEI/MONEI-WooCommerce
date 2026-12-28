@@ -90,8 +90,8 @@ return array(
 		$c->get( ApiKeyService::class )
 	),
 	PaymentMethodsRepository::class         => fn( Container $c ) => new PaymentMethodsRepository(
-		$c->get( ApiKeyService::class )->get_account_id(),
-		$c->get( MoneiSdkClientFactory::class )->get_client()
+		fn() => $c->get( ApiKeyService::class )->get_api_key(),
+		fn( string $api_key ) => $c->get( MoneiSdkClientFactory::class )->client_for_key( $api_key )->paymentMethods
 	),
 	PaymentMethodsService::class            => fn( Container $c ) => new PaymentMethodsService( $c->get( PaymentMethodsRepository::class ) ),
 	CardBrandHelper::class                  => fn( Container $c ) => new CardBrandHelper( $c->get( PaymentMethodsService::class ) ),

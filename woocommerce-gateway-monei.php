@@ -48,6 +48,7 @@ add_action( 'before_woocommerce_init', function () {
  */
 function delete_payment_methods_cache() {
     delete_option( 'monei_payment_methods_cache' );
+    delete_option( 'monei_payment_methods_backoff' );
 }
 
 /**

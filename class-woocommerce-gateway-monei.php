@@ -229,7 +229,7 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 		}
 
 		/**
-		 * Prints notice while the plugin holds off the API after it rejected the key.
+		 * Prints a notice while the last stored answer of MONEI is a rejected API key.
 		 *
 		 * @return void
 		 */
@@ -238,14 +238,13 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 				return;
 			}
 			$container = ContainerProvider::getContainer();
-			$until     = $container->get( PaymentMethodsRepository::class )->getBackoffUntil();
-			if ( ! $until ) {
+			if ( ! $container->get( PaymentMethodsRepository::class )->isKeyRejected() ) {
 				return;
 			}
 			$templateManager = $container->get( 'Monei\Templates\TemplateManager' );
 			$template        = $templateManager->getTemplate( 'notice-admin-api-key-rejected' );
 			if ( $template ) {
-				$template->render( array( 'until' => $until ) );
+				$template->render( array() );
 			}
 		}
 

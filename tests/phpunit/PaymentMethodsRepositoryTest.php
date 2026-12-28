@@ -1,12 +1,9 @@
 <?php
 /**
- * Which payment methods endpoint the plugin asks, and what it does when the answer
- * does not arrive.
+ * When the plugin asks MONEI for the payment methods, what it stores, and what the
+ * checkout and the admin pages get when the answer is late, wrong or missing.
  *
- * The endpoint choice is not cosmetic. /payment-methods is deprecated, takes an
- * account id instead of the API key, and MONEI can retire it. An empty answer is not
- * cosmetic either: it marks every gateway unavailable, which takes MONEI off the
- * checkout entirely.
+ * The tests run the real SDK request and the real HTTP client. Only the network is a mock.
  *
  * @package Monei
  */
@@ -33,7 +30,11 @@ function get_option( $key, $default = false ) {
 	return $GLOBALS['monei_test_options_memory'][ $key ] ?? $default;
 }
 
+// The $autoload argument of every write.
+$GLOBALS['monei_test_autoload'] = array();
+
 function update_option( $key, $value, $autoload = null ) {
+	$GLOBALS['monei_test_autoload'][]             = $autoload;
 	$GLOBALS['monei_test_options'][ $key ]        = $value;
 	$GLOBALS['monei_test_options_memory'][ $key ] = $value;
 	return true;
@@ -53,395 +54,717 @@ function wp_cache_delete( $key, $group = '' ) {
 	return true;
 }
 
-// Clock, so a test can let a cache or backoff window expire without waiting for it.
+// Clock, so a test can let a wait end without waiting for it.
 $GLOBALS['monei_test_now'] = 1_700_000_000;
 
 function time() {
 	return $GLOBALS['monei_test_now'];
 }
 
+function microtime( $as_float = false ) {
+	return (float) $GLOBALS['monei_test_now'];
+}
+
 namespace Monei\Tests;
 
-use Monei\Api\PaymentMethodsApi;
-use Monei\ApiException;
+use Monei\Configuration;
+use Monei\Internal\GuzzleHttp\Exception\ConnectException;
+use Monei\Internal\GuzzleHttp\Handler\MockHandler;
+use Monei\Internal\GuzzleHttp\Psr7\Request;
+use Monei\Internal\GuzzleHttp\Psr7\Response;
 use Monei\MoneiClient;
 use Monei\Repositories\PaymentMethodsRepository;
-use PHPUnit\Framework\MockObject\MockObject;
+use Monei\Services\PaymentMethodsService;
 use PHPUnit\Framework\TestCase;
-use Exception;
+use RuntimeException;
+use WC_Monei_Logger;
+
+// It has the logger that keeps its lines.
+require_once __DIR__ . '/WordPressFixture.php';
 
 class PaymentMethodsRepositoryTest extends TestCase {
 
-	private const ACCOUNT_ID = 'acc_test_123';
+	private const KEY       = 'pk_test_first';
+	private const OTHER_KEY = 'pk_live_second';
+	private const START     = 1_700_000_000;
 
-	/**
-	 * A trimmed but shape-accurate /allowed-payment-methods body. The repository hands
-	 * this straight to PaymentMethodsService, which reads paymentMethods and metadata.
-	 */
-	private const API_BODY = '{"paymentMethods":["card","bizum","applePay"],"metadata":{"card":{"brands":["visa","mastercard"]},"bizum":{}}}';
+	private const NO_ANSWER    = array(
+		'result'         => PaymentMethodsRepository::NO_ANSWER,
+		'paymentMethods' => array(),
+	);
+	private const KEY_REJECTED = array(
+		'result'         => PaymentMethodsRepository::KEY_REJECTED,
+		'paymentMethods' => array(),
+	);
+	private const NONE         = array(
+		'result'         => PaymentMethodsRepository::NONE,
+		'paymentMethods' => array(),
+	);
+
+	private MockHandler $network;
+
+	/** Calls to MONEI. Counted here: the repository catches every error, so a mock cannot fail the test. */
+	private int $calls;
 
 	protected function setUp(): void {
 		$GLOBALS['monei_test_options']        = array();
 		$GLOBALS['monei_test_options_memory'] = array();
-		$GLOBALS['monei_test_now']            = 1_700_000_000;
+		$GLOBALS['monei_test_autoload']       = array();
+		$GLOBALS['monei_test_now']            = self::START;
+		$this->network                        = new MockHandler();
+		$this->calls                          = 0;
 		if ( ! defined( 'HOUR_IN_SECONDS' ) ) {
 			define( 'HOUR_IN_SECONDS', 3600 );
 		}
-		if ( ! defined( 'DAY_IN_SECONDS' ) ) {
-			define( 'DAY_IN_SECONDS', 86400 );
-		}
 	}
 
-	public function test_asks_the_allowed_payment_methods_endpoint() {
-		// The regression guard for the whole change. paymentMethods->get() is the
-		// deprecated /payment-methods; getAllowed() is /allowed-payment-methods.
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->once() )->method( 'getAllowed' )->willReturn( self::API_BODY );
-		$api->expects( $this->never() )->method( 'get' );
+	/**
+	 * Bug: the call goes to the deprecated endpoint, describes one cart, sends no key, or waits for 35 s.
+	 */
+	public function test_the_request_asks_for_all_methods_of_the_key_with_short_timeouts() {
+		$this->network->append( $this->methods( 'card' ) );
 
-		$repository = new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $api ) );
+		$this->newRequest()->getPaymentMethods();
 
-		$this->assertSame(
-			array( 'card', 'bizum', 'applePay' ),
-			$repository->getPaymentMethods()['paymentMethods']
-		);
+		$request = $this->network->getLastRequest();
+		$options = $this->network->getLastOptions();
+		$this->assertSame( 'GET', $request->getMethod() );
+		$this->assertSame( '/v1/allowed-payment-methods', $request->getUri()->getPath() );
+		$this->assertSame( '', $request->getUri()->getQuery() );
+		$this->assertSame( self::KEY, $request->getHeaderLine( 'Authorization' ) );
+		$this->assertSame( 5, $options['timeout'] );
+		$this->assertSame( 3, $options['connect_timeout'] );
 	}
 
-	public function test_sends_no_account_id_to_the_endpoint() {
-		// /allowed-payment-methods derives the account from the API key. Passing the
-		// account id into the first argument would set paymentId instead, which asks
-		// about a payment that does not exist.
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->once() )
-			->method( 'getAllowed' )
-			->with( null, null, null, null )
-			->willReturn( self::API_BODY );
+	/**
+	 * Bug: every page view calls MONEI, or a change in MONEI does not reach the checkout after the wait.
+	 *
+	 * @dataProvider waitsAfterTheFirstCall
+	 */
+	public function test_the_next_call_waits( callable $first, int $wait ) {
+		$this->network->append( $first(), $this->methods( 'bizum' ) );
+		$this->newRequest()->getPaymentMethods();
 
-		$repository = new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $api ) );
-		$repository->getPaymentMethods();
-	}
+		$GLOBALS['monei_test_now'] += $wait - 1;
+		$this->newRequest()->getPaymentMethods();
+		$this->assertSame( 1, $this->calls );
 
-	public function test_unconfigured_account_makes_no_api_call() {
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->never() )->method( 'getAllowed' );
-
-		$repository = new PaymentMethodsRepository( '', $this->clientWith( $api ) );
-
-		$this->assertSame( array(), $repository->getPaymentMethods() );
-	}
-
-	public function test_a_good_answer_serves_every_request_for_five_minutes() {
-		// Every page view is a new request and a new repository. With a 30 second cache
-		// the plugin sent 40% of all authenticated calls to the MONEI API, and a store
-		// whose host drops transients called on every page view.
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->exactly( 2 ) )->method( 'getAllowed' )->willReturnOnConsecutiveCalls(
-			self::API_BODY,
-			'{"paymentMethods":["card"],"metadata":{}}'
-		);
-		$client = $this->clientWith( $api );
-		$ask    = fn() => ( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods()['paymentMethods'];
-
-		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $ask() );
-		$GLOBALS['monei_test_now'] += 299;
-		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $ask() );
-		// A method that the merchant turned off in MONEI leaves the checkout now.
 		$GLOBALS['monei_test_now'] += 1;
-		$this->assertSame( array( 'card' ), $ask() );
+		$this->assertSame( array( 'bizum' ), $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( 2, $this->calls );
 	}
 
-	public function test_failed_call_falls_back_to_the_last_good_answer_for_an_hour() {
-		// Without the fallback one failed call empties the checkout of every MONEI method.
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->exactly( 3 ) )->method( 'getAllowed' )->willReturnOnConsecutiveCalls(
-			self::API_BODY,
-			$this->throwException( new Exception( 'network down' ) ),
-			$this->throwException( new Exception( 'network down' ) )
+	public function waitsAfterTheFirstCall(): array {
+		return array(
+			'methods' => array( fn() => $this->methods( 'card' ), 300 ),
+			'none'    => array( fn() => new Response( 400 ), 300 ),
+			'timeout' => array( fn() => $this->timeout(), 30 ),
+			'401'     => array( fn() => new Response( 401 ), 3600 ),
+			'403'     => array( fn() => new Response( 403 ), 3600 ),
 		);
-		$client = $this->clientWith( $api );
-		$ask    = fn() => ( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods()['paymentMethods'] ?? array();
-		$ask();
+	}
+
+	/**
+	 * Bug: methods that the merchant turned off stay at the checkout for an hour.
+	 *
+	 * @dataProvider answersWithoutMethods
+	 */
+	public function test_no_method_on_in_monei_empties_the_list_at_once( Response $none ) {
+		$this->network->append( $this->methods( 'card' ), $none );
+		$this->newRequest()->getPaymentMethods();
 
 		$GLOBALS['monei_test_now'] += 300;
-		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $ask(), 'A failed call must not empty the checkout.' );
-		$GLOBALS['monei_test_now'] += 29;
-		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $ask(), 'Must not call again within 30 s of a failure.' );
 
-		// One hour after the last good answer it is too old to sell on.
-		$GLOBALS['monei_test_now'] += HOUR_IN_SECONDS - 329;
-		$this->assertSame( array(), $ask() );
+		$this->assertSame( array(), $this->newRequest()->getPaymentMethods() );
+		$this->assertSame( 2, $this->calls );
 	}
 
-	public function test_failure_with_no_last_good_answer_is_retried_after_30_seconds() {
-		// A store with a wrong or missing API key has never had a good answer to fall
-		// back to. Uncached, that failure repeated on every checkout render: one store
-		// did it 15 times a second for a week. Cached for as long as a good answer, a
-		// passing outage would keep the checkout empty for five minutes.
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->exactly( 2 ) )->method( 'getAllowed' )->willReturnOnConsecutiveCalls(
-			$this->throwException( new Exception( 'network down' ) ),
-			self::API_BODY
-		);
-		$client = $this->clientWith( $api );
-		$ask    = fn() => ( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
-
-		$this->assertSame( array(), $ask() );
-		$GLOBALS['monei_test_now'] += 29;
-		$this->assertSame( array(), $ask(), 'Second render within 30 s must not call again.' );
-		$GLOBALS['monei_test_now'] += 1;
-		$this->assertSame( json_decode( self::API_BODY, true ), $ask() );
-	}
-
-	/**
-	 * @dataProvider entriesBeforeTheCall
-	 */
-	public function test_a_failed_call_does_not_replace_an_answer_that_another_request_stored( array $before ) {
-		// Two checkouts ask at the same time. One gets an answer and stores it, the other
-		// times out later. The timeout must not take the methods off the next checkout.
-		$GLOBALS['monei_test_options'] = $before;
-		$stored                        = array(
-			md5( self::ACCOUNT_ID ) => array(
-				'data'         => json_decode( self::API_BODY, true ),
-				'fresh_until'  => 1_700_000_300,
-				'usable_until' => 1_700_003_600,
-			),
-		);
-		$api                           = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->once() )->method( 'getAllowed' )->willReturnCallback(
-			function () use ( $stored ) {
-				$GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ] = $stored;
-				throw new Exception( 'timeout' );
-			}
-		);
-
-		$methods = ( new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $api ) ) )->getPaymentMethods();
-
-		$this->assertSame( json_decode( self::API_BODY, true ), $methods );
-		$this->assertSame( $stored, $GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ] );
-	}
-
-	public function entriesBeforeTheCall(): array {
-		// WordPress remembers "this option does not exist" apart from a value.
+	public function answersWithoutMethods(): array {
 		return array(
-			'no option yet' => array( array() ),
-			'expired entry' => array(
-				array(
-					PaymentMethodsRepository::CACHE_OPTION => array(
-						md5( self::ACCOUNT_ID ) => array(
-							'data'         => array(),
-							'fresh_until'  => 1_700_000_000,
-							'usable_until' => 1_700_000_000,
-						),
-					),
-				),
-			),
+			'400'                     => array( new Response( 400, array(), '{"message":"No payment methods"}' ) ),
+			'200 with an empty array' => array( new Response( 200, array(), '{"paymentMethods":[],"metadata":{}}' ) ),
 		);
-	}
-
-	public function test_the_retry_time_starts_after_a_slow_call() {
-		// The SDK waits up to 35 seconds. Counted from the start of the call, the hold is
-		// already over when the call fails, and every checkout waits for the timeout again.
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->once() )->method( 'getAllowed' )->willReturnCallback(
-			function () {
-				$GLOBALS['monei_test_now'] += 35;
-				throw new Exception( 'timeout' );
-			}
-		);
-		$client = $this->clientWith( $api );
-
-		( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
-		( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
-	}
-
-	public function test_a_broken_cache_entry_does_not_break_the_checkout() {
-		$GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ] = array(
-			md5( self::ACCOUNT_ID ) => 'broken',
-			md5( 'acc_old' )        => array( 'usable_until' => 1_800_000_000 ),
-		);
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->method( 'getAllowed' )->willReturn( self::API_BODY );
-
-		$repository = new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $api ) );
-
-		$this->assertSame( json_decode( self::API_BODY, true ), $repository->getPaymentMethods() );
-		$this->assertSame(
-			array( md5( self::ACCOUNT_ID ) ),
-			array_keys( $GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ] )
-		);
-	}
-
-	public function test_one_request_makes_one_api_call_even_when_the_cache_is_lost() {
-		// Six gateways ask the repository several times each per checkout render.
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->once() )->method( 'getAllowed' )->willReturn( self::API_BODY );
-		$repository = new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $api ) );
-		$repository->getPaymentMethods();
-		\Monei\Repositories\delete_option( PaymentMethodsRepository::CACHE_OPTION );
-
-		$this->assertSame( json_decode( self::API_BODY, true ), $repository->getPaymentMethods() );
-	}
-
-	public function test_forget_drops_the_answer_of_that_account_only() {
-		// After "Connect with MONEI" the new key can allow other methods at once.
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->method( 'getAllowed' )->willReturn( self::API_BODY );
-		$client = $this->clientWith( $api );
-		( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
-		( new PaymentMethodsRepository( 'acc_live_999', $client ) )->getPaymentMethods();
-
-		PaymentMethodsRepository::forget( self::ACCOUNT_ID );
-
-		$this->assertSame(
-			array( md5( 'acc_live_999' ) ),
-			array_keys( $GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ] )
-		);
-	}
-
-	public function test_an_account_the_store_left_does_not_stay_in_the_cache() {
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->method( 'getAllowed' )->willReturn( self::API_BODY );
-		$client = $this->clientWith( $api );
-		( new PaymentMethodsRepository( 'acc_old', $client ) )->getPaymentMethods();
-
-		$GLOBALS['monei_test_now'] += HOUR_IN_SECONDS;
-		( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
-
-		$this->assertSame(
-			array( md5( self::ACCOUNT_ID ) ),
-			array_keys( $GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ] )
-		);
-	}
-
-	public function test_test_and_live_accounts_do_not_share_a_cache() {
-		// Switching the API key mode must not serve the other mode's methods.
-		$liveApi = $this->createMock( PaymentMethodsApi::class );
-		$liveApi->method( 'getAllowed' )->willReturn( '{"paymentMethods":["card"],"metadata":{}}' );
-		$testApi = $this->createMock( PaymentMethodsApi::class );
-		$testApi->method( 'getAllowed' )->willReturn( self::API_BODY );
-
-		$live = new PaymentMethodsRepository( 'acc_live_999', $this->clientWith( $liveApi ) );
-		$test = new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $testApi ) );
-
-		$this->assertSame( array( 'card' ), $live->getPaymentMethods()['paymentMethods'] );
-		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $test->getPaymentMethods()['paymentMethods'] );
 	}
 
 	/**
-	 * @dataProvider rejectedStatuses
+	 * Bug: an outage empties the checkout, a failure extends the hour, or a redirect becomes a second call.
+	 *
+	 * @dataProvider outages
 	 */
-	public function test_rejected_key_holds_off_the_api_for_an_hour_across_requests( int $status ) {
-		// A wrong key does not fix itself, and every rejected call still costs at
-		// the gateway.
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->once() )->method( 'getAllowed' )->willThrowException( new ApiException( 'rejected', $status ) );
-		$client = $this->clientWith( $api );
+	public function test_an_outage_keeps_the_last_list_for_one_hour( callable $failure ) {
+		$this->network->append( $this->methods( 'card' ), $failure(), $this->methods( 'bizum' ) );
+		$this->newRequest()->getPaymentMethods();
 
-		$this->assertSame( array(), ( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods() );
+		$GLOBALS['monei_test_now'] = self::START + 300;
+		$this->assertSame( array( 'card' ), $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( 2, $this->calls );
+
+		$this->network->reset();
+		$this->network->append( $failure() );
+		$GLOBALS['monei_test_now'] = self::START + 3599;
+		$this->assertSame( array( 'card' ), $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( 3, $this->calls );
+
+		$GLOBALS['monei_test_now'] = self::START + 3600;
+		$this->assertSame( array(), $this->newRequest()->getPaymentMethods() );
+		$this->assertSame( 3, $this->calls );
+	}
+
+	public function outages(): array {
+		return array(
+			'timeout'                  => array( fn() => $this->timeout() ),
+			'503'                      => array( fn() => new Response( 503 ) ),
+			'200 with HTML'            => array( fn() => new Response( 200, array(), '<html>Maintenance</html>' ) ),
+			'200 without a list'       => array( fn() => new Response( 200, array(), '{"paymentMethods":"card"}' ) ),
+			'302 to a page that works' => array( fn() => new Response( 302, array( 'Location' => 'https://api.monei.com/v1/other' ) ) ),
+		);
+	}
+
+	/**
+	 * Bug: one wrong 401 hides the methods, or pauses the shop for longer than the list lives.
+	 */
+	public function test_a_rejected_key_keeps_a_usable_list_and_waits_five_minutes() {
+		$this->network->append( $this->methods( 'card' ), new Response( 401 ), $this->methods( 'bizum' ) );
+		$this->newRequest()->getPaymentMethods();
+
+		$GLOBALS['monei_test_now'] += 300;
+		$this->assertSame( array( 'card' ), $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$GLOBALS['monei_test_now'] += 299;
+		$this->assertSame( array( 'card' ), $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( 2, $this->calls );
+
+		$GLOBALS['monei_test_now'] += 1;
+		$this->assertSame( array( 'bizum' ), $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( 3, $this->calls );
+	}
+
+	/**
+	 * Bug: the admin notice blames the key for an outage, stays after the key works, or calls MONEI on every admin page.
+	 */
+	public function test_is_key_rejected_reads_the_last_stored_result_only() {
+		$this->network->append( new Response( 401 ), new Response( 503 ), $this->methods( 'card' ) );
+
+		$this->newRequest()->getPaymentMethods();
+		$GLOBALS['monei_test_now'] += 3600;
+		$this->assertTrue( $this->newRequest()->isKeyRejected(), 'after a 401, with a due entry' );
+		$this->assertFalse( $this->newRequest( self::OTHER_KEY )->isKeyRejected(), 'another key' );
+		$this->assertFalse( $this->newRequest( '' )->isKeyRejected(), 'no key' );
+		$this->assertSame( 1, $this->calls );
+
+		$this->newRequest()->getPaymentMethods();
+		$this->assertFalse( $this->newRequest()->isKeyRejected(), 'after a 503' );
+
+		$GLOBALS['monei_test_now'] += 30;
+		$this->newRequest()->getPaymentMethods();
+		$this->assertFalse( $this->newRequest()->isKeyRejected(), 'after a good answer' );
+		$this->assertSame( 3, $this->calls );
+	}
+
+	/**
+	 * Bug: a shop shows the methods of another account, or a new key waits for the pause of the old one.
+	 */
+	public function test_a_new_key_gets_neither_the_list_nor_the_pause_of_the_old_key() {
+		// One object, as in a settings save: the key changes after the container built the repository.
+		$key        = self::KEY;
+		$repository = $this->repository(
+			function () use ( &$key ) {
+				return $key;
+			}
+		);
+		$this->network->append( $this->methods( 'card' ), new Response( 401 ), $this->methods( 'bizum' ) );
+
+		$this->assertSame( array( 'card' ), $repository->getPaymentMethods()['paymentMethods'] );
+		$key = self::OTHER_KEY;
+		$this->assertSame( array(), $repository->getPaymentMethods() );
+		$key = 'pk_live_third';
+		$this->assertSame( array( 'bizum' ), $repository->getPaymentMethods()['paymentMethods'] );
+	}
+
+	/**
+	 * Bug: a new install calls MONEI with an empty key.
+	 */
+	public function test_without_a_key_nothing_is_called_or_stored() {
+		$repository = $this->newRequest( '' );
+
+		$this->assertSame( array(), $repository->getPaymentMethods() );
+		$this->assertSame( self::NO_ANSWER, $repository->refresh() );
+		$this->assertSame( self::NO_ANSWER, $repository->refreshAfterSave() );
+		$this->assertFalse( $repository->isKeyRejected() );
+		$this->assertSame( 0, $this->calls );
+		$this->assertSame( array(), $GLOBALS['monei_test_options'] );
+	}
+
+	/**
+	 * Bug: an error of the plugin looks like an outage of MONEI and no log line tells them apart, or the line holds
+	 * the message of the error, which can hold the key.
+	 */
+	public function test_a_failed_call_logs_the_class_and_the_code_of_the_error_only() {
+		// @phpstan-ignore-next-line -- Only the logger of the tests has it.
+		$records = &WC_Monei_Logger::$records;
+		$records = array();
+		$this->network->append( new RuntimeException( '"' . self::KEY . '" is not valid header value', 7 ) );
+
+		$this->newRequest()->getPaymentMethods();
+
+		$this->assertSame( array( array( WC_Monei_Logger::LEVEL_ERROR, '[MONEI] The payment methods call failed: RuntimeException 7' ) ), $records );
+	}
+
+	/**
+	 * Bug: each gateway of a page waits for the timeout, or the wait counts from the start of a slow call.
+	 */
+	public function test_a_failed_call_is_not_repeated_in_the_request_or_in_the_next_30_seconds() {
+		$this->network->append(
+			function () {
+				$GLOBALS['monei_test_now'] += 5;
+				return $this->timeout();
+			}
+		);
+		$repository = $this->newRequest();
+		$repository->getPaymentMethods();
+		$repository->getPaymentMethods();
+		$this->assertSame( self::NO_ANSWER, $repository->refresh() );
+		$this->assertSame( 1, $this->calls );
+
+		$GLOBALS['monei_test_now'] += 29;
+		$this->newRequest()->getPaymentMethods();
+		$this->assertSame( 1, $this->calls );
+	}
+
+	/**
+	 * Bug: the merchant reads an old answer, or the next checkout call waits for five minutes and not for one.
+	 *
+	 * @dataProvider refreshMethods
+	 */
+	public function test_a_refresh_skips_a_fresh_list( string $refresh ) {
+		$this->network->append( $this->methods( 'card' ), $this->methods( 'card', 'bizum' ), $this->methods( 'paypal' ) );
+		$this->newRequest()->getPaymentMethods();
+
+		$repository = $this->newRequest();
+		$repository->getPaymentMethods();
+		$this->assertSame( $this->answer( 'card', 'bizum' ), $repository->$refresh() );
+		$this->assertSame( 2, $this->calls );
+
+		$this->assertTheNextCallIsDueAfter60Seconds( array( 'card', 'bizum' ), array( 'paypal' ) );
+	}
+
+	/**
+	 * Bug: a merchant who corrected the account in MONEI waits for the end of the pause.
+	 *
+	 * @dataProvider refreshMethods
+	 */
+	public function test_a_refresh_skips_the_pause( string $refresh ) {
+		$this->network->append( new Response( 401 ), $this->methods( 'card' ), $this->methods( 'paypal' ) );
+		$this->newRequest()->getPaymentMethods();
+
+		$this->assertSame( $this->answer( 'card' ), $this->newRequest()->$refresh() );
+		$this->assertSame( 2, $this->calls );
+
+		$this->assertTheNextCallIsDueAfter60Seconds( array( 'card' ), array( 'paypal' ) );
+	}
+
+	public function refreshMethods(): array {
+		return array(
+			'refresh'          => array( 'refresh' ),
+			'refreshAfterSave' => array( 'refreshAfterSave' ),
+		);
+	}
+
+	/**
+	 * Bug: one admin page calls twice, or the wait stays at five minutes.
+	 */
+	public function test_a_refresh_uses_the_answer_that_this_request_already_has() {
+		$this->network->append( $this->methods( 'card' ), $this->methods( 'paypal' ) );
+		$repository = $this->newRequest();
+		$repository->getPaymentMethods();
+
+		$this->assertSame( $this->answer( 'card' ), $repository->refresh() );
+		$this->assertSame( 1, $this->calls );
+
+		$this->assertTheNextCallIsDueAfter60Seconds( array( 'card' ), array( 'paypal' ) );
+	}
+
+	/**
+	 * Bug: the check of a new key writes into the entry of the key that the shop uses.
+	 */
+	public function test_a_refresh_with_another_key_leaves_the_stored_key_alone() {
+		$this->network->append( $this->methods( 'card' ), $this->methods( 'bizum' ) );
+		$this->newRequest()->getPaymentMethods();
+
+		$this->assertSame( $this->answer( 'bizum' ), $this->newRequest()->refresh( self::OTHER_KEY ) );
+
+		$this->assertSame( self::OTHER_KEY, $this->network->getLastRequest()->getHeaderLine( 'Authorization' ) );
+		$this->assertSame( array( 'card' ), $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( array( 'bizum' ), $this->newRequest( self::OTHER_KEY )->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( 2, $this->calls );
+	}
+
+	/**
+	 * Bug: an admin who opens a settings page in an outage changes the checkout or starts a pause.
+	 *
+	 * @dataProvider failedRefreshes
+	 */
+	public function test_a_failed_refresh_changes_nothing( callable $failure, array $answer ) {
+		$this->network->append( $this->methods( 'card' ), $failure() );
+		$this->newRequest()->getPaymentMethods();
+		$stored = $GLOBALS['monei_test_options'];
+
+		$this->assertSame( $answer, $this->newRequest()->refresh() );
+
+		$this->assertSame( 2, $this->calls );
+		$this->assertSame( $stored, $GLOBALS['monei_test_options'] );
+	}
+
+	/**
+	 * Bug: after a save in an outage the checkout loses its methods, or keeps the old list for the rest of the wait.
+	 *
+	 * @dataProvider failedRefreshes
+	 */
+	public function test_a_failed_refresh_after_a_save_keeps_the_list_and_ends_the_wait( callable $failure, array $answer ) {
+		$this->network->append( $this->methods( 'card' ), $failure(), $this->timeout() );
+		$this->newRequest()->getPaymentMethods();
+
+		$repository = $this->newRequest();
+		$this->assertSame( $answer, $repository->refreshAfterSave() );
+		// A gateway on the same page reads the list: this must not store the failure or start a wait.
+		$this->assertSame( array( 'card' ), $repository->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( 2, $this->calls );
+
+		$this->assertSame( array( 'card' ), $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( 3, $this->calls );
+	}
+
+	public function failedRefreshes(): array {
+		return array(
+			'timeout' => array( fn() => $this->timeout(), self::NO_ANSWER ),
+			'401'     => array( fn() => new Response( 401 ), self::KEY_REJECTED ),
+		);
+	}
+
+	/**
+	 * Bug: a slow old answer brings back a method that is off, or a late 400 hides all methods.
+	 *
+	 * @dataProvider slowAnswers
+	 */
+	public function test_a_slow_answer_does_not_replace_a_newer_one( callable $slow, callable $newer, array $methods, array $answer ) {
+		$this->network->append(
+			function () use ( $slow ) {
+				$GLOBALS['monei_test_now'] += 1;
+				$this->inAnotherRequest( fn() => $this->newRequest()->refresh() );
+				// A failed save makes the entry due, so the next checkout stores its own failure.
+				$this->inAnotherRequest( fn() => $this->newRequest()->refreshAfterSave() );
+				$this->inAnotherRequest( fn() => $this->newRequest()->getPaymentMethods() );
+				return $slow();
+			},
+			$newer(),
+			$this->timeout(),
+			new Response( 401 )
+		);
+		$repository = $this->newRequest();
+
+		$first  = $repository->getPaymentMethods()['paymentMethods'] ?? array();
+		$second = $repository->getPaymentMethods()['paymentMethods'] ?? array();
+
+		$this->assertSame( 4, $this->calls );
+		$this->assertSame( $methods, $first );
+		$this->assertSame( $methods, $second );
+		$this->assertSame( $answer, $repository->refresh() );
+		$this->assertTrue( $this->newRequest()->isKeyRejected(), 'The failure must be the last stored result, else this test proves less.' );
+		$this->assertSame( $methods, $this->newRequest()->getPaymentMethods()['paymentMethods'] ?? array() );
+		$this->assertSame( 4, $this->calls );
+	}
+
+	public function slowAnswers(): array {
+		return array(
+			'a slow list, a newer none' => array( fn() => $this->methods( 'card' ), fn() => new Response( 400 ), array(), self::NONE ),
+			'a slow none, a newer list' => array( fn() => new Response( 400 ), fn() => $this->methods( 'bizum' ), array( 'bizum' ), $this->answer( 'bizum' ) ),
+		);
+	}
+
+	/**
+	 * Bug: a late timeout ends the wait of a good answer or hides it. WordPress remembers in different places that
+	 * an option is missing and what it holds, so both starts matter.
+	 *
+	 * @dataProvider slowFailures
+	 */
+	public function test_a_slow_failure_does_not_change_a_newer_answer( bool $has_expired_entry, string $method ) {
+		if ( $has_expired_entry ) {
+			$this->network->append( $this->methods( 'paypal' ) );
+			$this->newRequest()->getPaymentMethods();
+			$GLOBALS['monei_test_now'] += 3600;
+		}
+		$this->calls = 0;
+		$stored      = null;
+		$this->network->append(
+			function () use ( &$stored ) {
+				$GLOBALS['monei_test_now'] += 1;
+				$this->inAnotherRequest( fn() => $this->newRequest()->getPaymentMethods() );
+				$stored = $GLOBALS['monei_test_options'];
+				return $this->timeout();
+			},
+			$this->methods( 'card' )
+		);
+		$repository = $this->newRequest();
+		$repository->isKeyRejected(); // Loads the option into the memory of this request.
+
+		$repository->$method();
+
+		$this->assertSame( 2, $this->calls );
+		$this->assertCount( 1, $stored );
+		$this->assertSame( $stored, $GLOBALS['monei_test_options'] );
+		$this->assertSame( array( 'card' ), $repository->getPaymentMethods()['paymentMethods'] );
+	}
+
+	public function slowFailures(): array {
+		return array(
+			'checkout, no option yet' => array( false, 'getPaymentMethods' ),
+			'checkout, expired entry' => array( true, 'getPaymentMethods' ),
+			'save, no option yet'     => array( false, 'refreshAfterSave' ),
+		);
+	}
+
+	/**
+	 * Bug: one wrong 401 hides MONEI for an hour although a good answer arrived after it.
+	 */
+	public function test_a_good_answer_is_stored_although_a_later_call_was_rejected() {
+		$this->network->append(
+			function () {
+				$GLOBALS['monei_test_now'] += 1;
+				$this->inAnotherRequest( fn() => $this->newRequest()->getPaymentMethods() );
+				return $this->methods( 'card' );
+			},
+			new Response( 401 )
+		);
+
+		$this->newRequest()->getPaymentMethods();
+
+		$this->assertSame( array( 'card' ), $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$this->assertFalse( $this->newRequest()->isKeyRejected() );
+		$this->assertSame( 2, $this->calls );
+	}
+
+	/**
+	 * Bug: every buyer waits while one request calls, or a request that died blocks the refresh for good.
+	 */
+	public function test_one_request_calls_and_the_others_use_the_stored_list_for_30_seconds() {
+		$seen = array();
+		$this->network->append(
+			$this->methods( 'card' ),
+			// The checks run inside the call: after it, its own answer replaces the claim.
+			function () use ( &$seen ) {
+				foreach ( array( 0, 29, 1 ) as $seconds ) {
+					$GLOBALS['monei_test_now'] += $seconds;
+					$methods                    = $this->inAnotherRequest( fn() => $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+					$seen[]                     = array( $methods, $this->calls );
+				}
+				return $this->timeout();
+			},
+			$this->methods( 'bizum' )
+		);
+		$this->newRequest()->getPaymentMethods();
+		$GLOBALS['monei_test_now'] += 300;
+
+		$this->newRequest()->getPaymentMethods();
+
 		$this->assertSame(
 			array(
-				'until' => $GLOBALS['monei_test_now'] + HOUR_IN_SECONDS,
-				'delay' => HOUR_IN_SECONDS,
+				array( array( 'card' ), 2 ),
+				array( array( 'card' ), 2 ),
+				array( array( 'bizum' ), 3 ),
 			),
-			$GLOBALS['monei_test_options'][ PaymentMethodsRepository::BACKOFF_OPTION ]
+			$seen
 		);
-
-		// A new request, one second before the window ends.
-		$GLOBALS['monei_test_now'] += HOUR_IN_SECONDS - 1;
-		$next                       = new PaymentMethodsRepository( self::ACCOUNT_ID, $client );
-		$this->assertSame( array(), $next->getPaymentMethods(), 'Must not call again inside the window.' );
-		$this->assertSame( $GLOBALS['monei_test_now'] + 1, $next->getBackoffUntil() );
 	}
 
-	public function rejectedStatuses(): array {
-		// 401 is the API refusing the key; 403 is the edge refusing the caller.
-		// Neither changes by retrying.
+	/**
+	 * Bug: buyers who arrive together all call, because each one trusts the entry that WordPress loaded before the claim.
+	 */
+	public function test_a_request_sees_a_claim_made_after_it_loaded_the_entry() {
+		$this->network->append( $this->methods( 'card' ), $this->methods( 'bizum' ) );
+		$this->newRequest()->getPaymentMethods();
+		$GLOBALS['monei_test_now'] += 300;
+		$repository                 = $this->newRequest();
+		$repository->isKeyRejected(); // Loads the due entry into the memory of this request.
+		$GLOBALS['monei_test_options'][ self::optionName() ]['next_call'] = $GLOBALS['monei_test_now'] + 30;
+
+		$this->assertSame( array( 'card' ), $repository->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( 1, $this->calls );
+	}
+
+	/**
+	 * Bug: one new MONEI method that the SDK does not know removes all methods from the shop.
+	 */
+	public function test_an_unknown_method_does_not_remove_the_known_ones() {
+		$this->network->append( $this->methods( 'card', 'methodOfTheFuture' ) );
+
+		$this->assertContains( 'card', $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+	}
+
+	/**
+	 * Bug: a broken entry is a fatal error at the checkout, or an entry from the future refuses every later answer.
+	 *
+	 * @dataProvider brokenEntries
+	 * @param mixed $entry
+	 */
+	public function test_a_broken_entry_is_no_entry( $entry ) {
+		$GLOBALS['monei_test_options'][ self::optionName() ] = $entry;
+		$this->network->append( $this->methods( 'bizum' ) );
+
+		$this->assertSame( array( 'bizum' ), $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( array( 'bizum' ), $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( 1, $this->calls );
+	}
+
+	public function brokenEntries(): array {
 		return array(
-			'401' => array( 401 ),
-			'403' => array( 403 ),
+			'not an array'          => array( 'broken' ),
+			'a missing key'         => array( array_diff_key( self::freshEntry(), array( 'answer_at' => 0 ) ) ),
+			'a list of strings'     => array( array( 'list' => array( 'card' ) ) + self::freshEntry() ),
+			'a time that is text'   => array( array( 'next_call' => 'tomorrow' ) + self::freshEntry() ),
+			'started in the future' => array( array( 'started_at' => self::START + 61.0 ) + self::freshEntry() ),
 		);
 	}
 
-	public function test_each_further_rejection_doubles_the_hold_up_to_a_day() {
-		// A store nobody is maintaining keeps its wrong key for months. One probe an
-		// hour is still 24 wasted calls a day per store; the doubling brings a
-		// forgotten store down to one.
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->method( 'getAllowed' )->willThrowException( new ApiException( 'rejected', 401 ) );
-		$client = $this->clientWith( $api );
+	/**
+	 * The control of the test above: the same entry without a fault is used.
+	 */
+	public function test_a_complete_entry_is_used() {
+		$GLOBALS['monei_test_options'][ self::optionName() ] = self::freshEntry();
 
-		$expected = array( HOUR_IN_SECONDS, 2 * HOUR_IN_SECONDS, 4 * HOUR_IN_SECONDS, 8 * HOUR_IN_SECONDS, 16 * HOUR_IN_SECONDS, DAY_IN_SECONDS, DAY_IN_SECONDS );
-		foreach ( $expected as $delay ) {
-			( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
-			$this->assertSame( $delay, $GLOBALS['monei_test_options'][ PaymentMethodsRepository::BACKOFF_OPTION ]['delay'] );
-			$GLOBALS['monei_test_now'] += $delay;
+		$this->assertSame( array( 'card' ), $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( 0, $this->calls );
+	}
+
+	/**
+	 * Bug: metadata of an unexpected type is a fatal error at the checkout.
+	 */
+	public function test_the_service_ignores_metadata_of_the_wrong_type() {
+		$this->network->append(
+			new Response( 200, array(), '{"paymentMethods":["card","bizum"],"metadata":{"card":{"brands":[["visa"],"Mastercard"],"countries":"ES"},"bizum":{"countries":["ES"]}}}' )
+		);
+		$service = new PaymentMethodsService( $this->newRequest() );
+
+		$this->assertSame( array( 'mastercard' ), $service->getCardBrands() );
+		$this->assertNull( $service->getMethodAvailability( 'monei' )['countries'] );
+		$this->assertSame( array( 'ES' ), $service->getMethodAvailability( 'monei_bizum' )['countries'] );
+	}
+
+	/**
+	 * Bug: the database holds the API key, or an autoloaded option comes back from the memory of WordPress, so the
+	 * claim and the order of the answers fail in a real shop.
+	 */
+	public function test_no_write_holds_the_key_or_autoloads() {
+		$this->network->append( $this->methods( 'card' ), new Response( 401 ), $this->timeout() );
+		$this->newRequest()->refresh();
+		$GLOBALS['monei_test_now'] += 60;
+		$this->newRequest()->getPaymentMethods();
+		$this->newRequest()->refreshAfterSave();
+
+		// The answer, the claim, the failure and the end of the wait.
+		$this->assertSame( array( false, false, false, false ), $GLOBALS['monei_test_autoload'] );
+		$this->assertStringNotContainsString( self::KEY, serialize( $GLOBALS['monei_test_options'] ) );
+	}
+
+	/**
+	 * Bug: the list of a replaced key stays in the database, or a key that only moved to the other mode loses its list.
+	 */
+	public function test_forget_deletes_only_the_keys_that_the_shop_no_longer_uses() {
+		$this->network->append( $this->methods( 'card' ), $this->methods( 'bizum' ) );
+		$this->newRequest()->getPaymentMethods();
+		$this->newRequest( self::OTHER_KEY )->getPaymentMethods();
+
+		PaymentMethodsRepository::forget(
+			array(
+				'live' => self::OTHER_KEY,
+				'test' => self::KEY,
+			),
+			array(
+				'live' => '',
+				'test' => self::OTHER_KEY,
+			)
+		);
+
+		$this->assertSame( array( self::optionName( self::OTHER_KEY ) ), array_keys( $GLOBALS['monei_test_options'] ) );
+	}
+
+	/**
+	 * @param string[] $before
+	 * @param string[] $after
+	 */
+	private function assertTheNextCallIsDueAfter60Seconds( array $before, array $after ): void {
+		$calls = $this->calls;
+
+		$GLOBALS['monei_test_now'] += 59;
+		$this->assertSame( $before, $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( $calls, $this->calls );
+
+		$GLOBALS['monei_test_now'] += 1;
+		$this->assertSame( $after, $this->newRequest()->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( $calls + 1, $this->calls );
+	}
+
+	/**
+	 * The repository of a new request: no results of earlier calls, and nothing in the memory of WordPress.
+	 */
+	private function newRequest( string $api_key = self::KEY ): PaymentMethodsRepository {
+		$GLOBALS['monei_test_options_memory'] = array();
+		return $this->repository( fn() => $api_key );
+	}
+
+	private function repository( callable $api_key ): PaymentMethodsRepository {
+		return new PaymentMethodsRepository(
+			$api_key,
+			fn( string $key ) => ( new MoneiClient( $key, new Configuration() ) )->paymentMethods,
+			function ( $request, $options ) {
+				++$this->calls;
+				return ( $this->network )( $request, $options );
+			}
+		);
+	}
+
+	/**
+	 * Run code as another request while this one waits for MONEI: each has its own memory of the options.
+	 *
+	 * @return mixed
+	 */
+	private function inAnotherRequest( callable $code ) {
+		$memory = $GLOBALS['monei_test_options_memory'];
+		try {
+			return $code();
+		} finally {
+			$GLOBALS['monei_test_options_memory'] = $memory;
 		}
 	}
 
-	public function test_a_working_key_clears_the_hold() {
-		// Otherwise a corrected key inherits the previous key's doubled delay the
-		// next time anything goes wrong.
-		$GLOBALS['monei_test_options'][ PaymentMethodsRepository::BACKOFF_OPTION ] = array(
-			'until' => $GLOBALS['monei_test_now'] - 1,
-			'delay' => DAY_IN_SECONDS,
-		);
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->once() )->method( 'getAllowed' )->willReturn( self::API_BODY );
-
-		$repository = new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $api ) );
-
-		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $repository->getPaymentMethods()['paymentMethods'] );
-		$this->assertArrayNotHasKey( PaymentMethodsRepository::BACKOFF_OPTION, $GLOBALS['monei_test_options'] );
-		$this->assertNull( $repository->getBackoffUntil() );
+	private function methods( string ...$methods ): Response {
+		return new Response( 200, array(), json_encode( array( 'paymentMethods' => $methods ) ) );
 	}
 
-	public function test_outages_do_not_start_a_hold() {
-		// A 5xx or a dropped connection is MONEI's problem or the network's, and it
-		// passes. Holding the checkout dark for an hour over it would be a regression
-		// from the 30 second retry.
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->method( 'getAllowed' )->willReturnOnConsecutiveCalls(
-			$this->throwException( new ApiException( 'Service Unavailable', 503 ) ),
-			$this->throwException( new Exception( 'network down' ) )
-		);
-		$client = $this->clientWith( $api );
-
-		( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
-		$GLOBALS['monei_test_now'] += 30;
-		( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
-
-		$this->assertArrayNotHasKey( PaymentMethodsRepository::BACKOFF_OPTION, $GLOBALS['monei_test_options'] );
+	private function timeout(): ConnectException {
+		return new ConnectException( 'timeout', new Request( 'GET', 'https://api.monei.com' ) );
 	}
 
-	public function test_checkout_during_the_hold_still_gets_the_last_good_answer() {
-		// The hold changes only whether the API is asked. What the checkout sees must
-		// equal a failed lookup: the last good answer while it lives, nothing after.
-		$GLOBALS['monei_test_options'][ PaymentMethodsRepository::BACKOFF_OPTION ] = array(
-			'until' => $GLOBALS['monei_test_now'] + HOUR_IN_SECONDS,
-			'delay' => HOUR_IN_SECONDS,
+	private function answer( string ...$methods ): array {
+		return array(
+			'result'         => PaymentMethodsRepository::METHODS,
+			'paymentMethods' => $methods,
 		);
-		$GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ]   = array(
-			md5( self::ACCOUNT_ID ) => array(
-				'data'         => json_decode( self::API_BODY, true ),
-				'fresh_until'  => $GLOBALS['monei_test_now'],
-				'usable_until' => $GLOBALS['monei_test_now'] + 1,
+	}
+
+	private static function optionName( string $api_key = self::KEY ): string {
+		return 'monei_payment_methods_' . hash( 'sha256', $api_key );
+	}
+
+	private static function freshEntry(): array {
+		return array(
+			'list'       => array(
+				'paymentMethods' => array( 'card' ),
+				'metadata'       => array(),
 			),
+			'list_at'    => self::START,
+			'result'     => PaymentMethodsRepository::METHODS,
+			'started_at' => (float) self::START,
+			'answer_at'  => (float) self::START,
+			'next_call'  => self::START + 300,
 		);
-		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->never() )->method( 'getAllowed' );
-
-		$repository = new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $api ) );
-
-		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $repository->getPaymentMethods()['paymentMethods'] );
-	}
-
-	/**
-	 * @param PaymentMethodsApi&MockObject $api
-	 */
-	private function clientWith( $api ): MoneiClient {
-		// The real constructor builds a Guzzle stack and would reach the network.
-		$client                 = $this->createMock( MoneiClient::class );
-		$client->paymentMethods = $api;
-		return $client;
 	}
 }

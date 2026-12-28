@@ -2,16 +2,16 @@
 
 namespace Monei\Services;
 
-use Monei\Repositories\PaymentMethodsRepositoryInterface;
+use Monei\Repositories\PaymentMethodsRepository;
 
 class PaymentMethodsService {
 
 	public const GOOGLE_API = 'googlePay';
 	public const APPLE_API  = 'applePay';
 	public const PAYPAL_API = 'paypal';
-	private $repository;
+	private PaymentMethodsRepository $repository;
 
-	public function __construct( PaymentMethodsRepositoryInterface $repository ) {
+	public function __construct( PaymentMethodsRepository $repository ) {
 		$this->repository = $repository;
 	}
 
@@ -25,7 +25,7 @@ class PaymentMethodsService {
 		foreach ( $data['paymentMethods'] ?? array() as $method ) {
 			$metadata                  = $data['metadata'][ $method ] ?? array();
 			$enabledMethods[ $method ] = array(
-				'countries' => $metadata['countries'] ?? null,
+				'countries' => self::getCountries( $metadata ),
 				'details'   => $metadata,
 			);
 		}
@@ -58,7 +58,7 @@ class PaymentMethodsService {
 
 		// Extract card brands from metadata.card.brands
 		if ( isset( $data['metadata']['card']['brands'] ) && is_array( $data['metadata']['card']['brands'] ) ) {
-			return array_map( 'strtolower', $data['metadata']['card']['brands'] );
+			return array_map( 'strtolower', array_values( array_filter( $data['metadata']['card']['brands'], 'is_string' ) ) );
 		}
 
 		// Fallback to common brands if API doesn't return any
@@ -89,7 +89,7 @@ class PaymentMethodsService {
 				$metadata = $paymentData['metadata'][ $apiName ] ?? array();
 				$data     = array(
 					'enabled'   => true,
-					'countries' => $metadata['countries'] ?? null,
+					'countries' => self::getCountries( $metadata ),
 					'details'   => $metadata,
 				);
 				if ( $methodId === 'monei_apple_google' ) {
@@ -100,5 +100,13 @@ class PaymentMethodsService {
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * @param mixed $metadata Metadata of one payment method.
+	 */
+	private static function getCountries( $metadata ): ?array {
+		$countries = is_array( $metadata ) ? $metadata['countries'] ?? null : null;
+		return is_array( $countries ) ? $countries : null;
 	}
 }

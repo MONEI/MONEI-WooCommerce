@@ -216,8 +216,7 @@ class MoneiSettings extends WC_Settings_Page {
 			WC_Admin_Settings::add_error( __( 'Agent sales could not be turned on. Refresh AI agent availability and try again.', 'monei' ) );
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
-		// A saved key is the merchant's fix; make the next request try it.
-		delete_option( PaymentMethodsRepository::BACKOFF_OPTION );
+		PaymentMethodsRepository::forget( $keys_before, $keys_after );
 	}
 
 	private function render_agent_settings(): void {
