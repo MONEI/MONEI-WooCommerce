@@ -42,37 +42,27 @@ add_action( 'before_woocommerce_init', function () {
     }
 } );
 /**
- * Remove transients for payment methods on activation
+ * Remove the cached payment methods on activation
  *
  * @return void
  */
-function delete_payment_methods_transients() {
-    global $wpdb;
-
-    // Delete transients that match the pattern
-    $result = $wpdb->query(
-        "DELETE FROM {$wpdb->options} 
-         WHERE option_name LIKE '_transient_payment_methods_%' 
-         OR option_name LIKE '_transient_timeout_payment_methods_%'"
-    );
-    if ($result === false && function_exists('wc_get_logger')) {
-        wc_get_logger()->error('Failed to delete payment method transients', array('source' => 'monei-logs'));
-    }
+function delete_payment_methods_cache() {
+    delete_option( 'monei_payment_methods_cache' );
 }
 
 /**
- * Remove transients for payment methods on update of the plugin
+ * Remove the cached payment methods on update of the plugin
  *
  * @param $upgrader_object
  * @param $options
  * @return void
  */
-function delete_payment_methods_transients_on_update($upgrader_object, $options) {
+function delete_payment_methods_cache_on_update($upgrader_object, $options) {
     if ($options['action'] == 'update' && $options['type'] == 'plugin') {
         if (isset($options['plugins'])) {
             foreach ($options['plugins'] as $plugin) {
                 if ($plugin == plugin_basename(__FILE__)) {
-                    delete_payment_methods_transients();
+                    delete_payment_methods_cache();
                     break;
                 }
             }
@@ -80,9 +70,9 @@ function delete_payment_methods_transients_on_update($upgrader_object, $options)
     }
 }
 
-register_activation_hook(__FILE__, 'delete_payment_methods_transients');
+register_activation_hook(__FILE__, 'delete_payment_methods_cache');
 
-add_action('upgrader_process_complete', 'delete_payment_methods_transients_on_update', 10, 2);
+add_action('upgrader_process_complete', 'delete_payment_methods_cache_on_update', 10, 2);
 
 // Define main plugin file constant for plugin_action_links filter
 define( 'MONEI_MAIN_FILE', __FILE__ );

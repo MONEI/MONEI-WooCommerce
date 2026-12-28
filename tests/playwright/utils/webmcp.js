@@ -210,9 +210,10 @@ const writeFakeKey = () => {
 				'multibanco' => array( 'countries' => array( 'ES' ) ),
 			),
 		);
-		$key = 'payment_methods_' . md5( '${ ACCOUNT_ID }' );
-		set_transient( $key, $data, DAY_IN_SECONDS );
-		set_transient( $key . '_last_ok', $data, DAY_IN_SECONDS );`,
+		$until = time() + DAY_IN_SECONDS;
+		update_option( 'monei_payment_methods_cache', array(
+			md5( '${ ACCOUNT_ID }' ) => array( 'data' => $data, 'fresh_until' => $until, 'usable_until' => $until ),
+		), false );`,
 	] );
 };
 
@@ -231,9 +232,7 @@ const restoreStore = ( state ) => {
 	} finally {
 		wpCli( [
 			'eval',
-			`$key = 'payment_methods_' . md5( '${ ACCOUNT_ID }' );
-			delete_transient( $key );
-			delete_transient( $key . '_last_ok' );
+			`delete_option( 'monei_payment_methods_cache' );
 			wp_delete_post( ${ Number( state.productId ) }, true );
 			if ( ${ Number( state.classicPageId ) } ) {
 				wp_delete_post( ${ Number( state.classicPageId ) }, true );

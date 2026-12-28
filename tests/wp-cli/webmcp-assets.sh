@@ -51,12 +51,9 @@ saved="$(wp eval "
 
 cleanup() {
 	wp eval "
-		foreach ( $(php_list "${owned[@]}" monei_payment_methods_backoff) as \$name ) {
+		foreach ( $(php_list "${owned[@]}" monei_payment_methods_backoff monei_payment_methods_cache) as \$name ) {
 			delete_option( \$name );
 		}
-		\$key = 'payment_methods_' . md5( '$account_id' );
-		delete_transient( \$key );
-		delete_transient( \$key . '_last_ok' );
 		foreach ( json_decode( '$saved', true ) as \$name => \$value ) {
 			null === \$value ? delete_option( \$name ) : update_option( \$name, \$value );
 		}
@@ -237,9 +234,10 @@ wp eval "
 		'paymentMethods' => array( 'bizum' ),
 		'metadata'       => array( 'bizum' => array( 'countries' => array( \$other ) ) ),
 	);
-	\$key   = 'payment_methods_' . md5( '$account_id' );
-	set_transient( \$key, \$data, DAY_IN_SECONDS );
-	set_transient( \$key . '_last_ok', \$data, DAY_IN_SECONDS );
+	\$until = time() + DAY_IN_SECONDS;
+	update_option( 'monei_payment_methods_cache', array(
+		md5( '$account_id' ) => array( 'data' => \$data, 'fresh_until' => \$until, 'usable_until' => \$until ),
+	), false );
 " > /dev/null
 fetch country-checkout "$checkout_url"
 has country-checkout 'wp-block-woocommerce-checkout' 'Blocks checkout'

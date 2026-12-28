@@ -8,28 +8,35 @@ use Exception;
 
 class PaymentMethodsRepository implements PaymentMethodsRepositoryInterface {
 	/**
-	 * Cached marker for "the API said no". Distinct from an empty array so the
-	 * cache can hold it: an empty array is falsy and would be re-fetched.
+	 * Option that keeps the last answer of each account. An option, not a transient:
+	 * on some hosts transients do not persist, and there every page view would call
+	 * the API.
 	 */
-	private const UNAVAILABLE = array(
-		'paymentMethods' => array(),
-		'metadata'       => array(),
-	);
+	public const CACHE_OPTION = 'monei_payment_methods_cache';
 
 	/**
-	 * Option that holds off the API after it rejected the key. An option, not a
-	 * transient: on the hosts that made this necessary transients do not persist,
-	 * so a transient-backed marker is gone by the next request.
+	 * Option that holds off the API after it rejected the key. An option for the
+	 * same reason as the cache.
 	 */
 	public const BACKOFF_OPTION = 'monei_payment_methods_backoff';
+
+	/**
+	 * Seconds a good answer is served before the API is asked again. A payment method
+	 * that the merchant turns on or off in MONEI reaches the checkout after this time.
+	 */
+	private const FRESH_SECONDS = 300;
+
+	/**
+	 * Seconds between two tries while the API gives no answer.
+	 */
+	private const RETRY_SECONDS = 30;
 
 	private $accountId;
 	private MoneiClient $moneiClient;
 
 	/**
-	 * Answers already resolved during this request, keyed by transient key. Every
-	 * gateway asks several times per render; without this each ask re-reads the
-	 * transient, and on a host where transients do not persist, calls the API again.
+	 * Answers already resolved during this request, keyed by cache key. Every gateway
+	 * asks several times per render, and one render must see one answer.
 	 */
 	private array $memo = array();
 
@@ -74,42 +81,44 @@ class PaymentMethodsRepository implements PaymentMethodsRepositoryInterface {
 	}
 
 	/**
-	 * Get payment methods (fetch from transient or API).
+	 * Get payment methods (fetch from the cache or the API).
 	 */
 	public function getPaymentMethods(): array {
-		$transientKey = $this->generateTransientKey( $this->accountId );
-		if ( isset( $this->memo[ $transientKey ] ) ) {
-			return $this->memo[ $transientKey ];
+		$key = self::cacheKey( $this->accountId );
+		if ( isset( $this->memo[ $key ] ) ) {
+			return $this->memo[ $key ];
 		}
-		$data = get_transient( $transientKey );
 
-		if ( ! $data ) {
+		$now   = time();
+		$entry = self::readCache()[ $key ] ?? null;
+		if ( ! $entry || $entry['fresh_until'] <= $now ) {
 			$data = $this->fetchFromAPI();
 			if ( $data ) {
-				set_transient( $transientKey, $data, 30 );
-				set_transient( $this->fallbackKey( $transientKey ), $data, HOUR_IN_SECONDS );
+				$entry = array(
+					'data'         => $data,
+					'fresh_until'  => $now + self::FRESH_SECONDS,
+					'usable_until' => $now + HOUR_IN_SECONDS,
+				);
+			} elseif ( $entry && $entry['usable_until'] > $now ) {
+				// An empty answer marks every gateway unavailable, which takes the
+				// payment methods off the checkout, so one failed call must not
+				// replace the last answer that worked.
+				$entry['fresh_until'] = $now + self::RETRY_SECONDS;
 			} else {
-				// An empty answer marks every gateway unavailable, which takes
-				// the payment methods off the checkout. The 30 second cache
-				// makes that one failed call away at any moment, so fall back
-				// to the last answer that worked.
-				$data = get_transient( $this->fallbackKey( $transientKey ) );
-				if ( ! $data ) {
-					// No answer has ever worked: a wrong or missing API key. An
-					// empty array is falsy, so it never reached the cache and
-					// every checkout render repeated the failing call. One
-					// store did this 15 times a second for a week.
-					$data = self::UNAVAILABLE;
-				}
-				// Without this every request during an outage repeats the
-				// failing call.
-				set_transient( $transientKey, $data, 30 );
+				// The failure is cached too. Without this every request during an
+				// outage, or with a wrong API key, repeats the failing call.
+				$entry = array(
+					'data'         => array(),
+					'fresh_until'  => $now + self::RETRY_SECONDS,
+					'usable_until' => $now + self::RETRY_SECONDS,
+				);
 			}
+			self::writeCache( $key, $entry );
 		}
 
-		$this->memo[ $transientKey ] = $data === self::UNAVAILABLE ? array() : ( $data ?: array() );
+		$this->memo[ $key ] = $entry['data'];
 
-		return $this->memo[ $transientKey ];
+		return $this->memo[ $key ];
 	}
 
 	/**
@@ -143,25 +152,39 @@ class PaymentMethodsRepository implements PaymentMethodsRepositoryInterface {
 	}
 
 	/**
-	 * Drop the cached answers of an account, so the next request asks MONEI with the current key.
+	 * Drop the cached answer of an account, so the next request asks MONEI with the current key.
 	 */
 	public static function forget( string $accountId ): void {
-		$transientKey = self::generateTransientKey( $accountId );
-		delete_transient( $transientKey );
-		delete_transient( self::fallbackKey( $transientKey ) );
+		$cache = self::readCache();
+		unset( $cache[ self::cacheKey( $accountId ) ] );
+		update_option( self::CACHE_OPTION, $cache, false );
+	}
+
+	private static function cacheKey( string $accountId ): string {
+		return md5( $accountId );
 	}
 
 	/**
-	 * Generate a transient key.
+	 * @return array<string, array{data: array, fresh_until: int, usable_until: int}>
 	 */
-	private static function generateTransientKey( string $key ): string {
-		return 'payment_methods_' . md5( $key );
+	private static function readCache(): array {
+		$cache = get_option( self::CACHE_OPTION );
+		return is_array( $cache ) ? $cache : array();
 	}
 
 	/**
-	 * Key of the longer lived copy used when the API call fails.
+	 * Store the entry of one account and drop the entries that nothing can use any more,
+	 * such as those of an account the store has left.
+	 *
+	 * @param array{data: array, fresh_until: int, usable_until: int} $entry
 	 */
-	private static function fallbackKey( string $transientKey ): string {
-		return $transientKey . '_last_ok';
+	private static function writeCache( string $key, array $entry ): void {
+		$now           = time();
+		$cache         = array_filter(
+			self::readCache(),
+			static fn( array $cached ): bool => $cached['usable_until'] > $now
+		);
+		$cache[ $key ] = $entry;
+		update_option( self::CACHE_OPTION, $cache, false );
 	}
 }

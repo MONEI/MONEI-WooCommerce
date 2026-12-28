@@ -47,9 +47,10 @@ seed_fake_key() {
 				'multibanco' => array( 'countries' => array( \$country ) ),
 			),
 		);
-		\$key     = 'payment_methods_' . md5( '$account_id' );
-		set_transient( \$key, \$data, DAY_IN_SECONDS );
-		set_transient( \$key . '_last_ok', \$data, DAY_IN_SECONDS );
+		\$until = time() + DAY_IN_SECONDS;
+		update_option( 'monei_payment_methods_cache', array(
+			md5( '$account_id' ) => array( 'data' => \$data, 'fresh_until' => \$until, 'usable_until' => \$until ),
+		), false );
 	" > /dev/null
 }
 
