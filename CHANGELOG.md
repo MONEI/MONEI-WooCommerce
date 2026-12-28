@@ -1,5 +1,10 @@
 # Changelog
 
+## <small>7.7.3 (2026-12-28)</small>
+
+-   fix: cache the payment methods for five minutes, in an option (#164) ([0405678](https://github.com/MONEI/MONEI-WooCommerce/commit/0405678)), closes [#164](https://github.com/MONEI/MONEI-WooCommerce/issues/164)
+-   fix: show the card form's own error in the Blocks checkout notice (#163) ([01bc930](https://github.com/MONEI/MONEI-WooCommerce/commit/01bc930)), closes [#163](https://github.com/MONEI/MONEI-WooCommerce/issues/163)
+
 ## <small>7.7.2 (2026-12-23)</small>
 
 -   fix(deps): update monei-php-sdk to 2.21.1 for the HTTP timeout (#161) ([c45d27e](https://github.com/MONEI/MONEI-WooCommerce/commit/c45d27e)), closes [#161](https://github.com/MONEI/MONEI-WooCommerce/issues/161)
