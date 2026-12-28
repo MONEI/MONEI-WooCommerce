@@ -106,16 +106,10 @@ class WCGatewayMoneiCC extends WCMoneiPaymentGatewayComponent {
 
 		// Hosted payment with redirect.
 		$this->has_fields = false;
-		$iconUrl          = apply_filters( 'woocommerce_monei_icon', WC_Monei()->image_url( 'monei-cards.svg' ) );
-		$iconMarkup       = '<img src="' . esc_url( $iconUrl ) . '" alt="MONEI" class="monei-icons-cc" />';
 		// Settings variable
 		$this->hide_logo = ( ! empty( $this->get_option( 'hide_logo' ) ) && 'yes' === $this->get_option( 'hide_logo' ) ) ? true : false;
 
-		// Hide logo if card brands are available
-		$cardBrands    = $this->cardBrandHelper->getCardBrandsConfig();
-		$hasCardBrands = ! empty( $cardBrands ) && count( array_filter( array_keys( $cardBrands ), fn( $key ) => $key !== 'default' ) ) > 0;
-
-		$this->icon          = ( $this->hide_logo || $hasCardBrands ) ? '' : $iconMarkup;
+		$this->icon          = '';
 		$this->redirect_flow = ( ! empty( $this->get_option( 'mode' ) ) && 'yes' === $this->get_option( 'mode' ) ) ? true : false;
 		$this->testmode      = $this->getTestmode();
 		$hide_title          = ( ! empty( $this->get_option( 'hide_title' ) ) && 'yes' === $this->get_option( 'hide_title' ) ) ? true : false;
@@ -179,6 +173,30 @@ class WCGatewayMoneiCC extends WCMoneiPaymentGatewayComponent {
 				return self::add_cart_total_fragments( $fragments );
 			}
 		);
+	}
+
+	/**
+	 * The MONEI cards icon, only when there are no card brands to show.
+	 *
+	 * Reads the card brands from MONEI, so keep it out of the constructor: gateways are built on pages that show no
+	 * payment method.
+	 *
+	 * @return string
+	 */
+	public function get_icon() {
+		$this->icon = '';
+
+		if ( ! $this->hide_logo ) {
+			$cardBrands    = $this->cardBrandHelper->getCardBrandsConfig();
+			$hasCardBrands = ! empty( $cardBrands ) && count( array_filter( array_keys( $cardBrands ), fn( $key ) => $key !== 'default' ) ) > 0;
+
+			if ( ! $hasCardBrands ) {
+				$iconUrl    = apply_filters( 'woocommerce_monei_icon', WC_Monei()->image_url( 'monei-cards.svg' ) );
+				$this->icon = '<img src="' . esc_url( $iconUrl ) . '" alt="MONEI" class="monei-icons-cc" />';
+			}
+		}
+
+		return parent::get_icon();
 	}
 
 	/**

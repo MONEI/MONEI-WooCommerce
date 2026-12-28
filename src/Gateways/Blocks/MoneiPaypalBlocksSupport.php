@@ -121,7 +121,7 @@ final class MoneiPaypalBlocksSupport extends AbstractPaymentMethodType {
 			'paypalStyle'  => json_decode( $paypal_style ),
 			'redirectFlow' => $redirect_flow,
 			'description'  => $this->get_setting( 'description' ),
-			'express'      => ExpressCheckoutAssets::get_script_data(),
+			'express'      => ExpressCheckoutAssets::get_blocks_script_data(),
 		);
 
 		$hide_logo = $this->get_setting( 'hide_logo' );

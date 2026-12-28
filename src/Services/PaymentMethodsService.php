@@ -9,43 +9,37 @@ class PaymentMethodsService {
 	public const GOOGLE_API = 'googlePay';
 	public const APPLE_API  = 'applePay';
 	public const PAYPAL_API = 'paypal';
+
+	/**
+	 * The MONEI payment method that each gateway needs. No gateway has the ID `monei_google`: the entry gives Google
+	 * Pay a place in the map, because `monei_apple_google` needs Apple Pay.
+	 */
+	public const GATEWAY_METHODS = array(
+		'monei'              => 'card',
+		'monei_apple_google' => self::APPLE_API,
+		'monei_google'       => self::GOOGLE_API,
+		'monei_bizum'        => 'bizum',
+		'monei_mbway'        => 'mbway',
+		'monei_multibanco'   => 'multibanco',
+		'monei_paypal'       => self::PAYPAL_API,
+	);
+
 	private PaymentMethodsRepository $repository;
 
 	public function __construct( PaymentMethodsRepository $repository ) {
 		$this->repository = $repository;
 	}
 
-	/**
-	 * Parse and return enabled payment methods.
-	 */
-	public function getEnabledPaymentMethods(): array {
-		$data = $this->repository->getPaymentMethods();
-
-		$enabledMethods = array();
-		foreach ( $data['paymentMethods'] ?? array() as $method ) {
-			$metadata                  = $data['metadata'][ $method ] ?? array();
-			$enabledMethods[ $method ] = array(
-				'countries' => self::getCountries( $metadata ),
-				'details'   => $metadata,
-			);
-		}
-
-		return $enabledMethods;
-	}
-
 	public function isGoogleEnabled(): bool {
-		$enabledMethods = $this->getEnabledPaymentMethods();
-		return isset( $enabledMethods[ self::GOOGLE_API ] );
+		return $this->isListed( self::GOOGLE_API );
 	}
 
 	public function isAppleEnabled(): bool {
-		$enabledMethods = $this->getEnabledPaymentMethods();
-		return isset( $enabledMethods[ self::APPLE_API ] );
+		return $this->isListed( self::APPLE_API );
 	}
 
 	public function isPaypalEnabled(): bool {
-		$enabledMethods = $this->getEnabledPaymentMethods();
-		return isset( $enabledMethods[ self::PAYPAL_API ] );
+		return $this->isListed( self::PAYPAL_API );
 	}
 
 	/**
@@ -68,38 +62,31 @@ class PaymentMethodsService {
 	/**
 	 * Get availability of a specific payment method.
 	 *
-	 * @param string $methodId Payment method ID (e.g., 'bizum', 'card').
-	 * @return array|null Availability details or null if the method is not enabled.
+	 * @param string $methodId Gateway ID (e.g., 'monei_bizum', 'monei').
+	 * @return array{countries: array|null}|null Null if the method is not enabled.
 	 */
 	public function getMethodAvailability( string $methodId ): ?array {
-		$paymentData      = $this->repository->getPaymentMethods();
-		$methodIdToApiMap = array(
-			'monei'              => 'card',
-			'monei_apple_google' => 'applePay',
-			'monei_google'       => 'googlePay',
-			'monei_bizum'        => 'bizum',
-			'monei_mbway'        => 'mbway',
-			'monei_multibanco'   => 'multibanco',
-			'monei_paypal'       => 'paypal',
-		);
+		$paymentData = $this->repository->getPaymentMethods();
 
-		if ( isset( $methodIdToApiMap[ $methodId ] ) ) {
-			$apiName = $methodIdToApiMap[ $methodId ];
-			if ( in_array( $apiName, $paymentData['paymentMethods'] ?? array(), true ) ) {
-				$metadata = $paymentData['metadata'][ $apiName ] ?? array();
-				$data     = array(
-					'enabled'   => true,
-					'countries' => self::getCountries( $metadata ),
-					'details'   => $metadata,
-				);
-				if ( $methodId === 'monei_apple_google' ) {
-					$data['googlePay'] = in_array( 'googlePay', $paymentData['paymentMethods'], true );
-					$data['applePay']  = in_array( 'applePay', $paymentData['paymentMethods'], true );
-				}
-				return $data;
-			}
+		if ( ! self::isMethodOn( $methodId, $paymentData['paymentMethods'] ?? array() ) ) {
+			return null;
 		}
-		return null;
+
+		return array( 'countries' => self::getCountries( $paymentData['metadata'][ self::GATEWAY_METHODS[ $methodId ] ] ?? array() ) );
+	}
+
+	/**
+	 * Whether a list of MONEI payment methods has the one that a gateway needs.
+	 *
+	 * @param string   $gateway_id      A key of GATEWAY_METHODS. Any other ID is never on.
+	 * @param string[] $payment_methods
+	 */
+	public static function isMethodOn( string $gateway_id, array $payment_methods ): bool {
+		return in_array( self::GATEWAY_METHODS[ $gateway_id ] ?? null, $payment_methods, true );
+	}
+
+	private function isListed( string $method ): bool {
+		return in_array( $method, $this->repository->getPaymentMethods()['paymentMethods'] ?? array(), true );
 	}
 
 	/**
