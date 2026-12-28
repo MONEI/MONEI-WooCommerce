@@ -1,6 +1,6 @@
 <?php
 /**
- * Which API keys the plugin sends to MONEI, and what the error for any other key holds.
+ * Which API keys the plugin sends to MONEI, and the error for a key of a wrong format.
  *
  * @package Monei
  */
@@ -22,7 +22,7 @@ class MoneiSdkClientFactoryTest extends TestCase {
 	protected function setUp(): void {
 		$GLOBALS['mcs_options']    = array();
 		$GLOBALS['mcs_notoptions'] = array();
-		// PHP then keeps the arguments in a trace, as on a server without a php.ini.
+		// The result of the tests must not depend on the php.ini.
 		$this->ignore_args = (string) ini_set( 'zend.exception_ignore_args', '0' );
 	}
 
@@ -52,11 +52,11 @@ class MoneiSdkClientFactoryTest extends TestCase {
 	}
 
 	/**
-	 * Bug: the format check lets a key through, or its error holds a part of the key.
+	 * Bug: the format check accepts a key of a wrong format, or its error is not the fixed one.
 	 *
 	 * @dataProvider refusedKeys
 	 */
-	public function test_the_error_for_any_other_key_does_not_hold_the_key( string $api_key ): void {
+	public function test_a_key_of_a_wrong_format_gets_the_fixed_error( string $api_key ): void {
 		$GLOBALS['mcs_options'] = array(
 			'monei_apikey_mode' => 'test',
 			'monei_test_apikey' => $api_key,
@@ -80,7 +80,7 @@ class MoneiSdkClientFactoryTest extends TestCase {
 			$frames = array_values( array_filter( $error->getTrace(), fn( $frame ) => 0 === strpos( $frame['class'] ?? '', 'Monei\\Services\\' ) ) );
 			$this->assertNotEmpty( $frames[0]['args'] );
 			if ( PHP_VERSION_ID < 80200 ) {
-				// PHP cannot hide the parameters of the callers there.
+				// Before PHP 8.2 the check covers the first frame only.
 				$frames = array( $frames[0] );
 			}
 			$this->assertStringNotContainsString( 'invented', print_r( $frames, true ), $name );

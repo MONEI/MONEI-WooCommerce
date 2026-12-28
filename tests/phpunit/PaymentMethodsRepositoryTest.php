@@ -295,14 +295,14 @@ class PaymentMethodsRepositoryTest extends TestCase {
 	}
 
 	/**
-	 * Bug: an error of the plugin looks like an outage of MONEI and no log line tells them apart, or the line holds
-	 * the message of the error, which can hold the key.
+	 * Bug: an error of the plugin looks like an outage of MONEI and no log line tells them apart, or the line has
+	 * more than the class and the code of the error.
 	 */
 	public function test_a_failed_call_logs_the_class_and_the_code_of_the_error_only() {
 		// @phpstan-ignore-next-line -- Only the logger of the tests has it.
 		$records = &WC_Monei_Logger::$records;
 		$records = array();
-		$this->network->append( new RuntimeException( '"' . self::KEY . '" is not valid header value', 7 ) );
+		$this->network->append( new RuntimeException( 'An invented error with ' . self::KEY, 7 ) );
 
 		$this->newRequest()->getPaymentMethods();
 

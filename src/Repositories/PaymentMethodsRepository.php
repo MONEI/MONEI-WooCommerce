@@ -224,7 +224,7 @@ class PaymentMethodsRepository {
 				$result = self::KEY_REJECTED;
 			}
 		} catch ( Throwable $e ) {
-			// Not the message: it can contain the API key.
+			// The rule for this call: log only the class and the code of an exception.
 			WC_Monei_Logger::logError( '[MONEI] The payment methods call failed: ' . get_class( $e ) . ' ' . $e->getCode() );
 		}
 		return array(

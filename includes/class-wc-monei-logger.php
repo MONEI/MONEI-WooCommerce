@@ -59,7 +59,7 @@ class WC_Monei_Logger {
 		}
 
 		if ( $message instanceof Throwable ) {
-			// Only its text and place: its trace also has the arguments of each call.
+			// The entry of an exception has only its class, message, file and line.
 			$message = sprintf( '%s: %s in %s:%d', get_class( $message ), $message->getMessage(), $message->getFile(), $message->getLine() );
 		}
 

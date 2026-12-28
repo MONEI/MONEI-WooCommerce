@@ -341,7 +341,7 @@ Block checkout payment methods must implement:
 -   PHP SDK: `monei/monei-php-sdk` (Composer)
 -   JS SDK: Loaded via `https://js.monei.com/v3/monei.js`
 -   Components: CardInput, Bizum, PayPal, PaymentRequest (Apple/Google Pay)
--   Build each MONEI client that calls the API through `MoneiSdkClientFactory`. It refuses a key that is not a valid header value. Never assume that an exception message holds no key.
+-   Build each MONEI client that calls the API through `MoneiSdkClientFactory`. It checks the API key format. Code that catches an exception of a MONEI call for the payment methods logs only its class and code.
 
 ### Stored Payment Methods
 

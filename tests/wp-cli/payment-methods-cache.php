@@ -2,7 +2,7 @@
 /**
  * The stored MONEI payment methods in a real WooCommerce: which requests of the shop ask MONEI, with which key, and
  * what the merchant and the buyer see after each answer. The storage and wait rules have PHPUnit tests.
- * It also checks that a shop with an API key of a wrong format keeps working and shows the key to nobody.
+ * It also checks that a shop with an API key of a wrong format keeps working.
  *
  * Each step runs in a process of its own, as each page of a shop is a request of its own. Only the HTTP edge is fake:
  * the handler of the payment methods call, the WordPress HTTP requests and the connect broker. The broker is this file
@@ -182,7 +182,7 @@ if ( 'request' === ( $args[0] ?? null ) ) {
 			);
 			break;
 
-		case 'any page':
+		case 'page scripts':
 			// WooCommerce asks each Blocks payment method if it is active only when this script is registered.
 			wp_register_script( 'wc-blocks', false, array(), '1', true );
 			do_action( 'wp_print_scripts' );
@@ -308,7 +308,7 @@ if ( 'request' === ( $args[0] ?? null ) ) {
 			add_action(
 				'wc_gateway_monei_process_payment_error',
 				function ( $error ) use ( &$result ) {
-					// The texts among the arguments. An argument can also be a service that holds the settings of the shop.
+					// Only the texts: the other values can be services of the shop.
 					$texts = array( $error->getTraceAsString() );
 					$trace = $error->getTrace();
 					array_walk_recursive(
@@ -355,7 +355,7 @@ if ( 'request' === ( $args[0] ?? null ) ) {
 const TEST_KEY = 'pk_test_payment_methods_check';
 const LIVE_KEY = 'pk_live_payment_methods_check';
 const ACCOUNT  = '00000000-0000-4000-8000-0000000c0001';
-// Not a valid header value. A trace shows the first 15 characters of a text, so both parts are in them.
+// A wrong format: it has a line break. Keep it at 15 characters or less: the checks look for both parts.
 const BAD_KEY = "pk_bad1\nbad2key";
 
 $bizum_page = array(
@@ -428,7 +428,7 @@ $run = function ( string $step, array $answers = array(), $param = null, array $
 		'step'      => $step,
 		'answers'   => $answers,
 		'param'     => $param,
-		'user_id'   => in_array( $step, array( 'checkout', 'build gateways', 'card icon', 'any page', 'blocks express data', 'blocks data' ), true ) ? 0 : $admin_id,
+		'user_id'   => in_array( $step, array( 'checkout', 'build gateways', 'card icon', 'page scripts', 'blocks express data', 'blocks data' ), true ) ? 0 : $admin_id,
 		'method'    => 'settings page' === $step && null !== $param ? 'POST' : 'GET',
 		'get'       => array(),
 		'nonce'     => '',
@@ -607,8 +607,8 @@ try {
 		'woocommerce_monei_apple_google_settings' => array( 'enabled' => 'yes' ),
 		'woocommerce_monei_paypal_settings'       => array( 'enabled' => 'yes' ),
 	);
-	$start( 'a page without a checkout', $wallets_on );
-	$result = $run( 'any page', array( $list( array( 'applePay' ) ) ) );
+	$start( 'the scripts that every page registers', $wallets_on );
+	$result = $run( 'page scripts', array( $list( array( 'applePay' ) ) ) );
 	$same(
 		'the guarded code',
 		array(
@@ -1024,12 +1024,12 @@ try {
 
 	// ----- An API key with a wrong format -----
 
-	$bad_key  = array( 'monei_test_apikey' => BAD_KEY );
-	$no_leak  = function ( string $what, $value ) use ( $same ) {
+	$bad_key         = array( 'monei_test_apikey' => BAD_KEY );
+	$has_no_test_key = function ( string $what, $value ) use ( $same ) {
 		$text = is_string( $value ) ? $value : print_r( $value, true ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
-		$same( "a part of the key in $what", false, false !== strpos( $text, 'pk_bad1' ) || false !== strpos( $text, 'bad2key' ) );
+		$same( "the test key in $what", false, false !== strpos( $text, 'pk_bad1' ) || false !== strpos( $text, 'bad2key' ) );
 	};
-	$not_available = 'This payment method is not available now.';
+	$not_available   = 'This payment method is not available now.';
 	foreach (
 		array(
 			'a card payment'  => array( 'gateway' => 'monei' ),
@@ -1050,12 +1050,12 @@ try {
 		$same( 'the result', 'failure', $paid['result'] );
 		$same( 'the notices', array( $not_available ), $paid['notices'] );
 		$same( 'a log line about the key', true, (bool) preg_grep( '/The API key of the shop is not valid/', $paid['logs'] ) );
-		$no_leak( 'the logs', $paid['logs'] );
+		$has_no_test_key( 'the logs', $paid['logs'] );
 		$same( 'the number of errors for other plugins', isset( $payment['is_new_card'] ) ? 0 : 1, count( $paid['errors'] ) );
 		foreach ( $paid['errors'] as $error ) {
 			$same( 'the error', $not_available, $error['message'] );
 			$same( 'a previous error', false, $error['has_previous'] );
-			$no_leak( 'the trace', $error['trace'] );
+			$has_no_test_key( 'the error', $error['trace'] );
 		}
 	}
 
@@ -1116,7 +1116,7 @@ try {
 		$has( $text, $result );
 		$has( '</html>', $result );
 		$has_not( 'id="payment_method_monei', $result );
-		$no_leak( "the page \"$query\"", $result['output'] );
+		$has_no_test_key( "the page \"$query\"", $result['output'] );
 	}
 	$cart = json_decode( $visit( 'rest_route=/wc/store/v1/cart' )['output'], true );
 	$same( 'the payment methods of the Blocks checkout', array( 'bacs' ), $cart['payment_methods'] ?? null );
@@ -1126,7 +1126,7 @@ try {
 	$result = $run( 'settings page', array(), null, array( 'get' => $bizum_page ) );
 	$has( $no_answer_text, $result );
 	$has( $bizum_form, $result );
-	$no_leak( 'the page of Bizum', $result['output'] );
+	$has_no_test_key( 'the page of Bizum', $result['output'] );
 	foreach (
 		array(
 			'monei_bizum'        => 'Your settings have been saved.',
@@ -1140,7 +1140,7 @@ try {
 		);
 		$result = $run( 'settings page', array(), array( "woocommerce_{$section}_title" => 'New title' ), array( 'get' => $get ) );
 		$has( $text, $result );
-		$no_leak( "the page after a save of $section", $result['output'] );
+		$has_no_test_key( "the page after a save of $section", $result['output'] );
 		$same( "the title of $section", 'New title', get_option( "woocommerce_{$section}_settings" )['title'] ?? null );
 	}
 	// A browser sends a text field without line breaks.

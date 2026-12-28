@@ -75,7 +75,7 @@ class MoneiSdkClientFactory {
 			new Request( 'GET', '', array( 'Authorization' => $api_key ) );
 		} catch ( InvalidArgumentException $e ) {
 			WC_Monei_Logger::logError( '[MONEI] The API key of the shop is not valid. Enter it again in the MONEI settings.' );
-			// Before PHP 8.2 a trace holds the parameters of this function as they are now.
+			// Not dead code: it is a part of the format check. Nothing after it uses the refused key.
 			$api_key = '';
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Notices, order notes and logs show it, each with its own escaping.
 			throw new ApiException( __( 'This payment method is not available now.', 'monei' ) );
