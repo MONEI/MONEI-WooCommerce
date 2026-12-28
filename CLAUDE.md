@@ -667,7 +667,7 @@ pnpm build
 
 ### After modifying settings or gateway classes:
 
-Clear WordPress transients and WooCommerce cache if payment methods don't appear.
+Delete the option `monei_payment_methods_cache` and clear the WooCommerce cache if payment methods don't appear.
 
 ### PrestaShop Parity:
 

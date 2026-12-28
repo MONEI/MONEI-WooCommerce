@@ -18,44 +18,42 @@ namespace Monei\Repositories;
 // repository without a WordPress runtime. They live in the repository's namespace on
 // purpose — nothing outside it sees them.
 
-// Transient store, keyed the way WordPress keys it. Set monei_test_transients_persist
-// to false to model a host whose object cache drops every transient: set_transient
-// still reports success, get_transient never finds anything.
-$GLOBALS['monei_test_transients']         = array();
-$GLOBALS['monei_test_transients_persist'] = true;
-
-function get_transient( $key ) {
-	if ( ! $GLOBALS['monei_test_transients_persist'] ) {
-		return false;
-	}
-	return $GLOBALS['monei_test_transients'][ $key ] ?? false;
-}
-
-function set_transient( $key, $value, $expiration ) {
-	$GLOBALS['monei_test_transients'][ $key ]            = $value;
-	$GLOBALS['monei_test_transient_expirations'][ $key ] = $expiration;
-	return true;
-}
-
-// Option store. Unlike the transients above it always persists: that difference
-// is the whole reason the backoff lives in an option.
+// Option store. There is no transient shim on purpose: some hosts drop every
+// transient, so the repository must not use one, and a call to one fails here.
 $GLOBALS['monei_test_options'] = array();
 
+// What WordPress keeps in memory of the options during one request. A write by another
+// request changes only the store above.
+$GLOBALS['monei_test_options_memory'] = array();
+
 function get_option( $key, $default = false ) {
-	return $GLOBALS['monei_test_options'][ $key ] ?? $default;
+	if ( ! array_key_exists( $key, $GLOBALS['monei_test_options_memory'] ) ) {
+		$GLOBALS['monei_test_options_memory'][ $key ] = $GLOBALS['monei_test_options'][ $key ] ?? null;
+	}
+	return $GLOBALS['monei_test_options_memory'][ $key ] ?? $default;
 }
 
 function update_option( $key, $value, $autoload = null ) {
-	$GLOBALS['monei_test_options'][ $key ] = $value;
+	$GLOBALS['monei_test_options'][ $key ]        = $value;
+	$GLOBALS['monei_test_options_memory'][ $key ] = $value;
 	return true;
 }
 
 function delete_option( $key ) {
-	unset( $GLOBALS['monei_test_options'][ $key ] );
+	unset( $GLOBALS['monei_test_options'][ $key ], $GLOBALS['monei_test_options_memory'][ $key ] );
 	return true;
 }
 
-// Clock, so a test can let a backoff window expire without waiting for it.
+function wp_cache_delete( $key, $group = '' ) {
+	if ( 'notoptions' === $key ) {
+		$GLOBALS['monei_test_options_memory'] = array_filter( $GLOBALS['monei_test_options_memory'], static fn( $value ) => null !== $value );
+	} elseif ( isset( $GLOBALS['monei_test_options_memory'][ $key ] ) ) {
+		unset( $GLOBALS['monei_test_options_memory'][ $key ] );
+	}
+	return true;
+}
+
+// Clock, so a test can let a cache or backoff window expire without waiting for it.
 $GLOBALS['monei_test_now'] = 1_700_000_000;
 
 function time() {
@@ -83,11 +81,9 @@ class PaymentMethodsRepositoryTest extends TestCase {
 	private const API_BODY = '{"paymentMethods":["card","bizum","applePay"],"metadata":{"card":{"brands":["visa","mastercard"]},"bizum":{}}}';
 
 	protected function setUp(): void {
-		$GLOBALS['monei_test_transients']            = array();
-		$GLOBALS['monei_test_transients_persist']    = true;
-		$GLOBALS['monei_test_transient_expirations'] = array();
-		$GLOBALS['monei_test_options']               = array();
-		$GLOBALS['monei_test_now']                   = 1_700_000_000;
+		$GLOBALS['monei_test_options']        = array();
+		$GLOBALS['monei_test_options_memory'] = array();
+		$GLOBALS['monei_test_now']            = 1_700_000_000;
 		if ( ! defined( 'HOUR_IN_SECONDS' ) ) {
 			define( 'HOUR_IN_SECONDS', 3600 );
 		}
@@ -134,76 +130,187 @@ class PaymentMethodsRepositoryTest extends TestCase {
 		$this->assertSame( array(), $repository->getPaymentMethods() );
 	}
 
-	public function test_second_call_is_served_from_the_cache() {
+	public function test_a_good_answer_serves_every_request_for_five_minutes() {
+		// Every page view is a new request and a new repository. With a 30 second cache
+		// the plugin sent 40% of all authenticated calls to the MONEI API, and a store
+		// whose host drops transients called on every page view.
 		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->once() )->method( 'getAllowed' )->willReturn( self::API_BODY );
+		$api->expects( $this->exactly( 2 ) )->method( 'getAllowed' )->willReturnOnConsecutiveCalls(
+			self::API_BODY,
+			'{"paymentMethods":["card"],"metadata":{}}'
+		);
+		$client = $this->clientWith( $api );
+		$ask    = fn() => ( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods()['paymentMethods'];
 
-		$repository = new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $api ) );
-		$repository->getPaymentMethods();
-
-		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $repository->getPaymentMethods()['paymentMethods'] );
+		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $ask() );
+		$GLOBALS['monei_test_now'] += 299;
+		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $ask() );
+		// A method that the merchant turned off in MONEI leaves the checkout now.
+		$GLOBALS['monei_test_now'] += 1;
+		$this->assertSame( array( 'card' ), $ask() );
 	}
 
-	public function test_failed_call_falls_back_to_the_last_good_answer() {
-		// The short cache is 30 seconds, so one failed call is always moments away. Without
-		// the fallback that failure empties the checkout of every MONEI method.
+	public function test_failed_call_falls_back_to_the_last_good_answer_for_an_hour() {
+		// Without the fallback one failed call empties the checkout of every MONEI method.
 		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->method( 'getAllowed' )->willReturnOnConsecutiveCalls(
+		$api->expects( $this->exactly( 3 ) )->method( 'getAllowed' )->willReturnOnConsecutiveCalls(
 			self::API_BODY,
+			$this->throwException( new Exception( 'network down' ) ),
 			$this->throwException( new Exception( 'network down' ) )
 		);
+		$client = $this->clientWith( $api );
+		$ask    = fn() => ( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods()['paymentMethods'] ?? array();
+		$ask();
 
-		$repository = new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $api ) );
-		$repository->getPaymentMethods();
+		$GLOBALS['monei_test_now'] += 300;
+		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $ask(), 'A failed call must not empty the checkout.' );
+		$GLOBALS['monei_test_now'] += 29;
+		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $ask(), 'Must not call again within 30 s of a failure.' );
 
-		// Expire only the short cache, the way WordPress would after 30 seconds.
-		unset( $GLOBALS['monei_test_transients'][ 'payment_methods_' . md5( self::ACCOUNT_ID ) ] );
+		// One hour after the last good answer it is too old to sell on.
+		$GLOBALS['monei_test_now'] += HOUR_IN_SECONDS - 329;
+		$this->assertSame( array(), $ask() );
+	}
 
-		$this->assertSame(
-			array( 'card', 'bizum', 'applePay' ),
-			$repository->getPaymentMethods()['paymentMethods'],
-			'A failed call must not empty the checkout.'
+	public function test_failure_with_no_last_good_answer_is_retried_after_30_seconds() {
+		// A store with a wrong or missing API key has never had a good answer to fall
+		// back to. Uncached, that failure repeated on every checkout render: one store
+		// did it 15 times a second for a week. Cached for as long as a good answer, a
+		// passing outage would keep the checkout empty for five minutes.
+		$api = $this->createMock( PaymentMethodsApi::class );
+		$api->expects( $this->exactly( 2 ) )->method( 'getAllowed' )->willReturnOnConsecutiveCalls(
+			$this->throwException( new Exception( 'network down' ) ),
+			self::API_BODY
+		);
+		$client = $this->clientWith( $api );
+		$ask    = fn() => ( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
+
+		$this->assertSame( array(), $ask() );
+		$GLOBALS['monei_test_now'] += 29;
+		$this->assertSame( array(), $ask(), 'Second render within 30 s must not call again.' );
+		$GLOBALS['monei_test_now'] += 1;
+		$this->assertSame( json_decode( self::API_BODY, true ), $ask() );
+	}
+
+	/**
+	 * @dataProvider entriesBeforeTheCall
+	 */
+	public function test_a_failed_call_does_not_replace_an_answer_that_another_request_stored( array $before ) {
+		// Two checkouts ask at the same time. One gets an answer and stores it, the other
+		// times out later. The timeout must not take the methods off the next checkout.
+		$GLOBALS['monei_test_options'] = $before;
+		$stored                        = array(
+			md5( self::ACCOUNT_ID ) => array(
+				'data'         => json_decode( self::API_BODY, true ),
+				'fresh_until'  => 1_700_000_300,
+				'usable_until' => 1_700_003_600,
+			),
+		);
+		$api                           = $this->createMock( PaymentMethodsApi::class );
+		$api->expects( $this->once() )->method( 'getAllowed' )->willReturnCallback(
+			function () use ( $stored ) {
+				$GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ] = $stored;
+				throw new Exception( 'timeout' );
+			}
+		);
+
+		$methods = ( new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $api ) ) )->getPaymentMethods();
+
+		$this->assertSame( json_decode( self::API_BODY, true ), $methods );
+		$this->assertSame( $stored, $GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ] );
+	}
+
+	public function entriesBeforeTheCall(): array {
+		// WordPress remembers "this option does not exist" apart from a value.
+		return array(
+			'no option yet' => array( array() ),
+			'expired entry' => array(
+				array(
+					PaymentMethodsRepository::CACHE_OPTION => array(
+						md5( self::ACCOUNT_ID ) => array(
+							'data'         => array(),
+							'fresh_until'  => 1_700_000_000,
+							'usable_until' => 1_700_000_000,
+						),
+					),
+				),
+			),
 		);
 	}
 
-	public function test_failure_with_no_last_good_answer_is_not_repeated_within_the_cache_window() {
-		// A store with a wrong or missing API key has never had a good answer to fall
-		// back to. Before this, that failure never reached the cache (an empty array is
-		// falsy) and every checkout render repeated the call: one store did it 15
-		// times a second for a week, against an endpoint that could only say 401.
+	public function test_the_retry_time_starts_after_a_slow_call() {
+		// The SDK waits up to 35 seconds. Counted from the start of the call, the hold is
+		// already over when the call fails, and every checkout waits for the timeout again.
 		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->once() )
-			->method( 'getAllowed' )
-			->willThrowException( new Exception( '401 Unauthorized' ) );
-
+		$api->expects( $this->once() )->method( 'getAllowed' )->willReturnCallback(
+			function () {
+				$GLOBALS['monei_test_now'] += 35;
+				throw new Exception( 'timeout' );
+			}
+		);
 		$client = $this->clientWith( $api );
 
-		$this->assertSame( array(), ( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods() );
+		( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
+		( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
+	}
 
-		// The marker must live in the transient, not in the instance: every checkout
-		// render is a new request and a new repository. And it must expire with the
-		// short cache, or a corrected key would stay dark for an hour.
-		$this->assertSame(
-			30,
-			$GLOBALS['monei_test_transient_expirations'][ 'payment_methods_' . md5( self::ACCOUNT_ID ) ]
+	public function test_a_broken_cache_entry_does_not_break_the_checkout() {
+		$GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ] = array(
+			md5( self::ACCOUNT_ID ) => 'broken',
+			md5( 'acc_old' )        => array( 'usable_until' => 1_800_000_000 ),
 		);
+		$api = $this->createMock( PaymentMethodsApi::class );
+		$api->method( 'getAllowed' )->willReturn( self::API_BODY );
+
+		$repository = new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $api ) );
+
+		$this->assertSame( json_decode( self::API_BODY, true ), $repository->getPaymentMethods() );
 		$this->assertSame(
-			array(),
-			( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods(),
-			'Second render within 30 s must not call again.'
+			array( md5( self::ACCOUNT_ID ) ),
+			array_keys( $GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ] )
 		);
 	}
 
-	public function test_cached_failure_still_reads_as_no_methods() {
-		// The marker that lets the failure be cached must never leak into the checkout
-		// as a payment method list.
+	public function test_one_request_makes_one_api_call_even_when_the_cache_is_lost() {
+		// Six gateways ask the repository several times each per checkout render.
 		$api = $this->createMock( PaymentMethodsApi::class );
-		$api->method( 'getAllowed' )->willThrowException( new Exception( 'network down' ) );
-
+		$api->expects( $this->once() )->method( 'getAllowed' )->willReturn( self::API_BODY );
 		$repository = new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $api ) );
 		$repository->getPaymentMethods();
+		\Monei\Repositories\delete_option( PaymentMethodsRepository::CACHE_OPTION );
 
-		$this->assertSame( array(), $repository->getPaymentMethods() );
+		$this->assertSame( json_decode( self::API_BODY, true ), $repository->getPaymentMethods() );
+	}
+
+	public function test_forget_drops_the_answer_of_that_account_only() {
+		// After "Connect with MONEI" the new key can allow other methods at once.
+		$api = $this->createMock( PaymentMethodsApi::class );
+		$api->method( 'getAllowed' )->willReturn( self::API_BODY );
+		$client = $this->clientWith( $api );
+		( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
+		( new PaymentMethodsRepository( 'acc_live_999', $client ) )->getPaymentMethods();
+
+		PaymentMethodsRepository::forget( self::ACCOUNT_ID );
+
+		$this->assertSame(
+			array( md5( 'acc_live_999' ) ),
+			array_keys( $GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ] )
+		);
+	}
+
+	public function test_an_account_the_store_left_does_not_stay_in_the_cache() {
+		$api = $this->createMock( PaymentMethodsApi::class );
+		$api->method( 'getAllowed' )->willReturn( self::API_BODY );
+		$client = $this->clientWith( $api );
+		( new PaymentMethodsRepository( 'acc_old', $client ) )->getPaymentMethods();
+
+		$GLOBALS['monei_test_now'] += HOUR_IN_SECONDS;
+		( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
+
+		$this->assertSame(
+			array( md5( self::ACCOUNT_ID ) ),
+			array_keys( $GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ] )
+		);
 	}
 
 	public function test_test_and_live_accounts_do_not_share_a_cache() {
@@ -220,31 +327,13 @@ class PaymentMethodsRepositoryTest extends TestCase {
 		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $test->getPaymentMethods()['paymentMethods'] );
 	}
 
-	public function test_one_request_makes_one_api_call_even_when_transients_do_not_persist() {
-		// Six gateways ask the repository several times each per checkout render.
-		// The 30 second transient was meant to answer all but the first; on a host
-		// whose object cache drops transients it answers none of them, and one
-		// render became ten API calls. One store still sent nine requests a second
-		// three days after the transient fix shipped.
-		$GLOBALS['monei_test_transients_persist'] = false;
-		$api                                      = $this->createMock( PaymentMethodsApi::class );
-		$api->expects( $this->once() )->method( 'getAllowed' )->willReturn( self::API_BODY );
-
-		$repository = new PaymentMethodsRepository( self::ACCOUNT_ID, $this->clientWith( $api ) );
-		$repository->getPaymentMethods();
-		$repository->getPaymentMethods();
-
-		$this->assertSame( array( 'card', 'bizum', 'applePay' ), $repository->getPaymentMethods()['paymentMethods'] );
-	}
-
 	/**
 	 * @dataProvider rejectedStatuses
 	 */
 	public function test_rejected_key_holds_off_the_api_for_an_hour_across_requests( int $status ) {
 		// A wrong key does not fix itself, and every rejected call still costs at
-		// the gateway. The hold must survive where transients do not: an option.
-		$GLOBALS['monei_test_transients_persist'] = false;
-		$api                                      = $this->createMock( PaymentMethodsApi::class );
+		// the gateway.
+		$api = $this->createMock( PaymentMethodsApi::class );
 		$api->expects( $this->once() )->method( 'getAllowed' )->willThrowException( new ApiException( 'rejected', $status ) );
 		$client = $this->clientWith( $api );
 
@@ -285,9 +374,7 @@ class PaymentMethodsRepositoryTest extends TestCase {
 		foreach ( $expected as $delay ) {
 			( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
 			$this->assertSame( $delay, $GLOBALS['monei_test_options'][ PaymentMethodsRepository::BACKOFF_OPTION ]['delay'] );
-			// Let the window run out, and the short transient with it.
-			$GLOBALS['monei_test_now']       += $delay;
-			$GLOBALS['monei_test_transients'] = array();
+			$GLOBALS['monei_test_now'] += $delay;
 		}
 	}
 
@@ -320,7 +407,7 @@ class PaymentMethodsRepositoryTest extends TestCase {
 		$client = $this->clientWith( $api );
 
 		( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
-		$GLOBALS['monei_test_transients'] = array();
+		$GLOBALS['monei_test_now'] += 30;
 		( new PaymentMethodsRepository( self::ACCOUNT_ID, $client ) )->getPaymentMethods();
 
 		$this->assertArrayNotHasKey( PaymentMethodsRepository::BACKOFF_OPTION, $GLOBALS['monei_test_options'] );
@@ -333,7 +420,13 @@ class PaymentMethodsRepositoryTest extends TestCase {
 			'until' => $GLOBALS['monei_test_now'] + HOUR_IN_SECONDS,
 			'delay' => HOUR_IN_SECONDS,
 		);
-		$GLOBALS['monei_test_transients'][ 'payment_methods_' . md5( self::ACCOUNT_ID ) . '_last_ok' ] = json_decode( self::API_BODY, true );
+		$GLOBALS['monei_test_options'][ PaymentMethodsRepository::CACHE_OPTION ]   = array(
+			md5( self::ACCOUNT_ID ) => array(
+				'data'         => json_decode( self::API_BODY, true ),
+				'fresh_until'  => $GLOBALS['monei_test_now'],
+				'usable_until' => $GLOBALS['monei_test_now'] + 1,
+			),
+		);
 		$api = $this->createMock( PaymentMethodsApi::class );
 		$api->expects( $this->never() )->method( 'getAllowed' );
 
