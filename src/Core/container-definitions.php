@@ -92,7 +92,10 @@ return array(
 	),
 	PaymentMethodsRepository::class         => fn( Container $c ) => new PaymentMethodsRepository(
 		fn() => $c->get( ApiKeyService::class )->get_api_key(),
-		fn( string $api_key ) => $c->get( MoneiSdkClientFactory::class )->client_for_key( $api_key )->paymentMethods
+		fn(
+			#[SensitiveParameter]
+			string $api_key
+		) => $c->get( MoneiSdkClientFactory::class )->client_for_key( $api_key )->paymentMethods
 	),
 	PaymentMethodsService::class            => fn( Container $c ) => new PaymentMethodsService( $c->get( PaymentMethodsRepository::class ) ),
 	CardBrandHelper::class                  => fn( Container $c ) => new CardBrandHelper( $c->get( PaymentMethodsService::class ) ),

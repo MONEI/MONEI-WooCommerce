@@ -846,6 +846,10 @@ msgstr ""
 msgid "Express checkout is unavailable right now. Please use the regular checkout."
 msgstr ""
 
+#: src/Services/sdk/MoneiSdkClientFactory.php:81
+msgid "This payment method is not available now."
+msgstr ""
+
 #: src/Services/MoneiApplePayVerificationService.php:57
 msgid "Apple Pay domain registration failed: unable to determine domain."
 msgstr ""

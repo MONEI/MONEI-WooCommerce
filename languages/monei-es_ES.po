@@ -1255,6 +1255,10 @@ msgstr "Activos en MONEI: %s."
 msgid "Changed it in MONEI less than a minute ago? Try again in a minute."
 msgstr "¿Lo has cambiado en MONEI hace menos de un minuto? Inténtalo de nuevo en un minuto."
 
+#: src/Services/sdk/MoneiSdkClientFactory.php:81
+msgid "This payment method is not available now."
+msgstr "Este método de pago no está disponible ahora."
+
 #: src/Templates/NoticeAdminDependency.php:13
 msgid ""
 "MONEI Gateway is inactive because WooCommerce is not installed and active."

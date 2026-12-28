@@ -5,6 +5,7 @@ namespace Monei\Repositories;
 use Monei\Api\PaymentMethodsApi;
 use Monei\Internal\GuzzleHttp\Client;
 use Monei\Internal\GuzzleHttp\HandlerStack;
+use SensitiveParameter;
 use Throwable;
 use WC_Monei_Logger;
 
@@ -104,7 +105,10 @@ class PaymentMethodsRepository {
 	 * @param string|null $api_key Null is the stored API key of the current mode.
 	 * @return array{result: string, paymentMethods: string[]} `paymentMethods` is empty unless `result` is METHODS.
 	 */
-	public function refresh( ?string $api_key = null ): array {
+	public function refresh(
+		#[SensitiveParameter]
+		?string $api_key = null
+	): array {
 		$api_key = $api_key ?? ( $this->api_key )();
 		if ( '' === $api_key ) {
 			return self::buildAnswer( self::NO_ANSWER );
@@ -170,7 +174,10 @@ class PaymentMethodsRepository {
 	 *
 	 * @return array{result: string, list: array|null, started_at: float, ended_at: int}
 	 */
-	private function callOnce( string $api_key ): array {
+	private function callOnce(
+		#[SensitiveParameter]
+		string $api_key
+	): array {
 		$name = self::getOptionName( $api_key );
 		if ( ! isset( $this->calls[ $name ] ) ) {
 			$started_at = microtime( true );
@@ -186,7 +193,10 @@ class PaymentMethodsRepository {
 	/**
 	 * @return array{result: string, list: array|null}
 	 */
-	private function fetch( string $api_key ): array {
+	private function fetch(
+		#[SensitiveParameter]
+		string $api_key
+	): array {
 		$result = self::NO_ANSWER;
 		$list   = null;
 		try {

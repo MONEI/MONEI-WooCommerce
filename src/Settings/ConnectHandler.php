@@ -13,6 +13,7 @@ use Monei\Services\sdk\MoneiSdkClientFactory;
 use Monei\Services\WpOptionStore;
 use WC_Monei_Logger;
 use InvalidArgumentException;
+use SensitiveParameter;
 use Throwable;
 
 /**
@@ -62,7 +63,10 @@ class ConnectHandler {
 			new WpOptionStore(),
 			'time',
 			array( Connect::class, 'exchange' ),
-			function ( string $api_key ): int {
+			function (
+				#[SensitiveParameter]
+				string $api_key
+			): int {
 				$answer   = self::payment_methods()->refresh( $api_key );
 				$statuses = array(
 					PaymentMethodsRepository::METHODS      => 200,
