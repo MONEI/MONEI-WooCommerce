@@ -89,10 +89,14 @@ class PaymentMethodsRepository implements PaymentMethodsRepositoryInterface {
 			return $this->memo[ $key ];
 		}
 
-		$now   = time();
 		$entry = self::readCache()[ $key ] ?? null;
-		if ( ! $entry || $entry['fresh_until'] <= $now ) {
+		if ( ! $entry || $entry['fresh_until'] <= time() ) {
 			$data = $this->fetchFromAPI();
+			// The call can take longer than the retry time, and another request can store
+			// a good answer meanwhile. So take the time and the entry again after it.
+			$now = time();
+			self::dropOptionFromMemory();
+			$entry = self::readCache()[ $key ] ?? null;
 			if ( $data ) {
 				$entry = array(
 					'data'         => $data,
@@ -103,7 +107,7 @@ class PaymentMethodsRepository implements PaymentMethodsRepositoryInterface {
 				// An empty answer marks every gateway unavailable, which takes the
 				// payment methods off the checkout, so one failed call must not
 				// replace the last answer that worked.
-				$entry['fresh_until'] = $now + self::RETRY_SECONDS;
+				$entry['fresh_until'] = max( $entry['fresh_until'], $now + self::RETRY_SECONDS );
 			} else {
 				// The failure is cached too. Without this every request during an
 				// outage, or with a wrong API key, repeats the failing call.
@@ -169,7 +173,19 @@ class PaymentMethodsRepository implements PaymentMethodsRepositoryInterface {
 	 */
 	private static function readCache(): array {
 		$cache = get_option( self::CACHE_OPTION );
-		return is_array( $cache ) ? $cache : array();
+		return array_filter(
+			is_array( $cache ) ? $cache : array(),
+			static fn( $entry ): bool => isset( $entry['data'], $entry['fresh_until'], $entry['usable_until'] )
+		);
+	}
+
+	/**
+	 * Make the next get_option() read the database. WordPress keeps an option, or the fact
+	 * that it does not exist, in memory for the whole request.
+	 */
+	private static function dropOptionFromMemory(): void {
+		wp_cache_delete( self::CACHE_OPTION, 'options' );
+		wp_cache_delete( 'notoptions', 'options' );
 	}
 
 	/**
