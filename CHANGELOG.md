@@ -1,5 +1,9 @@
 # Changelog
 
+## <small>7.8.1 (2026-12-29)</small>
+
+-   fix: YITH subscription renewals with ALTERNATE_WP_CRON (#168) ([84e7b6f](https://github.com/MONEI/MONEI-WooCommerce/commit/84e7b6f)), closes [#168](https://github.com/MONEI/MONEI-WooCommerce/issues/168)
+
 ## 7.8.0 (2026-12-29)
 
 -   chore: align comments with the API key format check ([cb76456](https://github.com/MONEI/MONEI-WooCommerce/commit/cb76456))
