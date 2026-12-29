@@ -39,6 +39,20 @@ jobs:
             - name: Build assets
               run: pnpm build
 
+            # WordPress reads .mo files. The repository has only their .po sources.
+            - name: Setup WP-CLI
+              uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+              with:
+                  php-version: '8.0'
+                  coverage: none
+                  tools: wp-cli
+
+            - name: Build translations
+              run: |
+                  wp i18n make-mo languages
+                  # make-mo ends with success also when it writes no file.
+                  for po in languages/*.po; do test -s "${po%.po}.mo"; done
+
             - name: Exclude files listed in .distignore
               run: |
                   if [ -f .distignore ]; then

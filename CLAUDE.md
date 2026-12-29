@@ -678,6 +678,14 @@ vendor/bin/phpstan analyse --memory-limit=2G
 pnpm build
 ```
 
+### After adding or changing a translatable text:
+
+```bash
+pnpm i18n:update   # template, then the .po files, then the local .mo files
+```
+
+Then fill the empty `msgstr` entries in each `languages/monei-*.po` and commit the `.pot` and `.po` files. WordPress reads only `.mo` files. They are not in git: the release workflow builds them into the package.
+
 ### After modifying settings or gateway classes:
 
 If payment methods don't appear, click **Refresh payment methods** in **WooCommerce → Settings → MONEI Settings**. It asks MONEI now and shows the answer. To remove what is stored, find the options with `wp option list --search='monei_payment_methods_*'` and delete them with `wp option delete`.
