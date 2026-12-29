@@ -3,7 +3,7 @@ Tags: woocommerce, credit card, payment gateway, payments, ecommerce
 Contributors: monei, furi3r
 Requires at least: 5.3
 Tested up to: 7.2
-Stable tag: 7.8.1
+Stable tag: 7.8.2
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -120,8 +120,14 @@ Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends wit
 
 == Changelog ==
 
+= v7.8.2 - 2026-12-29 =
+* fix: express checkout with Apple Pay and Google Pay for YITH subscriptions (#170) ([19fde7c](https://github.com/MONEI/MONEI-WooCommerce/commit/19fde7c)), closes [#170](https://github.com/MONEI/MONEI-WooCommerce/issues/170)
+* fix: settle a paid order when MONEI sends a value that the SDK does not know (#174) ([7e1411a](https://github.com/MONEI/MONEI-WooCommerce/commit/7e1411a)), closes [#174](https://github.com/MONEI/MONEI-WooCommerce/issues/174)
+* fix: ship the translations in the package and complete them (#172) ([8a44eb1](https://github.com/MONEI/MONEI-WooCommerce/commit/8a44eb1)), closes [#172](https://github.com/MONEI/MONEI-WooCommerce/issues/172)
+* chore: update monei-php-sdk to 2.21.3 and format only the staged PHP files (#171) ([4cdc035](https://github.com/MONEI/MONEI-WooCommerce/commit/4cdc035)), closes [#171](https://github.com/MONEI/MONEI-WooCommerce/issues/171)
+
 = v7.8.1 - 2026-12-29 =
-* fix: YITH subscription renewals with ALTERNATE_WP_CRON (#168) ([84e7b6f](https://github.com/MONEI/MONEI-WooCommerce/commit/84e7b6f)), closes [#168](https://github.com/MONEI/MONEI-WooCommerce/issues/168)
+-   fix: YITH subscription renewals with ALTERNATE_WP_CRON (#168) ([84e7b6f](https://github.com/MONEI/MONEI-WooCommerce/commit/84e7b6f)), closes [#168](https://github.com/MONEI/MONEI-WooCommerce/issues/168)
 
 = v7.8.0 - 2026-12-29 =
 -   chore: align comments with the API key format check ([cb76456](https://github.com/MONEI/MONEI-WooCommerce/commit/cb76456))
@@ -200,6 +206,3 @@ Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends wit
 
 = v7.6.0 - 2026-12-16 =
 -   feat: add MONEI agent checkout for WooCommerce (#147) ([755f548](https://github.com/MONEI/MONEI-WooCommerce/commit/755f548)), closes [#147](https://github.com/MONEI/MONEI-WooCommerce/issues/147)
-
-= v7.5.4 - 2026-12-01 =
--   fix: pass WordPress Plugin Check and run it in CI (#146) ([2b75837](https://github.com/MONEI/MONEI-WooCommerce/commit/2b75837)), closes [#146](https://github.com/MONEI/MONEI-WooCommerce/issues/146)

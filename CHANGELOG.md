@@ -1,5 +1,12 @@
 # Changelog
 
+## <small>7.8.2 (2026-12-29)</small>
+
+-   fix: express checkout with Apple Pay and Google Pay for YITH subscriptions (#170) ([19fde7c](https://github.com/MONEI/MONEI-WooCommerce/commit/19fde7c)), closes [#170](https://github.com/MONEI/MONEI-WooCommerce/issues/170)
+-   fix: settle a paid order when MONEI sends a value that the SDK does not know (#174) ([7e1411a](https://github.com/MONEI/MONEI-WooCommerce/commit/7e1411a)), closes [#174](https://github.com/MONEI/MONEI-WooCommerce/issues/174)
+-   fix: ship the translations in the package and complete them (#172) ([8a44eb1](https://github.com/MONEI/MONEI-WooCommerce/commit/8a44eb1)), closes [#172](https://github.com/MONEI/MONEI-WooCommerce/issues/172)
+-   chore: update monei-php-sdk to 2.21.3 and format only the staged PHP files (#171) ([4cdc035](https://github.com/MONEI/MONEI-WooCommerce/commit/4cdc035)), closes [#171](https://github.com/MONEI/MONEI-WooCommerce/issues/171)
+
 ## <small>7.8.1 (2026-12-29)</small>
 
 -   fix: YITH subscription renewals with ALTERNATE_WP_CRON (#168) ([84e7b6f](https://github.com/MONEI/MONEI-WooCommerce/commit/84e7b6f)), closes [#168](https://github.com/MONEI/MONEI-WooCommerce/issues/168)
