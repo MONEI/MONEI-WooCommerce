@@ -2,6 +2,7 @@
 
 use Monei\Core\ContainerProvider;
 use Monei\ApiException;
+use Monei\Features\Subscriptions\RenewalPayment;
 use Monei\Services\agent\AgentAttempts;
 use Monei\Services\agent\AgentOrder;
 use Monei\Services\agent\AgentRoutes;
@@ -176,7 +177,7 @@ class WC_Monei_IPN {
 		}
 
 		$failed = in_array( $status, array( 'FAILED', 'CANCELED' ), true );
-		if ( $failed && $order->is_paid() ) {
+		if ( $failed && ( $order->is_paid() || RenewalPayment::absorb_refusal( $order, (string) $monei_id ) ) ) {
 			return;
 		}
 
@@ -187,6 +188,13 @@ class WC_Monei_IPN {
 
 		if ( ! CallbackVerifier::is_known_status( (string) $status ) ) {
 			WC_Monei_Logger::logWarning( sprintf( '[MONEI] Callback with an unknown status changes nothing [payment_id=%s, order_id=%s, status=%s]', $monei_id, $order_id, $status ) );
+			return;
+		}
+
+		// MONEI can send a success again. The merchant may have cancelled or refunded the order after the first one.
+		if ( 'SUCCEEDED' === $status && ! $order->is_paid() && $order->get_date_paid()
+			&& $order->get_meta( '_payment_order_number_monei', true ) === $monei_id
+			&& 'SUCCEEDED' === $order->get_meta( '_payment_order_status_monei', true ) ) {
 			return;
 		}
 
@@ -261,6 +269,8 @@ class WC_Monei_IPN {
 		}
 
 		if ( 'AUTHORIZED' === $status ) {
+			// The order no longer shows a failure, so a later cancellation of this payment must count.
+			$order->delete_meta_data( RenewalPayment::FAILURE_META );
 			if ( ! $is_agent && $this->hold_on_amount_mismatch( $order, $amount ) ) {
 				return;
 			}

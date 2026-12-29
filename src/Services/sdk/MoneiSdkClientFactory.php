@@ -78,7 +78,7 @@ class MoneiSdkClientFactory {
 			// Not dead code: it is a part of the format check. Nothing after it uses the refused key.
 			$api_key = '';
 			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Notices, order notes and logs show it, each with its own escaping.
-			throw new ApiException( __( 'This payment method is not available now.', 'monei' ) );
+			throw new InvalidApiKeyException( __( 'This payment method is not available now.', 'monei' ) );
 		}
 		$config->setHost( self::api_base_url() );
 		$client = new MoneiClient( $api_key, $config );
