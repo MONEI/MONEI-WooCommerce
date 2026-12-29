@@ -249,14 +249,25 @@ class CallbackVerifierTest extends TestCase {
 	}
 
 	/**
-	 * Bug: a payment with a value this SDK does not know (a new status) answers 503 on every retry.
+	 * Bug: a payment with a new status changes the order, or answers 503 on every retry.
 	 */
-	public function test_a_payment_the_sdk_cannot_read_answers_200() {
+	public function test_a_payment_with_an_unknown_status_answers_200() {
 		$this->remote = self::payment_fields( 'NEW_STATUS' );
 
 		$decision = $this->verifier( self::connected_shop() )->verify( self::body( self::payment_fields( 'SUCCEEDED' ) ), null );
 
 		$this->assertSame( array( 200, null ), array( $decision['status'], $decision['payment'] ) );
+	}
+
+	/**
+	 * Bug: the shop does not settle a paid order, because the buyer paid with a method that this SDK does not know.
+	 */
+	public function test_a_paid_payment_with_an_unknown_method_settles() {
+		$this->remote = self::payment_fields( 'SUCCEEDED', array( 'paymentMethod' => array( 'method' => 'newMethod' ) ) );
+
+		$decision = $this->verifier( self::connected_shop() )->verify( self::body( self::payment_fields( 'SUCCEEDED' ) ), null );
+
+		$this->assertSame( 'SUCCEEDED', $decision['payment']['status'] ?? $decision['reason'] );
 	}
 
 	/**

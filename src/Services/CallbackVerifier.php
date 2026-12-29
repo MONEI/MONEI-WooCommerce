@@ -4,6 +4,7 @@ namespace Monei\Services;
 
 use Monei\ApiException;
 use Monei\Configuration;
+use Monei\Model\PaymentStatus;
 use Monei\MoneiClient;
 use Monei\ObjectSerializer;
 use Throwable;
@@ -66,6 +67,14 @@ class CallbackVerifier {
 	 */
 	public static function is_lost_success( string $status, string $id, string $stored_id, string $stored_status ): bool {
 		return 'PAID_OUT' === $status && ( $id !== $stored_id || ! in_array( $stored_status, self::RECORDED_SUCCESS, true ) );
+	}
+
+	/**
+	 * MONEI can add a status. An order must not store one that the plugin does not know: no status of FORWARD follows it,
+	 * so a later success would be refused.
+	 */
+	public static function is_known_status( string $status ): bool {
+		return in_array( $status, PaymentStatus::getAllowableEnumValues(), true );
 	}
 
 	public function any_mode_connected(): bool {
@@ -153,9 +162,6 @@ class CallbackVerifier {
 		}
 		try {
 			$payment = ( $this->fetch )( $mode, $id );
-		} catch ( InvalidArgumentException $e ) {
-			// The SDK refuses a value it does not know, such as a new status. A retry gets the same answer.
-			return self::refused( 200, 'unknownValue' );
 		} catch ( Throwable $e ) {
 			return self::refused( 503, 'fetch' );
 		}

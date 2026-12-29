@@ -4,20 +4,20 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "dfeef33f1d9631f205ffb16492a9f298",
+    "content-hash": "36aa3bbdf382f68b4b36626ee3b3dc8a",
     "packages": [
         {
             "name": "monei/monei-php-sdk",
-            "version": "2.21.3",
+            "version": "2.21.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/MONEI/monei-php-sdk.git",
-                "reference": "f1470855bd99ceb1a957549b2b788a27295d2b4a"
+                "reference": "3e244aa6dcc0b36372eeae9e2a3540816546f718"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/MONEI/monei-php-sdk/zipball/f1470855bd99ceb1a957549b2b788a27295d2b4a",
-                "reference": "f1470855bd99ceb1a957549b2b788a27295d2b4a",
+                "url": "https://api.github.com/repos/MONEI/monei-php-sdk/zipball/3e244aa6dcc0b36372eeae9e2a3540816546f718",
+                "reference": "3e244aa6dcc0b36372eeae9e2a3540816546f718",
                 "shasum": ""
             },
             "require": {
@@ -76,10 +76,10 @@
             ],
             "support": {
                 "issues": "https://github.com/MONEI/monei-php-sdk/issues",
-                "source": "https://github.com/MONEI/monei-php-sdk/tree/2.21.3"
+                "source": "https://github.com/MONEI/monei-php-sdk/tree/2.21.5"
             },
-            "time": "2026-12-28T19:30:06+00:00",
-            "published-time": "2026-12-28T19:30:19+00:00"
+            "time": "2026-12-29T09:57:10+00:00",
+            "published-time": "2026-12-29T09:57:20+00:00"
         }
     ],
     "packages-dev": [

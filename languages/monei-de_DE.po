@@ -1,41 +1,41 @@
 msgid ""
 msgstr ""
-"Content-Transfer-Encoding: 8bit\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Language: de\n"
-"Language-Team: none\n"
-"Last-Translator: Automatically generated\n"
-"MIME-Version: 1.0\n"
-"PO-Revision-Date: 2026-12-29T09:05:32+00:00\n"
-"POT-Creation-Date: 2025-10-10T12:34:56+00:00\n"
-"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "Project-Id-Version: MONEI Payments for WooCommerce 6.4.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/MONEI-WooCommerce\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2025-10-10T12:34:56+00:00\n"
+"PO-Revision-Date: 2026-12-29T09:05:32+00:00\n"
+"Language: de\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Domain: monei\n"
 "X-Generator: WP-CLI 2.12.0\n"
 
 #. Plugin Name of the plugin
-#: woocommerce-gateway-monei.php:10
+#: woocommerce-gateway-monei.php
 msgid "MONEI Payments for WooCommerce"
 msgstr "MONEI Payments for WooCommerce"
 
 #. Plugin URI of the plugin
-#: woocommerce-gateway-monei.php:11
+#: woocommerce-gateway-monei.php
 msgid "https://wordpress.org/plugins/monei/"
 msgstr "https://wordpress.org/plugins/monei/"
 
 #. Description of the plugin
-#: woocommerce-gateway-monei.php:12
+#: woocommerce-gateway-monei.php
 msgid "Accept Card, Apple Pay, Google Pay, Bizum, PayPal and many more payment methods in your store."
 msgstr "Akzeptieren Sie Karte, Apple Pay, Google Pay, Bizum, PayPal und viele weitere Zahlungsmethoden in Ihrem Shop."
 
 #. Author of the plugin
-#: woocommerce-gateway-monei.php:14
+#: woocommerce-gateway-monei.php
 msgid "MONEI"
 msgstr "MONEI"
 
 #. Author URI of the plugin
-#: woocommerce-gateway-monei.php:15
+#: woocommerce-gateway-monei.php
 msgid "https://www.monei.com/"
 msgstr "https://www.monei.com/"
 
@@ -419,17 +419,17 @@ msgstr "Konfigurieren Sie im JSON-Format den Stil des Express-Checkout-Buttons f
 msgid "MONEI PayPal Style"
 msgstr "MONEI PayPal Stil"
 
-#: includes/class-wc-monei-ipn.php:221
+#: includes/class-wc-monei-ipn.php:226
 msgid "HTTP Notification received - <strong>Payment Pending</strong> "
 msgstr "HTTP-Benachrichtigung empfangen - <strong>Zahlung ausstehend</strong> "
 
-#: includes/class-wc-monei-ipn.php:222
-#: includes/class-wc-monei-ipn.php:266
-#: includes/class-wc-monei-ipn.php:279
-#: includes/class-wc-monei-ipn.php:295
-#: includes/class-wc-monei-ipn.php:306
-#: includes/class-wc-monei-redirect-hooks.php:294
-#: includes/class-wc-monei-redirect-hooks.php:301
+#: includes/class-wc-monei-ipn.php:227
+#: includes/class-wc-monei-ipn.php:271
+#: includes/class-wc-monei-ipn.php:284
+#: includes/class-wc-monei-ipn.php:300
+#: includes/class-wc-monei-ipn.php:311
+#: includes/class-wc-monei-redirect-hooks.php:300
+#: includes/class-wc-monei-redirect-hooks.php:307
 #: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:170
 #: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:177
 #: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:237
@@ -437,13 +437,13 @@ msgstr "HTTP-Benachrichtigung empfangen - <strong>Zahlung ausstehend</strong> "
 msgid "MONEI Transaction id: "
 msgstr "MONEI Transaktions-ID: "
 
-#: includes/class-wc-monei-ipn.php:223
-#: includes/class-wc-monei-ipn.php:267
-#: includes/class-wc-monei-ipn.php:280
-#: includes/class-wc-monei-ipn.php:296
-#: includes/class-wc-monei-ipn.php:308
-#: includes/class-wc-monei-redirect-hooks.php:295
-#: includes/class-wc-monei-redirect-hooks.php:302
+#: includes/class-wc-monei-ipn.php:228
+#: includes/class-wc-monei-ipn.php:272
+#: includes/class-wc-monei-ipn.php:285
+#: includes/class-wc-monei-ipn.php:301
+#: includes/class-wc-monei-ipn.php:313
+#: includes/class-wc-monei-redirect-hooks.php:301
+#: includes/class-wc-monei-redirect-hooks.php:308
 #: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:171
 #: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:178
 #: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:238
@@ -451,66 +451,66 @@ msgstr "MONEI Transaktions-ID: "
 msgid "MONEI Status Message: "
 msgstr "MONEI Status-Nachricht: "
 
-#: includes/class-wc-monei-ipn.php:227
+#: includes/class-wc-monei-ipn.php:232
 msgid "Payment pending confirmation"
 msgstr "Zahlung wartet auf Bestätigung"
 
-#: includes/class-wc-monei-ipn.php:234
+#: includes/class-wc-monei-ipn.php:239
 msgid "HTTP Notification received - <strong>Payment Failed</strong> "
 msgstr "HTTP-Benachrichtigung empfangen - <strong>Zahlung fehlgeschlagen</strong> "
 
-#: includes/class-wc-monei-ipn.php:241
+#: includes/class-wc-monei-ipn.php:246
 msgid "HTTP Notification received - <strong>Payment Cancelled</strong> "
 msgstr "HTTP-Benachrichtigung empfangen - <strong>Zahlung storniert</strong> "
 
-#: includes/class-wc-monei-ipn.php:242
+#: includes/class-wc-monei-ipn.php:247
 msgid "Cancelled by MONEI: "
 msgstr "Von MONEI storniert: "
 
-#: includes/class-wc-monei-ipn.php:251
+#: includes/class-wc-monei-ipn.php:256
 msgid "HTTP Notification received - <strong>Payment Expired</strong> "
 msgstr "HTTP-Benachrichtigung empfangen - <strong>Zahlung abgelaufen</strong> "
 
-#: includes/class-wc-monei-ipn.php:252
+#: includes/class-wc-monei-ipn.php:257
 msgid "Payment expired: "
 msgstr "Zahlung abgelaufen: "
 
-#: includes/class-wc-monei-ipn.php:265
+#: includes/class-wc-monei-ipn.php:270
 msgid "HTTP Notification received - <strong>Payment Authorized</strong> "
 msgstr "HTTP-Benachrichtigung empfangen - <strong>Zahlung autorisiert</strong> "
 
-#: includes/class-wc-monei-ipn.php:269
-#: includes/class-wc-monei-redirect-hooks.php:297
+#: includes/class-wc-monei-ipn.php:274
+#: includes/class-wc-monei-redirect-hooks.php:303
 msgid "Order On-Hold by MONEI"
 msgstr "Bestellung durch MONEI zurückgestellt"
 
-#: includes/class-wc-monei-ipn.php:278
+#: includes/class-wc-monei-ipn.php:283
 msgid "HTTP Notification received - <strong>Payment Completed</strong> "
 msgstr "HTTP-Benachrichtigung empfangen - <strong>Zahlung abgeschlossen</strong> "
 
-#: includes/class-wc-monei-ipn.php:287
-#: includes/class-wc-monei-redirect-hooks.php:307
+#: includes/class-wc-monei-ipn.php:292
+#: includes/class-wc-monei-redirect-hooks.php:313
 msgid "Order Completed by MONEI"
 msgstr "Bestellung durch MONEI abgeschlossen"
 
-#: includes/class-wc-monei-ipn.php:294
+#: includes/class-wc-monei-ipn.php:299
 msgid "HTTP Notification received - <strong>Payment Refunded</strong> "
 msgstr "HTTP-Benachrichtigung empfangen - <strong>Zahlung erstattet</strong> "
 
-#: includes/class-wc-monei-ipn.php:298
+#: includes/class-wc-monei-ipn.php:303
 msgid "Payment refunded by MONEI"
 msgstr "Zahlung durch MONEI erstattet"
 
-#: includes/class-wc-monei-ipn.php:305
+#: includes/class-wc-monei-ipn.php:310
 msgid "HTTP Notification received - <strong>Payment Partially Refunded</strong> "
 msgstr "HTTP-Benachrichtigung empfangen - <strong>Zahlung teilweise erstattet</strong> "
 
-#: includes/class-wc-monei-ipn.php:307
+#: includes/class-wc-monei-ipn.php:312
 msgid "Refunded amount: "
 msgstr "Erstatteter Betrag: "
 
 #. translators: 1: Order amount, 2: Notification amount
-#: includes/class-wc-monei-ipn.php:334
+#: includes/class-wc-monei-ipn.php:339
 #, php-format
 msgid "Validation error: Order vs. Notification amounts do not match (order: %1$s - received: %2$s)."
 msgstr "Validierungsfehler: Bestellbetrag und Benachrichtigungsbetrag stimmen nicht überein (Bestellung: %1$s - erhalten: %2$s)."
@@ -553,21 +553,21 @@ msgstr "Bestellung storniert: "
 msgid "Unable to add payment method to your account."
 msgstr "Zahlungsmethode konnte nicht zu Ihrem Konto hinzugefügt werden."
 
-#: includes/class-wc-monei-redirect-hooks.php:196
+#: includes/class-wc-monei-redirect-hooks.php:202
 msgid "Error while adding your payment method to MONEI. Payment ID: "
 msgstr "Fehler beim Hinzufügen Ihrer Zahlungsmethode zu MONEI. Zahlungs-ID: "
 
 #. translators: 1: Order amount, 2: Payment amount
-#: includes/class-wc-monei-redirect-hooks.php:271
+#: includes/class-wc-monei-redirect-hooks.php:277
 #, php-format
 msgid "Validation error: Order vs. Payment amounts do not match (order: %1$s - received: %2$s)."
 msgstr "Validierungsfehler: Bestellbetrag und Zahlungsbetrag stimmen nicht überein (Bestellung: %1$s - erhalten: %2$s)."
 
-#: includes/class-wc-monei-redirect-hooks.php:293
+#: includes/class-wc-monei-redirect-hooks.php:299
 msgid "Payment verified via redirect - <strong>Payment Authorized</strong>"
 msgstr "Zahlung per Weiterleitung verifiziert - <strong>Zahlung autorisiert</strong>"
 
-#: includes/class-wc-monei-redirect-hooks.php:300
+#: includes/class-wc-monei-redirect-hooks.php:306
 msgid "Payment verified via redirect - <strong>Payment Completed</strong>"
 msgstr "Zahlung per Weiterleitung verifiziert - <strong>Zahlung abgeschlossen</strong>"
 
@@ -599,36 +599,36 @@ msgstr "%1$s Karte mit Endziffern %2$s"
 msgid "MONEI Refund Approved:"
 msgstr "MONEI Rückerstattung genehmigt:"
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:274
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:282
 msgid "Refund error: "
 msgstr "Rückerstattungsfehler: "
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:289
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:297
 msgid "Save payment information to my account for future purchases."
 msgstr "Zahlungsinformationen für zukünftige Käufe in meinem Konto speichern."
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:325
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:333
 msgid "This payment method is not available."
 msgstr "Diese Zahlungsmethode ist nicht verfügbar."
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:399
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:407
 #: src/Templates/NoticeGatewayNotAvailableApi.php:24
 msgid "MONEI API Key or Account ID is missing."
 msgstr "MONEI API-Schlüssel oder Konto-ID fehlt."
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:399
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:407
 msgid "The checkout does not show this payment method until you add them."
 msgstr "Diese Zahlungsmethode wird an der Kasse erst angezeigt, wenn Sie diese Angaben hinzugefügt haben."
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:474
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:482
 msgid "Product page"
 msgstr "Produktseite"
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:475
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:483
 msgid "Cart page"
 msgstr "Warenkorbseite"
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:476
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:484
 msgid "Checkout page"
 msgstr "Kassenseite"
 
@@ -827,97 +827,101 @@ msgstr "Ein MONEI-Kunde konnte nicht gelöscht werden. Die ID steht im MONEI-Pro
 msgid "We could not put your cart back after the express checkout. Please check your cart before ordering."
 msgstr "Wir konnten Ihren Warenkorb nach dem Express-Checkout nicht wiederherstellen. Bitte überprüfen Sie Ihren Warenkorb, bevor Sie bestellen."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:205
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:749
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:206
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:779
 msgid "No shipping method is available for this address."
 msgstr "Für diese Adresse ist keine Versandmethode verfügbar."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:329
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:569
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:330
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:570
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:580
 msgid "The payment amount did not match your cart, so nothing was charged. Please try again."
 msgstr "Der Zahlungsbetrag stimmte nicht mit Ihrem Warenkorb überein, daher wurde nichts abgebucht. Bitte versuchen Sie es erneut."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:355
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:356
 msgid "That shipping method is not available."
 msgstr "Diese Versandmethode ist nicht verfügbar."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:452
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:453
 msgid "This product could not be added to the cart."
 msgstr "Dieses Produkt konnte nicht in den Warenkorb gelegt werden."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:502
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:1539
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:503
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1569
 msgid "Express checkout is not available."
 msgstr "Der Express-Checkout ist nicht verfügbar."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:508
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:509
 msgid "The wallet did not return a payment token."
 msgstr "Das Wallet hat kein Zahlungs-Token zurückgegeben."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:515
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:1515
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:516
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1545
 msgid "Your express checkout session expired. Please reload the page."
 msgstr "Ihre Express-Checkout-Sitzung ist abgelaufen. Bitte laden Sie die Seite neu."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:519
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:520
 msgid "Your cart is empty."
 msgstr "Ihr Warenkorb ist leer."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:540
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:541
 msgid "The wallet did not return an email address, which is required to place the order."
 msgstr "Das Wallet hat keine E-Mail-Adresse zurückgegeben. Sie ist für die Bestellung erforderlich."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:579
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:587
 msgid "Express checkout payment could not be started."
 msgstr "Die Zahlung per Express-Checkout konnte nicht gestartet werden."
 
 #. translators: %s: express checkout surface, e.g. product page
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:587
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:595
 #, php-format
 msgid "Order placed through MONEI express checkout (%s)."
 msgstr "Bestellung über den MONEI Express-Checkout aufgegeben (%s)."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:635
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:643
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:665
 msgid "Your order could not be created."
 msgstr "Ihre Bestellung konnte nicht erstellt werden."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:699
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:729
 msgid "Express checkout cannot take subscription payments with this payment method."
 msgstr "Abonnementzahlungen sind mit dieser Zahlungsmethode im Express-Checkout nicht möglich."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:703
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:581
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:655
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:733
 msgid "This product needs the regular checkout. Please continue there."
 msgstr "Dieses Produkt kann nur über die normale Kasse gekauft werden. Bitte fahren Sie dort fort."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:841
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:871
 msgid "Express checkout could not complete your order."
 msgstr "Ihre Bestellung konnte per Express-Checkout nicht abgeschlossen werden."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:928
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:958
 msgid "This product is not available."
 msgstr "Dieses Produkt ist nicht verfügbar."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:938
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:968
 msgid "This product cannot be bought with express checkout."
 msgstr "Dieses Produkt kann nicht per Express-Checkout gekauft werden."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:968
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:998
 msgid "Please choose product options before paying."
 msgstr "Bitte wählen Sie die Produktoptionen aus, bevor Sie bezahlen."
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:1056
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1086
 msgid "Subtotal"
 msgstr "Zwischensumme"
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:1065
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1095
 msgid "Discount"
 msgstr "Rabatt"
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:1079
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1109
 msgid "Shipping"
 msgstr "Versand"
 
-#: src/Services/express/ExpressCheckoutAjaxHandler.php:1088
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1118
 msgid "Tax"
 msgstr "Steuern"
 
@@ -1334,12 +1338,14 @@ msgstr "MONEI wurde verbunden."
 msgid "%s: connected."
 msgstr "%s: verbunden."
 
+#. translators: Test or Live.
 #: src/Settings/ConnectHandler.php:148
 #: src/Settings/MoneiSettings.php:47
 #: src/Settings/MoneiSettings.php:345
 msgid "Live"
 msgstr "Live"
 
+#. translators: Test or Live.
 #: src/Settings/ConnectHandler.php:148
 #: src/Settings/MoneiSettings.php:46
 #: src/Settings/MoneiSettings.php:345
@@ -1744,3 +1750,9 @@ msgstr "MONEI Express-Checkout"
 #: assets/js/monei-block-express-checkout.js:514
 msgid "MONEI PayPal Express Checkout"
 msgstr "MONEI PayPal Express-Checkout"
+
+#. translators: %s: MONEI payment status.
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:276
+#, php-format
+msgid "MONEI answered the refund with the status %s. Check the payment in the MONEI Dashboard before you try again."
+msgstr "MONEI hat auf die Rückerstattung mit dem Status %s geantwortet. Prüfen Sie die Zahlung im MONEI Dashboard, bevor Sie es erneut versuchen."
