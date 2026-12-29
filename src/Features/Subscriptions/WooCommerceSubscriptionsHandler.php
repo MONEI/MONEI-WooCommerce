@@ -195,11 +195,13 @@ class WooCommerceSubscriptionsHandler implements SubscriptionHandlerInterface {
 	}
 
 	public function update_subscription_meta_data( $subscriptions, $payment ): void {
+		// The renewals need the sequence ID, also when the payment has no card.
+		$card = $payment->getPaymentMethod()?->getCard();
 		/** Iterate all subscriptions contained in the order, and add sequence id and cc data individually. */
 		foreach ( $subscriptions as $subscription_id => $subscription ) {
 			$subscription->update_meta_data( '_monei_sequence_id', $payment->getSequenceId() );
-			$subscription->update_meta_data( '_monei_payment_method_brand', $payment->getPaymentMethod()->getCard()->getBrand() );
-			$subscription->update_meta_data( '_monei_payment_method_4_last_digits', $payment->getPaymentMethod()->getCard()->getLast4() );
+			$subscription->update_meta_data( '_monei_payment_method_brand', (string) $card?->getBrand() );
+			$subscription->update_meta_data( '_monei_payment_method_4_last_digits', (string) $card?->getLast4() );
 			$subscription->save_meta_data();
 		}
 	}

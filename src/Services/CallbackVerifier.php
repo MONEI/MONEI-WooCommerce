@@ -4,7 +4,6 @@ namespace Monei\Services;
 
 use Monei\ApiException;
 use Monei\Configuration;
-use Monei\Model\PaymentStatus;
 use Monei\MoneiClient;
 use Monei\ObjectSerializer;
 use Throwable;
@@ -70,11 +69,11 @@ class CallbackVerifier {
 	}
 
 	/**
-	 * MONEI can add a status. An order must not store one that the plugin does not know: no status of FORWARD follows it,
+	 * MONEI can add a status. An order must not store one that is not in these lists: no move forward from it is known,
 	 * so a later success would be refused.
 	 */
 	public static function is_known_status( string $status ): bool {
-		return in_array( $status, PaymentStatus::getAllowableEnumValues(), true );
+		return '' !== $status && ( isset( self::FORWARD[ $status ] ) || in_array( $status, self::RECORDED_SUCCESS, true ) );
 	}
 
 	public function any_mode_connected(): bool {

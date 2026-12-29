@@ -4,6 +4,8 @@
  * An unknown status leaves the order and its stock as they are, in the callback, the buyer's return, a capture and a
  * refund, and a later success still counts. A paid payment pays the order, whatever the buyer paid with.
  *
+ * A subscription keeps the sequence ID of its first payment, which each renewal needs, also without a card.
+ *
  * The answers go through the SDK: only its network client is replaced.
  *
  * Run: pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/$(basename "$PWD") wp eval-file tests/wp-cli/unknown-values.php
@@ -11,6 +13,9 @@
 
 use Monei\Api\PaymentsApi;
 use Monei\Configuration;
+use Monei\Core\ContainerProvider;
+use Monei\Features\Subscriptions\WooCommerceSubscriptionsHandler;
+use Monei\Features\Subscriptions\YithSubscriptionPluginHandler;
 use Monei\Internal\GuzzleHttp\Client;
 use Monei\Internal\GuzzleHttp\Handler\MockHandler;
 use Monei\Internal\GuzzleHttp\Psr7\Response;
@@ -20,6 +25,11 @@ use Monei\Services\payment\MoneiPaymentServices;
 use Monei\Services\sdk\MoneiSdkClientFactory;
 
 add_filter( 'pre_wp_mail', '__return_true' );
+if ( ! function_exists( 'ywsbs_get_subscription' ) ) {
+	function ywsbs_get_subscription( $subscription ) {
+		return $subscription;
+	}
+}
 if ( ! class_exists( 'WC_Monei_Redirect_Hooks' ) ) {
 	require_once dirname( __DIR__, 2 ) . '/includes/class-wc-monei-redirect-hooks.php';
 }
@@ -110,6 +120,7 @@ try {
 	$same( 'callback', array( 'pending', 'PENDING', 5 ), $state( $new ) );
 	$network->reset();
 
+	$new = $order( 'pending', 'PENDING' );
 	$answer( $body( $new, 'NEW_STATUS' ) );
 	$return->invoke( $redirect, $new->get_id(), $services->get_payment( 'payment' ) );
 	$same( 'return', array( 'pending', 'PENDING', 5 ), $state( $new ) );
@@ -159,6 +170,23 @@ try {
 			$same( "$path with an unknown $name", array( 'processing', 'SUCCEEDED' ), array_slice( $state( $new ), 0, 2 ) );
 			$same( "$path with an unknown $name, shown in the order", true, '' !== (string) wc_get_order( $new->get_id() )->get_meta( '_monei_payment_method_display', true ) );
 		}
+	}
+
+	foreach ( array( WooCommerceSubscriptionsHandler::class, YithSubscriptionPluginHandler::class ) as $handler ) {
+		$subscription = new class() {
+			/** @var array<string, mixed> */
+			public array $meta = array();
+			public function update_meta_data( string $key, $value ): void {
+				$this->meta[ $key ] = $value;
+			}
+			public function update_subscription_meta( array $meta ): void {
+				$this->meta = $meta;
+			}
+			public function save_meta_data(): void {}
+		};
+		$answer( array( 'sequenceId' => 'sequence' ) + $body( $new, 'SUCCEEDED', array( 'method' => 'newMethod' ) ) );
+		ContainerProvider::getContainer()->get( $handler )->update_subscription_meta_data( array( $subscription ), $services->get_payment( 'payment' ) );
+		$same( "$handler sequence", 'sequence', $subscription->meta['_monei_sequence_id'] ?? null );
 	}
 } finally {
 	foreach ( $orders as $made ) {

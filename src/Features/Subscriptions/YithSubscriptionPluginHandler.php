@@ -85,6 +85,8 @@ class YithSubscriptionPluginHandler implements SubscriptionHandlerInterface {
 	}
 
 	public function update_subscription_meta_data( $subscriptions, $payment ): void {
+		// The renewals need the sequence ID, also when the payment has no card.
+		$card = $payment->getPaymentMethod()?->getCard();
 		/**
 		 * Iterate all subscriptions contained in the order, and add sequence id and cc data individually.
 		 */
@@ -97,8 +99,8 @@ class YithSubscriptionPluginHandler implements SubscriptionHandlerInterface {
 			// @phpstan-ignore-next-line
 			$meta = array(
 				'_monei_sequence_id'                  => $payment->getSequenceId(),
-				'_monei_payment_method_brand'         => $payment->getPaymentMethod()->getCard()->getBrand(),
-				'_monei_payment_method_4_last_digits' => $payment->getPaymentMethod()->getCard()->getLast4(),
+				'_monei_payment_method_brand'         => (string) $card?->getBrand(),
+				'_monei_payment_method_4_last_digits' => (string) $card?->getLast4(),
 			);
 			$subscription->update_subscription_meta( $meta );
 		}
