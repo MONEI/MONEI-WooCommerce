@@ -72,9 +72,9 @@ class AgentFeed {
 	}
 
 	public function product_rows( array $products ): Generator {
-		$seller   = get_bloginfo( 'name' );
-		$terms_id = wc_get_page_id( 'terms' );
-		$urls     = array_filter(
+		$seller    = get_bloginfo( 'name' );
+		$terms_id  = wc_get_page_id( 'terms' );
+		$urls      = array_filter(
 			array(
 				'seller_url'            => home_url( '/' ),
 				'seller_privacy_policy' => get_privacy_policy_url(),
