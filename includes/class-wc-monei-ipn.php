@@ -2,6 +2,7 @@
 
 use Monei\Core\ContainerProvider;
 use Monei\ApiException;
+use Monei\Features\Subscriptions\RenewalPayment;
 use Monei\Services\agent\AgentAttempts;
 use Monei\Services\agent\AgentOrder;
 use Monei\Services\agent\AgentRoutes;
@@ -176,7 +177,7 @@ class WC_Monei_IPN {
 		}
 
 		$failed = in_array( $status, array( 'FAILED', 'CANCELED' ), true );
-		if ( $failed && $order->is_paid() ) {
+		if ( $failed && ( $order->is_paid() || $order->get_meta( RenewalPayment::REFUSED_META, true ) === $monei_id ) ) {
 			return;
 		}
 

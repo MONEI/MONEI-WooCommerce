@@ -204,7 +204,7 @@ src/
 │   ├── PaymentMethodsService.php # Payment methods API integration
 │   └── payment/                  # Payment processing services
 ├── Features/
-│   └── Subscriptions/            # WooCommerce/YITH subscriptions support
+│   └── Subscriptions/            # WooCommerce/YITH subscriptions support; RenewalPayment charges a renewal order
 ├── Settings/                      # MONEI settings page, connect flow, payment method notices
 └── Templates/                     # Template rendering service
 ```
@@ -374,7 +374,7 @@ Block checkout payment methods must implement:
 
 Run the PHP unit tests with `composer test`. They do not need WordPress.
 
-`tests/wp-cli/` holds the checks that need a real WordPress: the attempt table, the redirect, the gateway switch, the stored payment methods, the YITH renewal, the express order of a subscription, the unknown values of MONEI and the feed URLs. Run them in the wp-env tests environment only, never `cli`: the dev environment serves the tunnel shop, and the checks drop tables, change the MONEI settings, seed options and write a rewrite `.htaccess` when the tests WordPress has none. Activate WooCommerce and the plugin first: `pnpm exec wp-env run tests-cli wp plugin activate woocommerce "$(basename "$PWD")"`. Then run a PHP check with `pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/<check>.php`, and the feed check with `tests/wp-cli/agent-feed.sh http://localhost:8889`. The `wp-cli` job of `.github/workflows/tests.yml` runs them all.
+`tests/wp-cli/` holds the checks that need a real WordPress: the attempt table, the redirect, the gateway switch, the stored payment methods, the YITH renewal, the result of a renewal, the express order of a subscription, the unknown values of MONEI and the feed URLs. Run them in the wp-env tests environment only, never `cli`: the dev environment serves the tunnel shop, and the checks drop tables, change the MONEI settings, seed options and write a rewrite `.htaccess` when the tests WordPress has none. Activate WooCommerce and the plugin first: `pnpm exec wp-env run tests-cli wp plugin activate woocommerce "$(basename "$PWD")"`. Then run a PHP check with `pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/<check>.php`, and the feed check with `tests/wp-cli/agent-feed.sh http://localhost:8889`. The `wp-cli` job of `.github/workflows/tests.yml` runs them all.
 
 WooCommerce Blocks checkout requires testing in WordPress with WooCommerce Blocks plugin activated. Classic checkout works with standard WooCommerce.
 

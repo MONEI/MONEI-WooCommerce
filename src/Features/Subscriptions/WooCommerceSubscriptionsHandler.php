@@ -5,8 +5,6 @@ namespace Monei\Features\Subscriptions;
 use Monei\Services\payment\MoneiPaymentServices;
 use Monei\Services\sdk\MoneiSdkClientFactory;
 use Monei\Services\ApiKeyService;
-use Exception;
-use WC_Monei_Logger;
 use WC_Order;
 use WC_Subscriptions_Product;
 
@@ -149,49 +147,7 @@ class WooCommerceSubscriptionsHandler implements SubscriptionHandlerInterface {
 	 */
 	public function scheduled_subscription_payment( $amount_to_charge, $renewal_order ): void {
 		$sequence_id = $this->get_sequence_id_from_renewal_order( $renewal_order );
-		$description = get_bloginfo( 'name' ) . ' - #' . (string) $renewal_order->get_id() . ' - Subscription Renewal';
-
-		$payload = array(
-			'orderId'     => (string) $renewal_order->get_id(),
-			'amount'      => monei_price_format( $amount_to_charge ),
-			'description' => $description,
-		);
-
-		try {
-			$payment = $this->moneiPaymentServices->recurring_payment( $sequence_id, $payload );
-
-			if ( 'SUCCEEDED' === $payment->getStatus() ) {
-				// The callback fetch path moves an order only forward from this stored status.
-				$renewal_order->update_meta_data( '_payment_order_number_monei', $payment->getId() );
-				$renewal_order->update_meta_data( '_payment_order_status_monei', $payment->getStatus() );
-				$renewal_order->payment_complete( $payment->getId() );
-
-				$order_note  = __( 'Success Renewal scheduled_subscription_payment.', 'monei' ) . '<br>';
-				$order_note .= __( 'MONEI Transaction id: ', 'monei' ) . $payment->getId() . '. <br><br>';
-				$order_note .= __( 'MONEI Status Message: ', 'monei' ) . $payment->getStatusMessage();
-				$renewal_order->add_order_note( $order_note );
-
-				do_action( 'wc_gateway_monei_scheduled_subscription_payment_success', $renewal_order, $amount_to_charge );
-			} else {
-				$order_note  = __( 'Error Renewal scheduled_subscription_payment. Reason: ', 'monei' ) . '<br>';
-				$order_note .= __( 'MONEI Transaction id: ', 'monei' ) . $payment->getId() . '. <br><br>';
-				$order_note .= __( 'MONEI Status Message: ', 'monei' ) . $payment->getStatusMessage();
-				$renewal_order->update_status( 'failed' );
-				$renewal_order->add_order_note( $order_note );
-
-				do_action( 'wc_gateway_monei_scheduled_subscription_payment_not_succeeded', $renewal_order, $amount_to_charge );
-			}
-			$renewal_order->save();
-		} catch ( Exception $e ) {
-			do_action( 'wc_gateway_monei_scheduled_subscription_payment_error', $e, $renewal_order, $amount_to_charge );
-			WC_Monei_Logger::logError( $e );
-			$renewal_order->update_status( 'failed' );
-			$renewal_order->add_order_note( __( 'Error Renewal scheduled_subscription_payment. Reason: ', 'monei' ) . $e->getMessage() );
-			$renewal_order->save();
-			if ( isset( $_REQUEST['process_early_renewal'] ) && ! wp_doing_cron() ) {  // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				wc_add_notice( $e->getMessage(), 'error' );
-			}
-		}
+		( new RenewalPayment( $this->moneiPaymentServices ) )->charge( $sequence_id, $amount_to_charge, $renewal_order );
 	}
 
 	public function update_subscription_meta_data( $subscriptions, $payment ): void {
