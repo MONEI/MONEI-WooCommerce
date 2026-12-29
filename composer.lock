@@ -8,16 +8,16 @@
     "packages": [
         {
             "name": "monei/monei-php-sdk",
-            "version": "2.21.1",
+            "version": "2.21.3",
             "source": {
                 "type": "git",
                 "url": "https://github.com/MONEI/monei-php-sdk.git",
-                "reference": "071ef211ce3fa455b81a7bb34e6069f07d8ddffa"
+                "reference": "f1470855bd99ceb1a957549b2b788a27295d2b4a"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/MONEI/monei-php-sdk/zipball/071ef211ce3fa455b81a7bb34e6069f07d8ddffa",
-                "reference": "071ef211ce3fa455b81a7bb34e6069f07d8ddffa",
+                "url": "https://api.github.com/repos/MONEI/monei-php-sdk/zipball/f1470855bd99ceb1a957549b2b788a27295d2b4a",
+                "reference": "f1470855bd99ceb1a957549b2b788a27295d2b4a",
                 "shasum": ""
             },
             "require": {
@@ -76,10 +76,10 @@
             ],
             "support": {
                 "issues": "https://github.com/MONEI/monei-php-sdk/issues",
-                "source": "https://github.com/MONEI/monei-php-sdk/tree/2.21.1"
+                "source": "https://github.com/MONEI/monei-php-sdk/tree/2.21.3"
             },
-            "time": "2026-12-23T07:20:29+00:00",
-            "published-time": "2026-12-23T07:21:43+00:00"
+            "time": "2026-12-28T19:30:06+00:00",
+            "published-time": "2026-12-28T19:30:19+00:00"
         }
     ],
     "packages-dev": [
