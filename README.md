@@ -4,7 +4,7 @@ Tags: woocommerce, credit card, payment gateway, payments, ecommerce
 Contributors: monei, furi3r
 Requires at least: 5.3
 Tested up to: 7.2
-Stable tag: 7.8.2
+Stable tag: 7.8.3
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
@@ -117,6 +117,11 @@ Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends wit
 
 ## Changelog
 
+### v7.8.3 - 2026-12-29
+
+-   fix: show the real result of a subscription renewal in its order ([a87e684](https://github.com/MONEI/MONEI-WooCommerce/commit/a87e684)), closes [#175](https://github.com/MONEI/MONEI-WooCommerce/issues/175)
+-   fix: do not reopen a paid order after the merchant cancelled or refunded it ([a87e684](https://github.com/MONEI/MONEI-WooCommerce/commit/a87e684)), closes [#175](https://github.com/MONEI/MONEI-WooCommerce/issues/175)
+
 ### v7.8.2 - 2026-12-29
 
 -   fix: express checkout with Apple Pay and Google Pay for YITH subscriptions (#170) ([19fde7c](https://github.com/MONEI/MONEI-WooCommerce/commit/19fde7c)), closes [#170](https://github.com/MONEI/MONEI-WooCommerce/issues/170)
@@ -209,7 +214,3 @@ Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends wit
 -   feat(agent): contract v1.2 create_failed, order_cancelled, method_unavailable and closed attempts ([f008011](https://github.com/MONEI/MONEI-WooCommerce/commit/f008011))
 -   feat(agent): pay an earlier attempt's success when its lines match; replay orderPaid ([7d56528](https://github.com/MONEI/MONEI-WooCommerce/commit/7d56528))
 -   feat(agent): serve the feed gzipped at monei-agent-feed.jsonl.gz ([83c2fc4](https://github.com/MONEI/MONEI-WooCommerce/commit/83c2fc4))
-
-### v7.6.0 - 2026-12-16
-
--   feat: add MONEI agent checkout for WooCommerce (#147) ([755f548](https://github.com/MONEI/MONEI-WooCommerce/commit/755f548)), closes [#147](https://github.com/MONEI/MONEI-WooCommerce/issues/147)
