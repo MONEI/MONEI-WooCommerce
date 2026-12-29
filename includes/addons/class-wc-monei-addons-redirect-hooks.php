@@ -1,8 +1,7 @@
 <?php
 
+use Monei\Core\ContainerProvider;
 use Monei\Features\Subscriptions\SubscriptionService;
-use Monei\Features\Subscriptions\WooCommerceSubscriptionsHandler;
-use Monei\Features\Subscriptions\YithSubscriptionPluginHandler;
 use Monei\Services\ApiKeyService;
 use Monei\Services\payment\MoneiPaymentServices;
 use Monei\Services\payment\RedirectPaymentGuard;
@@ -21,7 +20,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 class WC_Monei_Addons_Redirect_Hooks {
 
 	private MoneiPaymentServices $moneiPaymentServices;
-	private SubscriptionService $subscriptionService;
 
 	/**
 	 * Hooks on redirects.
@@ -32,10 +30,7 @@ class WC_Monei_Addons_Redirect_Hooks {
 		//TODO use the container
 		$apiKeyService              = new ApiKeyService();
 		$sdkClient                  = new MoneiSdkClientFactory( $apiKeyService );
-		$wooHandler                 = new WooCommerceSubscriptionsHandler( $sdkClient );
-		$yithHandler                = new YithSubscriptionPluginHandler( $sdkClient );
 		$this->moneiPaymentServices = new MoneiPaymentServices( $sdkClient );
-		$this->subscriptionService  = new SubscriptionService( $wooHandler, $yithHandler );
 	}
 
 	/**
@@ -65,7 +60,7 @@ class WC_Monei_Addons_Redirect_Hooks {
 
 		$payment_order_id = $order_id;
 		$order_id         = $verification_order_id[0];
-		$handler          = $this->subscriptionService->getHandler();
+		$handler          = ContainerProvider::getContainer()->get( SubscriptionService::class )->getHandler();
 		if ( ! $handler || ! $handler->is_subscription_order( $order_id ) ) {
 			return;
 		}
@@ -112,7 +107,7 @@ class WC_Monei_Addons_Redirect_Hooks {
 		/**
 		 * Bail when not subscription.
 		 */
-		$handler = $this->subscriptionService->getHandler();
+		$handler = ContainerProvider::getContainer()->get( SubscriptionService::class )->getHandler();
 		if ( ! $handler || ! $handler->is_subscription_order( $order_id ) ) {
 			return;
 		}
