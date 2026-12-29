@@ -2,10 +2,10 @@
 /**
  * The order of a subscription renewal shows what happened to the money, also when MONEI answers late or not at all.
  *
- * An authorized or unfinished renewal waits on hold. A refused one, or one without an answer, is failed, and a success
- * that the callback brings later still pays it. A callback that is faster than the answer wins, and the callback of a
- * refusal that the order already shows is not a second failure: WooCommerce Subscriptions counts each failure and
- * plans a retry for it.
+ * An authorized renewal waits on hold. A refused one, or one without a clear result, is failed during the renewal itself,
+ * because WooCommerce Subscriptions plans a retry only then. An early renewal without a clear result waits on hold: that
+ * plugin deletes a failed one, and the buyer pays again. A success that the callback brings later pays each of them. A
+ * callback of a refusal never counts as a second failure.
  *
  * The answers go through the SDK: only its network client is replaced. A callback before the answer runs in its own
  * process, as in a shop.
@@ -19,6 +19,7 @@ use Monei\Features\Subscriptions\WooCommerceSubscriptionsHandler;
 use Monei\Internal\GuzzleHttp\Client;
 use Monei\Internal\GuzzleHttp\Exception\ConnectException;
 use Monei\Internal\GuzzleHttp\Handler\MockHandler;
+use Monei\Internal\GuzzleHttp\HandlerStack;
 use Monei\Internal\GuzzleHttp\Psr7\Response;
 use Monei\MoneiClient;
 use Monei\Services\ApiKeyService;
@@ -29,7 +30,7 @@ add_filter( 'pre_wp_mail', '__return_true' );
 
 $network          = new MockHandler();
 $client           = new MoneiClient( 'pk_test_renewal_result', new Configuration() );
-$client->payments = new PaymentsApi( new Client( array( 'handler' => $network ) ), new Configuration() );
+$client->payments = new PaymentsApi( new Client( array( 'handler' => HandlerStack::create( $network ) ) ), new Configuration() );
 $factory          = new MoneiSdkClientFactory( new ApiKeyService() );
 $set              = function ( $instance, string $class_name, string $name, $value ) {
 	$property = new ReflectionProperty( $class_name, $name );
@@ -38,6 +39,8 @@ $set              = function ( $instance, string $class_name, string $name, $val
 	return $instance;
 };
 $set( $factory, MoneiSdkClientFactory::class, 'client', $client );
+$bad_key = $set( new ApiKeyService(), ApiKeyService::class, 'api_key_mode', 'test' );
+$set( $bad_key, ApiKeyService::class, 'test_api_key', "pk_test_bad\nkey" );
 $services = new MoneiPaymentServices( $factory );
 $handler  = new WooCommerceSubscriptionsHandler( $factory );
 $pre_auth = $set( new WC_Monei_Pre_Auth(), WC_Monei_Pre_Auth::class, 'moneiPaymentServices', $services );
@@ -58,6 +61,12 @@ $order  = function () use ( &$orders ): WC_Order {
 	$order->update_meta_data( '_monei_sequence_id', 'sequence' );
 	$order->save();
 	return $order;
+};
+$early  = function () use ( $order ): WC_Order {
+	$early = $order();
+	$early->update_meta_data( '_subscription_renewal_early', 1 );
+	$early->save();
+	return $early;
 };
 $body   = function ( WC_Order $order, string $status, string $id = 'renewal' ): array {
 	return array(
@@ -101,8 +110,8 @@ $fast_callback = function ( array $payment ): void {
 	);
 	WP_CLI::launch_self( 'eval', array( $code ), array(), true, true );
 };
-$fails = array();
-$same  = function ( string $name, $expected, $actual ) use ( &$fails ): void {
+$fails         = array();
+$same          = function ( string $name, $expected, $actual ) use ( &$fails ): void {
 	if ( $expected !== $actual ) {
 		$fails[] = $name . ': ' . wp_json_encode( $actual ) . ', expected ' . wp_json_encode( $expected );
 	}
@@ -117,6 +126,16 @@ try {
 	$same( 'stored status', 'SUCCEEDED', wc_get_order( $paid->get_id() )->get_meta( '_payment_order_status_monei', true ) );
 	$same( 'callback address', WC()->api_request_url( 'monei_ipn' ), $sent['callbackUrl'] ?? null );
 
+	$processing = fn() => 'processing';
+	$complete   = fn() => array( 'orderdo' => 'completed' );
+	add_filter( 'woocommerce_payment_complete_order_status', $processing );
+	add_filter( 'pre_option_woocommerce_monei_settings', $complete );
+	$paid = $order();
+	$renew( $paid, $answer( $body( $paid, 'SUCCEEDED' ) ) );
+	remove_filter( 'woocommerce_payment_complete_order_status', $processing );
+	remove_filter( 'pre_option_woocommerce_monei_settings', $complete );
+	$same( 'paid, with the setting that completes paid orders', 'completed', $status( $paid ) );
+
 	$authorized = $order();
 	$renew( $authorized, $answer( $body( $authorized, 'AUTHORIZED' ) ) );
 	$same( 'authorized', 'on-hold', $status( $authorized ) );
@@ -124,10 +143,19 @@ try {
 	$pre_auth->capture_payment_when_pre_auth( $authorized->get_id() );
 	$same( 'captured payment', '/v1/payments/renewal/capture', $network->getLastRequest()->getUri()->getPath() );
 
+	$voided = $order();
+	$renew( $voided, $answer( $body( $voided, 'AUTHORIZED' ) ) );
+	$callback( $body( $voided, 'CANCELED' ) );
+	$same( 'authorized, then cancelled at MONEI', 'cancelled', $status( $voided ) );
+
 	foreach ( array( 'PENDING', 'NEW_STATUS' ) as $unfinished ) {
 		$waiting = $order();
 		$renew( $waiting, $answer( $body( $waiting, $unfinished ) ) );
-		$same( $unfinished, 'on-hold', $status( $waiting ) );
+		$same( $unfinished, 'failed', $status( $waiting ) );
+		// WooCommerce Subscriptions sets the order back to pending until the retry.
+		$waiting->update_status( 'pending' );
+		$callback( $body( $waiting, 'FAILED' ) );
+		$same( "$unfinished, then refused", 'pending', $status( $waiting ) );
 		$callback( $body( $waiting, 'SUCCEEDED' ) );
 		$same( "$unfinished, then paid", 'completed', $status( $waiting ) );
 	}
@@ -135,20 +163,58 @@ try {
 	$refused = $order();
 	$renew( $refused, $answer( $body( $refused, 'FAILED' ) ) );
 	$same( 'refused', 'failed', $status( $refused ) );
-	// WooCommerce Subscriptions sets the order back to pending until the retry.
 	$refused->update_status( 'pending' );
+	$callback( $body( $refused, 'FAILED', 'by hand' ) );
+	$same( 'callback of another refusal', 'failed', $status( $refused ) );
+	wc_get_order( $refused->get_id() )->update_status( 'pending' );
 	$callback( $body( $refused, 'FAILED' ) );
 	$same( 'callback of the same refusal', 'pending', $status( $refused ) );
-	$callback( $body( $refused, 'FAILED', 'retry' ) );
-	$same( 'callback of another refusal', 'failed', $status( $refused ) );
 
 	$unanswered = $order();
 	$renew( $unanswered, $lost );
 	$same( 'lost answer', 'failed', $status( $unanswered ) );
+	$unanswered->update_status( 'pending' );
+	$callback( $body( $unanswered, 'FAILED' ) );
+	$same( 'lost answer, then refused', 'pending', $status( $unanswered ) );
+	$callback( $body( $unanswered, 'FAILED', 'retry' ) );
+	$same( 'lost answer, then two refusals', 'failed', $status( $unanswered ) );
 	$callback( $body( $unanswered, 'SUCCEEDED' ) );
 	$same( 'lost answer, then paid', 'completed', $status( $unanswered ) );
 
-	$faster = $order();
+	$unfinished_early = array(
+		'lost answer'  => fn( WC_Order $order ) => $lost,
+		'server error' => fn( WC_Order $order ) => new Response( 503, array(), '{}' ),
+		'PENDING'      => fn( WC_Order $order ) => $answer( $body( $order, 'PENDING' ) ),
+	);
+	foreach ( $unfinished_early as $name => $result ) {
+		$renewed = $early();
+		$renew( $renewed, $result( $renewed ) );
+		$same( "early, $name", 'on-hold', $status( $renewed ) );
+		$callback( $body( $renewed, 'FAILED' ) );
+		$same( "early, $name, then refused", 'failed', $status( $renewed ) );
+	}
+	$renewed = $early();
+	$renew( $renewed, new Response( 400, array(), '{}' ) );
+	$same( 'early, request refused', 'failed', $status( $renewed ) );
+	$renewed = $early();
+	( new WooCommerceSubscriptionsHandler( new MoneiSdkClientFactory( $bad_key ) ) )->scheduled_subscription_payment( 10, $renewed );
+	$same( 'early, nothing sent', 'failed', $status( $renewed ) );
+
+	// The status that a listener sees, in the order that the action gives it.
+	$heard  = array();
+	$listen = function ( string $action ) use ( &$heard ): void {
+		add_action(
+			"wc_gateway_monei_scheduled_subscription_payment_$action",
+			function ( ...$args ) use ( &$heard, $action ): void {
+				$heard[] = $action . ' ' . ( $args[0] instanceof WC_Order ? $args[0] : $args[1] )->get_status();
+			},
+			10,
+			3
+		);
+	};
+	array_map( $listen, array( 'success', 'not_succeeded', 'error' ) );
+
+	$faster = $early();
 	$renew(
 		$faster,
 		function ( $request ) use ( $faster, $body, $fast_callback, $lost ) {
@@ -156,7 +222,10 @@ try {
 			$lost( $request );
 		}
 	);
+	// WooCommerce Subscriptions reads the order this way after the renewal, and deletes it when it still needs payment.
+	$same( 'paid by the callback, in the same request', 'completed', wc_get_order( $faster->get_id() )->get_status() );
 	$same( 'paid by the callback, then a lost answer', 'completed', $status( $faster ) );
+	$same( 'paid by the callback, for listeners', array( 'success completed' ), $heard );
 
 	$faster = $order();
 	$renew(
@@ -167,6 +236,38 @@ try {
 		}
 	);
 	$same( 'paid by the callback, then an old answer', 'completed', $status( $faster ) );
+
+	$faster = $order();
+	$renew(
+		$faster,
+		function ( $request ) use ( $faster, $body, $fast_callback, $lost ) {
+			$fast_callback( $body( $faster, 'AUTHORIZED' ) );
+			$lost( $request );
+		}
+	);
+	$same( 'authorized by the callback, then a lost answer', 'on-hold', $status( $faster ) );
+	$callback( $body( $faster, 'CANCELED' ) );
+	$same( 'authorized by the callback, then cancelled at MONEI', 'cancelled', $status( $faster ) );
+
+	// The renewal sets the order to failed, not the callback: only then does WooCommerce Subscriptions plan a retry.
+	$faster = $early();
+	$before = null;
+	$renew(
+		$faster,
+		function ( $request ) use ( $faster, $body, $fast_callback, $lost, $status, &$before ) {
+			$fast_callback( $body( $faster, 'FAILED' ) );
+			$before = $status( $faster );
+			$lost( $request );
+		}
+	);
+	$same( 'refused by the callback, before the answer', 'pending', $before );
+	$same( 'refused by the callback, then a lost answer', 'failed', $status( $faster ) );
+
+	$cancelled = $order();
+	$renew( $cancelled, $answer( $body( $cancelled, 'SUCCEEDED' ) ) );
+	wc_get_order( $cancelled->get_id() )->update_status( 'cancelled' );
+	$callback( $body( $cancelled, 'SUCCEEDED' ) );
+	$same( 'cancelled, then the same success again', 'cancelled', $status( $cancelled ) );
 } finally {
 	foreach ( $orders as $made ) {
 		$made->delete( true );
