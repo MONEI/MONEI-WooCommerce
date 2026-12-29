@@ -131,6 +131,9 @@ jobs:
             - name: The shop asks MONEI for the payment methods only when it must
               run: pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/payment-methods-cache.php
 
+            - name: One YITH renewal makes one charge attempt
+              run: pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/yith-renewal.php
+
             - name: Feed URLs answer the gzip file
               run: tests/wp-cli/agent-feed.sh http://localhost:8889
 
