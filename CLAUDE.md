@@ -197,12 +197,15 @@ src/
 │       ├── MoneiCCBlocksSupport.php
 │       ├── MoneiBizumBlocksSupport.php
 │       └── MoneiPaypalBlocksSupport.php
+├── Repositories/
+│   └── PaymentMethodsRepository.php # Calls MONEI for the payment methods and stores the answer
 ├── Services/
 │   ├── ApiKeyService.php         # API key management
 │   ├── PaymentMethodsService.php # Payment methods API integration
 │   └── payment/                  # Payment processing services
 ├── Features/
 │   └── Subscriptions/            # WooCommerce/YITH subscriptions support
+├── Settings/                      # MONEI settings page, connect flow, payment method notices
 └── Templates/                     # Template rendering service
 ```
 
@@ -238,6 +241,7 @@ Each payment method has:
 5. Block JS in `assets/js/monei-block-checkout-*.js`
 6. Container entries for the gateway and the blocks support class in `src/Core/container-definitions.php`
 7. A `$container->get(...)` line in `add_gateways()` in `class-woocommerce-gateway-monei.php`
+8. An entry in `PaymentMethodsService::GATEWAY_METHODS` (gateway ID => MONEI payment method), and a display name in `PaymentMethodFormatter::PAYMENT_METHODS`. Without the entry in the map, the checkout never shows the gateway
 
 **JSON Style Configuration Pattern**:
 
@@ -328,7 +332,7 @@ $service = $container->get( ServiceClass::class );
 
 Block checkout payment methods must implement:
 
--   `is_active()` - Check if payment method is available
+-   `is_active()` - Check if the payment method is enabled in the settings. WooCommerce calls it on every page, so it must not read the payment methods from MONEI
 -   `get_payment_method_script_handles()` - Register JS assets
 -   `get_payment_method_data()` - Pass data to React component
 
@@ -337,6 +341,15 @@ Block checkout payment methods must implement:
 -   PHP SDK: `monei/monei-php-sdk` (Composer)
 -   JS SDK: Loaded via `https://js.monei.com/v3/monei.js`
 -   Components: CardInput, Bizum, PayPal, PaymentRequest (Apple/Google Pay)
+-   Build each MONEI client that calls the API through `MoneiSdkClientFactory`. It checks the API key format. Code that catches an exception of a MONEI call for the payment methods logs only its class and code.
+
+### Stored Payment Methods
+
+-   `PaymentMethodsRepository` stores one entry for each API key, in the option `monei_payment_methods_<SHA-256 of the key>`.
+-   Never read the list in a gateway constructor: pages without a checkout also build the gateways, and a read can call MONEI.
+-   `getPaymentMethods()` is for the checkout: it gives the stored list, and calls MONEI only when a call is due. An admin page that says whether a method is on uses `refresh()`. A settings save or a gateway switch uses `refreshAfterSave()`.
+-   Take the merchant text for an answer from `PaymentMethodNotices::getText()`, and the style of its notice from `getNoticeType()`. The refresh button uses `getRefreshText()` and `getRefreshNoticeType()`.
+-   Never change the `enabled` setting of a gateway because of an answer of MONEI.
 
 ### MONEI Customers
 
@@ -361,7 +374,7 @@ Block checkout payment methods must implement:
 
 Run the PHP unit tests with `composer test`. They do not need WordPress.
 
-`tests/wp-cli/` holds the checks that need a real WordPress: the attempt table, the redirect, the gateway switch and the feed URLs. Run them in the wp-env tests environment only, never `cli`: the dev environment serves the tunnel shop, and the checks drop tables, seed options and write a rewrite `.htaccess` when the tests WordPress has none. Activate WooCommerce and the plugin first: `pnpm exec wp-env run tests-cli wp plugin activate woocommerce "$(basename "$PWD")"`. Then run a PHP check with `pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/<check>.php`, and the feed check with `tests/wp-cli/agent-feed.sh http://localhost:8889`. The `wp-cli` job of `.github/workflows/tests.yml` runs them all.
+`tests/wp-cli/` holds the checks that need a real WordPress: the attempt table, the redirect, the gateway switch, the stored payment methods and the feed URLs. Run them in the wp-env tests environment only, never `cli`: the dev environment serves the tunnel shop, and the checks drop tables, change the MONEI settings, seed options and write a rewrite `.htaccess` when the tests WordPress has none. Activate WooCommerce and the plugin first: `pnpm exec wp-env run tests-cli wp plugin activate woocommerce "$(basename "$PWD")"`. Then run a PHP check with `pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/<check>.php`, and the feed check with `tests/wp-cli/agent-feed.sh http://localhost:8889`. The `wp-cli` job of `.github/workflows/tests.yml` runs them all.
 
 WooCommerce Blocks checkout requires testing in WordPress with WooCommerce Blocks plugin activated. Classic checkout works with standard WooCommerce.
 
@@ -526,7 +539,7 @@ composer phpcbf -- src/Gateways/PaymentMethods/WCGatewayMoneiCC.php
 **Performance**:
 
 -   lint-staged only processes staged files, not the entire codebase
--   PHPStan analyzes only staged PHP files and their dependencies. A staged `AgentContractTest.php` is analyzed with `AgentWooFixture.php`, which defines its WooCommerce classes
+-   PHPStan analyzes only staged PHP files and their dependencies. A staged `AgentContractTest.php` is analyzed with `AgentWooFixture.php`, which defines its WooCommerce classes, and a staged `CustomerServiceTest.php` with `WordPressFixture.php`, which defines its logger and options
 -   Pre-push hook is instant (only branch check)
 
 ### Common PHPStan Errors & Fixes
@@ -667,7 +680,7 @@ pnpm build
 
 ### After modifying settings or gateway classes:
 
-Delete the option `monei_payment_methods_cache` and clear the WooCommerce cache if payment methods don't appear.
+If payment methods don't appear, click **Refresh payment methods** in **WooCommerce → Settings → MONEI Settings**. It asks MONEI now and shows the answer. To remove what is stored, find the options with `wp option list --search='monei_payment_methods_*'` and delete them with `wp option delete`.
 
 ### PrestaShop Parity:
 

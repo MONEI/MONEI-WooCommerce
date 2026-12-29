@@ -15,7 +15,6 @@ use Monei\Services\PaymentMethodsService;
 use WC_AJAX;
 use WC_Product;
 use WP_Post;
-use Exception;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -199,9 +198,8 @@ class ExpressCheckoutAssets {
 	/**
 	 * Everything the express scripts need that is identical on classic and blocks.
 	 *
-	 * Both wallets are described in one payload, and both blocks payment methods carry
-	 * the same copy of it, so the express script works whichever gateway happened to
-	 * put it on the page.
+	 * Classic product pages load it too, so it must not read the payment methods from
+	 * MONEI.
 	 *
 	 * @return array<string, mixed>
 	 */
@@ -221,12 +219,6 @@ class ExpressCheckoutAssets {
 				// PayPal takes different style keys from PaymentRequest — color, layout,
 				// size, shape, label — so each wallet carries its own.
 				'style'     => json_decode( self::get_button_style( $gateway ) ),
-				// Whether the MONEI account offers this wallet at all. The blocks
-				// registry reserves a grid column per registered express method before
-				// any component mounts, so a wallet the account cannot serve has to be
-				// refused at registration; discovering it later through `onLoad` leaves
-				// an empty column behind that halves the width of its neighbour.
-				'available' => self::account_offers( $method ),
 			);
 
 			if ( '' === $account_id ) {
@@ -246,6 +238,30 @@ class ExpressCheckoutAssets {
 				'genericError' => __( 'Express checkout is unavailable right now. Please use the regular checkout.', 'monei' ),
 			),
 		);
+	}
+
+	/**
+	 * The script data for the Cart and Checkout blocks: get_script_data(), and whether
+	 * the MONEI account offers each wallet.
+	 *
+	 * Both wallets are described in one payload, and both blocks payment methods carry
+	 * the same copy of it, so the express script works whichever gateway happened to
+	 * put it on the page.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function get_blocks_script_data() {
+		$data = self::get_script_data();
+
+		foreach ( array_keys( $data['methods'] ) as $method ) {
+			// The blocks registry reserves a grid column per registered express method
+			// before any component mounts, so a wallet the account cannot serve has to be
+			// refused at registration; discovering it later through `onLoad` leaves an
+			// empty column behind that halves the width of its neighbour.
+			$data['methods'][ $method ]['available'] = self::account_offers( $method );
+		}
+
+		return $data;
 	}
 
 	/**
@@ -330,27 +346,21 @@ class ExpressCheckoutAssets {
 	/**
 	 * Whether the MONEI account can serve the wallet behind an express method.
 	 *
-	 * ⚠️ Fails open. A false negative hides a wallet the merchant has switched on and
-	 * paid to enable; a false positive costs an empty column. So an unreadable answer
-	 * — the API down, the account response cached empty — registers the method and
-	 * lets `onLoad` sort it out, which is the behaviour this replaced.
+	 * False also when there is no usable list of payment methods, so the wallet is
+	 * hidden until MONEI answers.
 	 *
 	 * @param string $method Express method key.
 	 *
 	 * @return bool
 	 */
 	private static function account_offers( $method ) {
-		try {
-			$methods = ContainerProvider::getContainer()->get( PaymentMethodsService::class );
+		$methods = ContainerProvider::getContainer()->get( PaymentMethodsService::class );
 
-			if ( self::METHOD_PAYPAL === $method ) {
-				return $methods->isPaypalEnabled();
-			}
-
-			return $methods->isGoogleEnabled() || $methods->isAppleEnabled();
-		} catch ( Exception $e ) {
-			return true;
+		if ( self::METHOD_PAYPAL === $method ) {
+			return $methods->isPaypalEnabled();
 		}
+
+		return $methods->isGoogleEnabled() || $methods->isAppleEnabled();
 	}
 
 	/**

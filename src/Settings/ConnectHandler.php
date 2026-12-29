@@ -2,17 +2,18 @@
 
 namespace Monei\Settings;
 
-use Monei\ApiException;
 use Monei\Connect;
 use Monei\Core\ContainerProvider;
 use Monei\Repositories\PaymentMethodsRepository;
 use Monei\Services\agent\AgentRegistration;
+use Monei\Services\ApiKeyService;
 use Monei\Services\ConnectService;
 use Monei\Services\MoneiApplePayVerificationService;
 use Monei\Services\sdk\MoneiSdkClientFactory;
 use Monei\Services\WpOptionStore;
 use WC_Monei_Logger;
 use InvalidArgumentException;
+use SensitiveParameter;
 use Throwable;
 
 /**
@@ -62,15 +63,18 @@ class ConnectHandler {
 			new WpOptionStore(),
 			'time',
 			array( Connect::class, 'exchange' ),
-			function ( string $api_key ): int {
-				try {
-					self::client_factory()->client_for_key( $api_key )->paymentMethods->getAllowed();
-					return 200;
-				} catch ( ApiException $e ) {
-					return (int) $e->getCode();
-				} catch ( Throwable $e ) {
-					return 0;
-				}
+			function (
+				#[SensitiveParameter]
+				string $api_key
+			): int {
+				$answer   = self::payment_methods()->refresh( $api_key );
+				$statuses = array(
+					PaymentMethodsRepository::METHODS      => 200,
+					PaymentMethodsRepository::NONE         => 400,
+					PaymentMethodsRepository::KEY_REJECTED => 401,
+					PaymentMethodsRepository::NO_ANSWER    => 0,
+				);
+				return $statuses[ $answer['result'] ];
 			},
 			self::broker_url()
 		);
@@ -112,8 +116,10 @@ class ConnectHandler {
 		$state = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : '';
 		$code  = isset( $_GET['code'] ) ? sanitize_text_field( wp_unslash( $_GET['code'] ) ) : '';
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		$connect     = self::connect_service();
+		$keys_before = $connect->api_keys();
 		try {
-			$result = self::connect_service()->complete( $state, $code );
+			$result = $connect->complete( $state, $code );
 		} catch ( Throwable $e ) {
 			WC_Monei_Logger::logError( '[MONEI] Connect failed: ' . get_class( $e ) );
 			$result = array(
@@ -127,7 +133,7 @@ class ConnectHandler {
 			);
 		}
 		if ( $result['switched'] ) {
-			$this->after_switch( $result['switched'] );
+			$this->after_switch( $result['switched'], $keys_before, $connect->api_keys() );
 		}
 
 		$messages = array();
@@ -148,6 +154,18 @@ class ConnectHandler {
 				'ok'   => false,
 				'text' => self::problem_message( $problem['mode'], $problem['code'] ),
 			);
+		}
+		$api_keys = ContainerProvider::getContainer()->get( ApiKeyService::class );
+		$api_keys->update_keys();
+		if ( isset( $result['switched'][ $api_keys->is_test_mode() ? 'test' : 'live' ] ) ) {
+			// Not in $messages: they print later, when this answer can be old.
+			$text = ContainerProvider::getContainer()->get( PaymentMethodNotices::class )->getText( self::payment_methods()->refresh(), PaymentMethodNotices::getGatewayIdsOn() );
+			if ( '' !== $text ) {
+				$lines[] = array(
+					'ok'   => false,
+					'text' => $text,
+				);
+			}
 		}
 		$refused = ! $result['switched'] && in_array( $result['problems'][0]['code'] ?? '', array( 'missingCode', 'unknownState', 'expiredState' ), true );
 		if ( ! $refused ) {
@@ -189,8 +207,10 @@ class ConnectHandler {
 		}
 		check_admin_referer( 'monei_disconnect', '_monei_disconnect_nonce' );
 		$connect        = self::connect_service();
+		$keys_before    = $connect->api_keys();
 		$agent_disabled = self::agent_registration()->disconnect( $connect->api_keys() );
 		$connect->disconnect();
+		PaymentMethodsRepository::forget( $keys_before, $connect->api_keys() );
 		$messages = array( __( 'MONEI disconnected. The keys stay active until you revoke them in the MONEI Dashboard.', 'monei' ) );
 		if ( ! $agent_disabled ) {
 			$messages[] = AgentRegistration::disable_warning();
@@ -235,14 +255,14 @@ class ConnectHandler {
 	}
 
 	/**
-	 * @param array<string, array{accountId: string, apiKey: string, signingSecret: string}> $switched The new keys of each switched mode.
+	 * @param array<string, array{accountId: string, apiKey: string, signingSecret: string}> $switched    The new keys of each switched mode.
+	 * @param array<string, string>                                                          $keys_before The API key of each mode before the switch.
+	 * @param array<string, string>                                                          $keys_after  The API key of each mode now.
 	 */
-	private function after_switch( array $switched ): void {
-		// A 401 of the old key holds off the payment methods for up to a day.
-		delete_option( PaymentMethodsRepository::BACKOFF_OPTION );
+	private function after_switch( array $switched, array $keys_before, array $keys_after ): void {
+		PaymentMethodsRepository::forget( $keys_before, $keys_after );
 		$apple_google = get_option( 'woocommerce_monei_apple_google_settings', array() );
 		foreach ( $switched as $mode => $keys ) {
-			PaymentMethodsRepository::forget( $keys['accountId'] );
 			self::agent_registration()->after_switch( $mode );
 			if ( ! is_array( $apple_google ) || 'yes' !== ( $apple_google['enabled'] ?? '' ) ) {
 				continue;
@@ -258,6 +278,10 @@ class ConnectHandler {
 
 	private static function agent_registration(): AgentRegistration {
 		return ContainerProvider::getContainer()->get( AgentRegistration::class );
+	}
+
+	private static function payment_methods(): PaymentMethodsRepository {
+		return ContainerProvider::getContainer()->get( PaymentMethodsRepository::class );
 	}
 
 	private static function client_factory(): MoneiSdkClientFactory {

@@ -62,7 +62,6 @@ msgstr "Error al guardar el ID de secuencia. Por favor, contacta con el administ
 #: src/Templates/NoticeGatewayNotAvailable.php:20
 #: src/Templates/NoticeGatewayNotAvailableApi.php:20
 #: src/Templates/NoticeGatewayNotAvailableApi.php:25
-#: src/Templates/NoticeGatewayNotEnabledMonei.php:20
 msgid "Go to MONEI API Key Settings"
 msgstr "Ir a la configuración de clave API de MONEI"
 
@@ -565,9 +564,9 @@ msgstr "Error de reembolso: "
 msgid "Save payment information to my account for future purchases."
 msgstr "Guardar información de pago en mi cuenta para futuras compras."
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:339
-msgid "MONEI needs an API Key in order to work. Disabling the gateway."
-msgstr "MONEI necesita una clave API para funcionar. Desactivando la pasarela."
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:399
+msgid "The checkout does not show this payment method until you add them."
+msgstr "El checkout no muestra este método de pago hasta que los añadas."
 
 #: src/Gateways/Blocks/MoneiAppleGoogleBlocksSupport.php:111
 #: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:78
@@ -683,6 +682,7 @@ msgid "PayPal Style field contains invalid JSON: %s"
 msgstr "El campo de estilo de PayPal contiene JSON no válido: %s"
 
 #: src/Helpers/CardBrandHelper.php:38
+#: src/Settings/PaymentMethodNotices.php:274
 msgid "Card"
 msgstr "Tarjeta"
 
@@ -1200,6 +1200,7 @@ msgid ""
 msgstr "¡Bienvenido a MONEI! Mejora tu experiencia de procesamiento de pagos con nuestra integración perfecta"
 
 #: src/Settings/MoneiSettings.php:127
+#: src/Templates/NoticeGatewayNotEnabledMonei.php:12
 msgid "Go to Dashboard"
 msgstr "Ir al panel"
 
@@ -1210,6 +1211,53 @@ msgstr "Soporte"
 #: src/Settings/MoneiSettings.php:129
 msgid "Leave a review"
 msgstr "Dejar una reseña"
+
+#: src/Settings/MoneiSettings.php:270
+msgid "Refresh payment methods"
+msgstr "Actualizar métodos de pago"
+
+#: src/Settings/PaymentMethodNotices.php:135
+#: src/Templates/NoticeApiKeyRejected.php:20
+msgid "MONEI rejected the API key."
+msgstr "MONEI ha rechazado la clave API."
+
+#: src/Settings/PaymentMethodNotices.php:137
+msgid "MONEI did not answer. Try again in a minute. If this continues, enter the API key again in the MONEI settings."
+msgstr "MONEI no ha respondido. Inténtalo de nuevo en un minuto. Si el problema continúa, vuelve a introducir la clave API en la configuración de MONEI."
+
+#: src/Settings/PaymentMethodNotices.php:139
+msgid "No payment method is on in MONEI."
+msgstr "No hay ningún método de pago activo en MONEI."
+
+#. translators: %s: names of payment methods, for example "Bizum, PayPal".
+#: src/Settings/PaymentMethodNotices.php:147
+#, php-format
+msgid "Not on in MONEI: %s."
+msgstr "Sin activar en MONEI: %s."
+
+#: src/Settings/PaymentMethodNotices.php:154
+msgid "Turn on payment methods in the MONEI Dashboard."
+msgstr "Activa los métodos de pago en el panel de MONEI."
+
+#. translators: %s: time of day, for example "14:32".
+#: src/Settings/PaymentMethodNotices.php:171
+#, php-format
+msgid "MONEI answered at %s."
+msgstr "Hora de la respuesta de MONEI: %s."
+
+#. translators: %s: names of payment methods, for example "Bizum, PayPal".
+#: src/Settings/PaymentMethodNotices.php:180
+#, php-format
+msgid "On in MONEI: %s."
+msgstr "Activos en MONEI: %s."
+
+#: src/Settings/PaymentMethodNotices.php:195
+msgid "Changed it in MONEI less than a minute ago? Try again in a minute."
+msgstr "¿Lo has cambiado en MONEI hace menos de un minuto? Inténtalo de nuevo en un minuto."
+
+#: src/Services/sdk/MoneiSdkClientFactory.php:81
+msgid "This payment method is not available now."
+msgstr "Este método de pago no está disponible ahora."
 
 #: src/Templates/NoticeAdminDependency.php:13
 msgid ""
@@ -1238,9 +1286,16 @@ msgstr "Registrarse"
 msgid "MONEI website"
 msgstr "Sitio web de MONEI"
 
+#: src/Templates/NoticeApiKeyRejected.php:21
+msgid "MONEI payment methods may be missing from the checkout until the key is corrected."
+msgstr "Es posible que los métodos de pago de MONEI no aparezcan en el checkout hasta que se corrija la clave."
+
+#: src/Templates/NoticeApiKeyRejected.php:22
+msgid "The plugin asks MONEI again by itself. You can also correct the key, or click \"Refresh payment methods\" in the MONEI settings."
+msgstr "El plugin vuelve a consultar a MONEI automáticamente. También puedes corregir la clave o hacer clic en \"Actualizar métodos de pago\" en la configuración de MONEI."
+
 #: src/Templates/NoticeGatewayNotAvailable.php:24
 #: src/Templates/NoticeGatewayNotAvailableApi.php:24
-#: src/Templates/NoticeGatewayNotEnabledMonei.php:24
 msgid "Gateway Disabled"
 msgstr "Pasarela desactivada"
 
@@ -1249,18 +1304,9 @@ msgid "MONEI only support EUROS, USD & GBP currencies."
 msgstr "MONEI solo admite las monedas EUROS, USD y GBP."
 
 #: src/Templates/NoticeGatewayNotAvailableApi.php:24
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:399
 msgid "MONEI API Key or Account ID is missing."
 msgstr "Falta la clave API o el ID de cuenta de MONEI."
-
-#: src/Templates/NoticeGatewayNotEnabledMonei.php:24
-msgid ""
-"The selected payment method is not active in the MONEI dashboard. Or API Key "
-"is incorrect"
-msgstr "El método de pago seleccionado no está activo en el panel de MONEI. O la clave API es incorrecta"
-
-#: src/Templates/NoticeGatewayNotEnabledMonei.php:25
-msgid "Go to your MONEI Dashboard to activate it"
-msgstr "Ve a tu panel de MONEI para activarlo"
 
 #: assets/js/monei-block-checkout-apple-google.js:18
 #: public/js/monei-block-checkout-apple-google.min.js:486

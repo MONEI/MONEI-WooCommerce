@@ -29,8 +29,8 @@ class WC_Monei_Logger {
 	/**
 	 * Main logging method with level-based filtering
 	 *
-	 * @param string|array|callable $message Message to log, or callable that returns message (for lazy evaluation).
-	 * @param int                   $severity Log level (1=INFO, 2=WARNING, 3=ERROR, 4=NONE).
+	 * @param string|array|object|callable $message Message to log, or callable that returns message (for lazy evaluation).
+	 * @param int                          $severity Log level (1=INFO, 2=WARNING, 3=ERROR, 4=NONE).
 	 *
 	 * @since 5.0
 	 * @version 5.0
@@ -58,6 +58,11 @@ class WC_Monei_Logger {
 			self::$logger = wc_get_logger();
 		}
 
+		if ( $message instanceof Throwable ) {
+			// The entry of an exception has only its class, message, file and line.
+			$message = sprintf( '%s: %s in %s:%d', get_class( $message ), $message->getMessage(), $message->getFile(), $message->getLine() );
+		}
+
 		// Convert message to string if needed
 		switch ( $message ) {
 			case is_object( $message ):
@@ -82,7 +87,7 @@ class WC_Monei_Logger {
 	/**
 	 * Convenience method for debug/info logging
 	 *
-	 * @param string|array|callable $message Message to log.
+	 * @param string|array|object|callable $message Message to log.
 	 */
 	public static function logDebug( $message ) {
 		self::log( $message, self::LEVEL_INFO );
@@ -91,7 +96,7 @@ class WC_Monei_Logger {
 	/**
 	 * Convenience method for warning logging
 	 *
-	 * @param string|array|callable $message Message to log.
+	 * @param string|array|object|callable $message Message to log.
 	 */
 	public static function logWarning( $message ) {
 		self::log( $message, self::LEVEL_WARNING );
@@ -100,7 +105,7 @@ class WC_Monei_Logger {
 	/**
 	 * Convenience method for error logging
 	 *
-	 * @param string|array|callable $message Message to log.
+	 * @param string|array|object|callable $message Message to log.
 	 */
 	public static function logError( $message ) {
 		self::log( $message, self::LEVEL_ERROR );

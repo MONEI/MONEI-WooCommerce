@@ -23,6 +23,7 @@ use Monei\Services\payment\TokenSessionId;
 use Monei\Services\sdk\MoneiSdkClientFactory;
 use Monei\Settings\ConnectHandler;
 use Monei\Settings\MoneiSettings;
+use Monei\Settings\PaymentMethodNotices;
 use Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -229,7 +230,9 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 		}
 
 		/**
-		 * Prints notice while the plugin holds off the API after it rejected the key.
+		 * Prints a notice while the last stored answer of MONEI is a rejected API key.
+		 *
+		 * Not on a page that asks MONEI itself: this notice prints first, and the new answer can say the opposite.
 		 *
 		 * @return void
 		 */
@@ -238,14 +241,17 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 				return;
 			}
 			$container = ContainerProvider::getContainer();
-			$until     = $container->get( PaymentMethodsRepository::class )->getBackoffUntil();
-			if ( ! $until ) {
+			$notices   = $container->get( PaymentMethodNotices::class );
+			if ( $notices->isMethodPageWithAnswer() || $notices->isRefreshRequested() ) {
+				return;
+			}
+			if ( ! $container->get( PaymentMethodsRepository::class )->isKeyRejected() ) {
 				return;
 			}
 			$templateManager = $container->get( 'Monei\Templates\TemplateManager' );
 			$template        = $templateManager->getTemplate( 'notice-admin-api-key-rejected' );
 			if ( $template ) {
-				$template->render( array( 'until' => $until ) );
+				$template->render( array() );
 			}
 		}
 
@@ -356,6 +362,7 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 			ContainerProvider::getContainer()->get( ExpressCheckoutAjaxHandler::class )->init();
 			ContainerProvider::getContainer()->get( ExpressCheckoutAssets::class )->init();
 			ContainerProvider::getContainer()->get( WebMcpAssets::class )->init();
+			ContainerProvider::getContainer()->get( PaymentMethodNotices::class )->init();
 			// Runs on every request, so a failure must not take down the site.
 			try {
 				ContainerProvider::getContainer()->get( CustomerService::class )->init();

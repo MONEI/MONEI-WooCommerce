@@ -4,7 +4,7 @@
 # On: no disable; the store checkout loads monei.js and the adapter, also when every MONEI method is a redirect or
 # no enabled method serves the buyer country, and order-pay and order-received never load the adapter.
 # The adapter gets the MONEI test mode of the API key.
-# It seeds a test key, the cached MONEI payment methods, the gateway settings, a customer, a product and an order,
+# It seeds a test key, the stored MONEI payment methods, the gateway settings, a customer, a product and an order,
 # then deletes them. It writes the WordPress rewrite `.htaccess` when the tests WordPress has none, then deletes it.
 # Run it in the wp-env tests environment only, never `cli`: the dev environment serves the tunnel shop.
 # Activate WooCommerce and the plugin, and run `pnpm build`, first.
@@ -13,7 +13,6 @@
 set -euo pipefail
 
 test_name='webmcp assets'
-# A fixed id: the cached payment methods are keyed by the account id.
 account_id='00000000-0000-4000-8000-00000000wmcp'
 # shellcheck source=tests/wp-cli/webmcp-common.sh
 source "$(dirname "$0")/webmcp-common.sh"
@@ -51,7 +50,7 @@ saved="$(wp eval "
 
 cleanup() {
 	wp eval "
-		foreach ( $(php_list "${owned[@]}" monei_payment_methods_backoff monei_payment_methods_cache) as \$name ) {
+		foreach ( $(php_list "${owned[@]}") as \$name ) {
 			delete_option( \$name );
 		}
 		foreach ( json_decode( '$saved', true ) as \$name => \$value ) {
@@ -228,17 +227,11 @@ settings '{
 	"monei_multibanco": {"enabled": "no"},
 	"monei_apple_google": {"enabled": "no"}
 }'
-wp eval "
-	\$other = 'ES' === WC()->countries->get_base_country() ? 'PT' : 'ES';
-	\$data  = array(
-		'paymentMethods' => array( 'bizum' ),
-		'metadata'       => array( 'bizum' => array( 'countries' => array( \$other ) ) ),
-	);
-	\$until = time() + DAY_IN_SECONDS;
-	update_option( 'monei_payment_methods_cache', array(
-		md5( '$account_id' ) => array( 'data' => \$data, 'fresh_until' => \$until, 'usable_until' => \$until ),
-	), false );
-" > /dev/null
+other_country="$(wp eval "echo 'ES' === WC()->countries->get_base_country() ? 'PT' : 'ES';" | tr -d '[:space:]')"
+seed_payment_methods "array(
+	'paymentMethods' => array( 'bizum' ),
+	'metadata'       => array( 'bizum' => array( 'countries' => array( '$other_country' ) ) ),
+)"
 fetch country-checkout "$checkout_url"
 has country-checkout 'wp-block-woocommerce-checkout' 'Blocks checkout'
 # The Store API cart preload, URL-encoded, lists no available method: Bizum is enabled but not available.

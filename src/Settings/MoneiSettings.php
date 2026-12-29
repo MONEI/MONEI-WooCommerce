@@ -16,6 +16,8 @@ class MoneiSettings extends WC_Settings_Page {
 	protected Container $container;
 	/** @var ApiKeyService */
 	private $apiKeyService;
+	/** @var array{result: string, paymentMethods: string[]}|null The answer of MONEI to the save of this request. */
+	private $save_answer = null;
 
 	public function __construct( Container $container ) {
 		$this->id            = 'monei_settings';
@@ -161,7 +163,9 @@ class MoneiSettings extends WC_Settings_Page {
 		if ( $template ) {
 			$template->render( $data );
 		}
+		$this->render_save_answer();
 		$this->render_connect_section();
+		$this->render_payment_methods_refresh();
 		$settings = $this->get_settings();
 		WC_Admin_Settings::output_fields( $settings );
 		$this->render_agent_settings();
@@ -177,9 +181,10 @@ class MoneiSettings extends WC_Settings_Page {
 			// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WC_Admin_Settings::save() checked the nonce.
 			$posted_keys[ $mode ] = isset( $_POST[ "monei_{$mode}_apikey" ] ) ? sanitize_text_field( wp_unslash( $_POST[ "monei_{$mode}_apikey" ] ) ) : '';
 		}
-		$keys_before = $connect->api_keys();
-		$settings    = $this->get_settings();
-		$skipped     = array();
+		$keys_before        = $connect->api_keys();
+		$credentials_before = self::get_credentials();
+		$settings           = $this->get_settings();
+		$skipped            = array();
 		if ( $changed ) {
 			// A connect can also set the mode.
 			$skipped[] = 'monei_apikey_mode';
@@ -216,8 +221,50 @@ class MoneiSettings extends WC_Settings_Page {
 			WC_Admin_Settings::add_error( __( 'Agent sales could not be turned on. Refresh AI agent availability and try again.', 'monei' ) );
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
-		// A saved key is the merchant's fix; make the next request try it.
-		delete_option( PaymentMethodsRepository::BACKOFF_OPTION );
+		PaymentMethodsRepository::forget( $keys_before, $keys_after );
+		if ( self::get_credentials() !== $credentials_before && $this->apiKeyService->has_credentials() ) {
+			$this->save_answer = $this->container->get( PaymentMethodsRepository::class )->refreshAfterSave();
+			// output() shows this answer. The stored one can be older and say the opposite.
+			remove_action( 'admin_notices', array( WC_Monei(), 'api_key_rejected_notice' ) );
+		}
+	}
+
+	/**
+	 * The stored options that decide which payment methods MONEI returns.
+	 *
+	 * @return string[]
+	 */
+	private static function get_credentials(): array {
+		return array(
+			get_option( 'monei_apikey_mode', 'test' ),
+			get_option( 'monei_test_accountid', '' ),
+			get_option( 'monei_test_apikey', '' ),
+			get_option( 'monei_live_accountid', '' ),
+			get_option( 'monei_live_apikey', '' ),
+		);
+	}
+
+	private function render_save_answer(): void {
+		if ( ! $this->save_answer ) {
+			return;
+		}
+		$text = $this->container->get( PaymentMethodNotices::class )->getText( $this->save_answer, PaymentMethodNotices::getGatewayIdsOn() );
+		if ( '' !== $text ) {
+			echo '<div class="notice notice-' . esc_attr( PaymentMethodNotices::getNoticeType( $this->save_answer ) ) . ' inline"><p>' . esc_html( $text ) . '</p></div>';
+		}
+	}
+
+	private function render_payment_methods_refresh(): void {
+		if ( ! $this->apiKeyService->has_credentials() ) {
+			return;
+		}
+		$notices = $this->container->get( PaymentMethodNotices::class );
+		if ( $notices->isRefreshRequested() ) {
+			$answer = $this->container->get( PaymentMethodsRepository::class )->refresh();
+			echo '<div class="notice notice-' . esc_attr( PaymentMethodNotices::getRefreshNoticeType( $answer ) ) . ' inline"><p>' . esc_html( $notices->getRefreshText( $answer ) ) . '</p></div>';
+		}
+		$refresh_url = wp_nonce_url( ConnectHandler::settings_url(), PaymentMethodNotices::REFRESH_ACTION, PaymentMethodNotices::REFRESH_ACTION );
+		echo '<p><a class="button" href="' . esc_url( $refresh_url ) . '">' . esc_html__( 'Refresh payment methods', 'monei' ) . '</a></p>';
 	}
 
 	private function render_agent_settings(): void {

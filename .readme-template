@@ -105,6 +105,10 @@ By using this plugin you agree with MONEI [Terms of Service](https://monei.com/l
 
 == Frequently Asked Questions ==
 
+= Why does a payment method not show at the checkout? =
+
+The payment method must be on in your MONEI Dashboard and in WooCommerce > Settings > Payments. After a change in MONEI, the checkout normally shows it within 5 minutes. To apply it sooner, wait a minute and click "Refresh payment methods" in WooCommerce > Settings > MONEI Settings. The page then shows which payment methods are on in MONEI.
+
 = Which product feed URL do I give to OpenAI? =
 
 Use the feed URL that WooCommerce > Settings > MONEI Settings shows. It ends with `.jsonl.gz`. The old URL `?wc-api=monei_agent_feed` still works, but it is deprecated. Agent sales support EUR, USD, GBP, CHF, SEK, DKK and PLN.

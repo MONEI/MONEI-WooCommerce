@@ -24,6 +24,10 @@ final class MoneiAppleGoogleBlocksSupport extends AbstractPaymentMethodType {
 		$this->settings = get_option( 'woocommerce_monei_apple_google_settings', array() );
 	}
 
+	/**
+	 * WooCommerce calls this on every page, so it must not read the payment methods from MONEI. The checkout shows the
+	 * method only when the server also lists its gateway as available.
+	 */
 	public function is_active() {
 		// Order-pay page always uses classic checkout
 		if ( is_checkout_pay_page() ) {
@@ -35,11 +39,6 @@ final class MoneiAppleGoogleBlocksSupport extends AbstractPaymentMethodType {
 		$key = $this->gateway->getApiKey() ?? false;
 
 		if ( ! $id || ! $key ) {
-			return false;
-		}
-
-		// Hide when neither Apple nor Google is available
-		if ( ! $this->gateway->isAppleAvailable() && ! $this->gateway->isGoogleAvailable() ) {
 			return false;
 		}
 
@@ -141,7 +140,7 @@ final class MoneiAppleGoogleBlocksSupport extends AbstractPaymentMethodType {
 			'total'               => $total,
 			'language'            => locale_iso_639_1_code(),
 			'paymentRequestStyle' => json_decode( $payment_request_style ),
-			'express'             => ExpressCheckoutAssets::get_script_data(),
+			'express'             => ExpressCheckoutAssets::get_blocks_script_data(),
 		);
 
 		return $data;

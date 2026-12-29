@@ -40,6 +40,7 @@ use Monei\Services\PaymentMethodsService;
 use Monei\Services\sdk\MoneiSdkClientFactory;
 use Monei\Services\webmcp\WebMcpAssets;
 use Monei\Services\WpOptionStore;
+use Monei\Settings\PaymentMethodNotices;
 use Monei\Templates\NoticeAdminDependency;
 use Monei\Templates\NoticeAdminNewInstall;
 use Monei\Templates\NoticeApiKeyRejected;
@@ -90,14 +91,22 @@ return array(
 		$c->get( ApiKeyService::class )
 	),
 	PaymentMethodsRepository::class         => fn( Container $c ) => new PaymentMethodsRepository(
-		$c->get( ApiKeyService::class )->get_account_id(),
-		$c->get( MoneiSdkClientFactory::class )->get_client()
+		fn() => $c->get( ApiKeyService::class )->get_api_key(),
+		fn(
+			#[SensitiveParameter]
+			string $api_key
+		) => $c->get( MoneiSdkClientFactory::class )->client_for_key( $api_key )->paymentMethods
 	),
 	PaymentMethodsService::class            => fn( Container $c ) => new PaymentMethodsService( $c->get( PaymentMethodsRepository::class ) ),
 	CardBrandHelper::class                  => fn( Container $c ) => new CardBrandHelper( $c->get( PaymentMethodsService::class ) ),
 	MoneiPaymentServices::class             => fn( Container $c ) => new MoneiPaymentServices( $c->get( MoneiSdkClientFactory::class ) ),
 	MoneiStatusCodeHandler::class           => fn() => new MoneiStatusCodeHandler(),
 	PaymentMethodFormatter::class           => fn() => new PaymentMethodFormatter(),
+	PaymentMethodNotices::class             => fn( Container $c ) => new PaymentMethodNotices(
+		$c->get( PaymentMethodFormatter::class ),
+		$c->get( PaymentMethodsRepository::class ),
+		$c->get( ApiKeyService::class )
+	),
 	BlockSupportService::class              => fn() => new BlockSupportService( dirname( __DIR__ ) . '/Gateways/Blocks', 'Monei\\Gateways\\Blocks\\' ),
 	MoneiApplePayVerificationService::class => fn( Container $c ) => new MoneiApplePayVerificationService( $c->get( MoneiPaymentServices::class ) ),
 	ExpressCartBackup::class                => fn() => new ExpressCartBackup(),

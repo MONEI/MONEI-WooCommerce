@@ -4,15 +4,18 @@ const { readOptions, toPhpValue, wpCli, writeOptions } = require( './wp-cli' );
 /**
  * Store fixture of the WebMCP checkout tools specs.
  *
- * These specs need no MONEI key: a fake test key and the cached MONEI payment
+ * These specs need no MONEI key: a fake test key and its stored MONEI payment
  * methods make every gateway available without a call to MONEI. Nothing here
  * pays. Each option the fixture writes is saved first and put back after.
  */
 
 /**
- * A fixed fake account id: the cached payment methods are keyed by it.
+ * A fixed fake account id. seedStore knows the store of an interrupted run by it.
  */
 const ACCOUNT_ID = '00000000-0000-4000-8000-0000000e2e01';
+
+const TEST_KEY = 'pk_test_00000000000000000000000000000000';
+const LIVE_KEY = 'pk_live_00000000000000000000000000000000';
 
 const GATEWAY_IDS = [
 	'monei',
@@ -41,7 +44,6 @@ const OPTIONS = [
 	'monei_live_apikey',
 	'monei_live_accountid',
 	'monei_webmcp_enabled',
-	'monei_payment_methods_backoff',
 	...GATEWAY_IDS.map( ( id ) => `woocommerce_${ id }_settings` ),
 ];
 
@@ -92,7 +94,7 @@ const EMBEDDED_GATEWAYS = {
  * Seed the store the specs read: EUR, Madrid, no tax, one 19.99 product and
  * every MONEI gateway, card first. Bank transfer is on as the non-MONEI method.
  *
- * Key `fake` (default): a fake MONEI key in test mode, live too, and the cached
+ * Key `fake` (default): a fake MONEI key in test mode, live too, and their stored
  * payment methods, so the gateways show without a MONEI call and no payment
  * can start (MONEI refuses the key when an order is placed). Key
  * `store`: the key the store already has (the E2E seed puts the
@@ -157,7 +159,6 @@ const writeStore = ( { key } ) => {
 		),
 		monei_apikey_mode: 'test',
 		monei_webmcp_enabled: null,
-		monei_payment_methods_backoff: null,
 	} );
 	writeGatewaySettings( EMBEDDED_GATEWAYS );
 	if ( key === 'fake' ) {
@@ -191,29 +192,35 @@ const addClassicCheckoutPage = () =>
 	] );
 
 /**
- * A fake key in both modes on one account, and that account's cached payment
- * methods. With the cached answer the gateways never call MONEI.
+ * A fake key in both modes, and the stored payment methods of each key. The next
+ * call is due in a day, so the gateways never call MONEI.
  */
 const writeFakeKey = () => {
 	writeOptions( {
-		monei_test_apikey: 'pk_test_00000000000000000000000000000000',
+		monei_test_apikey: TEST_KEY,
 		monei_test_accountid: ACCOUNT_ID,
-		monei_live_apikey: 'pk_live_00000000000000000000000000000000',
+		monei_live_apikey: LIVE_KEY,
 		monei_live_accountid: ACCOUNT_ID,
 	} );
 	wpCli( [
 		'eval',
-		`$data = array(
+		`$list = array(
 			'paymentMethods' => array( 'card', 'bizum', 'paypal', 'mbway', 'multibanco', 'applePay', 'googlePay' ),
 			'metadata'       => array(
 				'mbway'      => array( 'countries' => array( 'ES' ) ),
 				'multibanco' => array( 'countries' => array( 'ES' ) ),
 			),
 		);
-		$until = time() + DAY_IN_SECONDS;
-		update_option( 'monei_payment_methods_cache', array(
-			md5( '${ ACCOUNT_ID }' ) => array( 'data' => $data, 'fresh_until' => $until, 'usable_until' => $until ),
-		), false );`,
+		foreach ( ${ toPhpValue( [ TEST_KEY, LIVE_KEY ] ) } as $api_key ) {
+			update_option( 'monei_payment_methods_' . hash( 'sha256', $api_key ), array(
+				'list'       => $list,
+				'list_at'    => time() + DAY_IN_SECONDS,
+				'result'     => 'methods',
+				'started_at' => time(),
+				'answer_at'  => time(),
+				'next_call'  => time() + DAY_IN_SECONDS,
+			), false );
+		}`,
 	] );
 };
 
@@ -226,13 +233,15 @@ const restoreStore = ( state ) => {
 		return;
 	}
 	try {
-		// First: a WP-CLI call that still loads the fake key caches its payment
+		// First: a WP-CLI call that still loads the fake key can store its payment
 		// methods again.
 		writeOptions( state.saved );
 	} finally {
 		wpCli( [
 			'eval',
-			`delete_option( 'monei_payment_methods_cache' );
+			`foreach ( ${ toPhpValue( [ TEST_KEY, LIVE_KEY ] ) } as $api_key ) {
+				delete_option( 'monei_payment_methods_' . hash( 'sha256', $api_key ) );
+			}
 			wp_delete_post( ${ Number( state.productId ) }, true );
 			if ( ${ Number( state.classicPageId ) } ) {
 				wp_delete_post( ${ Number( state.classicPageId ) }, true );
