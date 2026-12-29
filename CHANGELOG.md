@@ -1,5 +1,10 @@
 # Changelog
 
+## <small>7.8.3 (2026-12-29)</small>
+
+-   fix: show the real result of a subscription renewal in its order ([a87e684](https://github.com/MONEI/MONEI-WooCommerce/commit/a87e684)), closes [#175](https://github.com/MONEI/MONEI-WooCommerce/issues/175)
+-   fix: do not reopen a paid order after the merchant cancelled or refunded it ([a87e684](https://github.com/MONEI/MONEI-WooCommerce/commit/a87e684)), closes [#175](https://github.com/MONEI/MONEI-WooCommerce/issues/175)
+
 ## <small>7.8.2 (2026-12-29)</small>
 
 -   fix: express checkout with Apple Pay and Google Pay for YITH subscriptions (#170) ([19fde7c](https://github.com/MONEI/MONEI-WooCommerce/commit/19fde7c)), closes [#170](https://github.com/MONEI/MONEI-WooCommerce/issues/170)
