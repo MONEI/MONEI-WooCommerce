@@ -1,251 +1,264 @@
-# Copyright (C) 2025 MONEI
-# This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: MONEI Payments for WooCommerce 6.4.0\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/MONEI-"
-"WooCommerce\n"
-"POT-Creation-Date: 2025-10-10T12:34:56+00:00\n"
-"PO-Revision-Date: 2025-10-10T12:29:44+00:00\n"
-"Last-Translator: Automatically generated\n"
-"Language-Team: none\n"
-"Language: nl\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"X-Generator: WP-CLI 2.12.0\n"
-"X-Domain: monei\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: nl\n"
+"Language-Team: none\n"
+"Last-Translator: Automatically generated\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: 2026-12-29T09:05:32+00:00\n"
+"POT-Creation-Date: 2025-10-10T12:34:56+00:00\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"Project-Id-Version: MONEI Payments for WooCommerce 6.4.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/MONEI-WooCommerce\n"
+"X-Domain: monei\n"
+"X-Generator: WP-CLI 2.12.0\n"
 
 #. Plugin Name of the plugin
-#: woocommerce-gateway-monei.php
+#: woocommerce-gateway-monei.php:10
 msgid "MONEI Payments for WooCommerce"
-msgstr ""
+msgstr "MONEI Payments for WooCommerce"
 
 #. Plugin URI of the plugin
-#: woocommerce-gateway-monei.php
+#: woocommerce-gateway-monei.php:11
 msgid "https://wordpress.org/plugins/monei/"
-msgstr ""
+msgstr "https://wordpress.org/plugins/monei/"
 
 #. Description of the plugin
-#: woocommerce-gateway-monei.php
-msgid ""
-"Accept Card, Apple Pay, Google Pay, Bizum, PayPal and many more payment "
-"methods in your store."
-msgstr ""
-"Accepteer creditcard, Apple Pay, Google Pay, Bizum, PayPal en nog veel meer "
-"betaalmethoden in uw winkel."
+#: woocommerce-gateway-monei.php:12
+msgid "Accept Card, Apple Pay, Google Pay, Bizum, PayPal and many more payment methods in your store."
+msgstr "Accepteer creditcard, Apple Pay, Google Pay, Bizum, PayPal en nog veel meer betaalmethoden in uw winkel."
 
 #. Author of the plugin
-#: woocommerce-gateway-monei.php
+#: woocommerce-gateway-monei.php:14
 msgid "MONEI"
-msgstr ""
+msgstr "MONEI"
 
 #. Author URI of the plugin
-#: woocommerce-gateway-monei.php
+#: woocommerce-gateway-monei.php:15
 msgid "https://www.monei.com/"
-msgstr ""
+msgstr "https://www.monei.com/"
 
-#: class-woocommerce-gateway-monei.php:65
+#: class-woocommerce-gateway-monei.php:79
 msgid "Use Singleton."
 msgstr "Gebruik Singleton."
 
-#: class-woocommerce-gateway-monei.php:321
+#: class-woocommerce-gateway-monei.php:433
 msgid "Settings"
 msgstr "Instellingen"
 
-#: includes/addons/class-wc-monei-addons-redirect-hooks.php:80
-#: includes/addons/class-wc-monei-addons-redirect-hooks.php:118
+#: includes/addons/class-wc-monei-addons-redirect-hooks.php:86
+#: includes/addons/class-wc-monei-addons-redirect-hooks.php:135
 msgid "Error while saving sequence id. Please contact admin. Payment ID: "
 msgstr "Fout bij opslaan van sequentie-ID. Neem contact op met de beheerder. Betaling-ID: "
 
-#: includes/admin/monei-apple-google-settings.php:25
-#: includes/admin/monei-cc-settings.php:25
+#: includes/admin/monei-apple-google-settings.php:28
+#: includes/admin/monei-cc-settings.php:28
+#: src/Templates/NoticeApiKeyRejected.php:23
 #: src/Templates/NoticeGatewayNotAvailable.php:20
 #: src/Templates/NoticeGatewayNotAvailableApi.php:20
 #: src/Templates/NoticeGatewayNotAvailableApi.php:25
-#: src/Templates/NoticeGatewayNotEnabledMonei.php:20
 msgid "Go to MONEI API Key Settings"
-msgstr "Ga naar MONEI API Key-instellingen"
+msgstr "Ga naar de MONEI API-sleutelinstellingen"
 
-#: includes/admin/monei-apple-google-settings.php:29
+#: includes/admin/monei-apple-google-settings.php:32
 #: includes/admin/monei-bizum-settings.php:29
-#: includes/admin/monei-cc-settings.php:29
+#: includes/admin/monei-cc-settings.php:32
 #: includes/admin/monei-mbway-settings.php:29
 #: includes/admin/monei-multibanco-settings.php:29
-#: includes/admin/monei-paypal-settings.php:29
+#: includes/admin/monei-paypal-settings.php:32
 msgid "Enable/Disable"
 msgstr "Inschakelen/Uitschakelen"
 
-#: includes/admin/monei-apple-google-settings.php:31
+#: includes/admin/monei-apple-google-settings.php:34
 msgid "Enable Apple Pay and Google Pay by MONEI"
 msgstr "Schakel Apple Pay en Google Pay via MONEI in"
 
-#: includes/admin/monei-apple-google-settings.php:35
+#: includes/admin/monei-apple-google-settings.php:38
 #: includes/admin/monei-bizum-settings.php:42
-#: includes/admin/monei-cc-settings.php:46
+#: includes/admin/monei-cc-settings.php:48
 #: includes/admin/monei-mbway-settings.php:42
 #: includes/admin/monei-multibanco-settings.php:42
-#: includes/admin/monei-paypal-settings.php:42
+#: includes/admin/monei-paypal-settings.php:45
 msgid "Title"
 msgstr "Titel"
 
-#: includes/admin/monei-apple-google-settings.php:37
-msgid ""
-"Generic payment method name shown in order emails, order history, and admin "
-"areas. Not displayed on checkout (checkout shows Apple Pay or Google Pay "
-"based on device)."
-msgstr ""
-"Algemene betaalmethodenaam getoond in bestellings-e-mails, bestelgeschiedenis en "
-"beheergebieden. Niet weergegeven bij afrekenen (afrekenen toont Apple Pay of Google Pay "
-"op basis van apparaat)."
+#: includes/admin/monei-apple-google-settings.php:40
+msgid "Generic payment method name shown in order emails, order history, and admin areas. Not displayed on checkout (checkout shows Apple Pay or Google Pay based on device)."
+msgstr "Algemene betaalmethodenaam getoond in bestellings-e-mails, bestelgeschiedenis en beheerschermen. Niet weergegeven bij afrekenen (afrekenen toont Apple Pay of Google Pay op basis van apparaat)."
 
-#: includes/admin/monei-apple-google-settings.php:38
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:69
+#: includes/admin/monei-apple-google-settings.php:41
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:68
 msgid "Apple Pay / Google Pay"
-msgstr ""
+msgstr "Apple Pay / Google Pay"
 
-#: includes/admin/monei-apple-google-settings.php:42
+#: includes/admin/monei-apple-google-settings.php:45
 msgid "Apple Pay Title"
 msgstr "Apple Pay Titel"
 
-#: includes/admin/monei-apple-google-settings.php:44
-msgid ""
-"Title shown on checkout page for Apple devices (iPhone, iPad, Mac with "
-"Safari)."
-msgstr ""
-"Titel getoond op afrekenenpagina voor Apple-apparaten (iPhone, iPad, Mac met "
-"Safari)."
+#: includes/admin/monei-apple-google-settings.php:47
+msgid "Title shown on checkout page for Apple devices (iPhone, iPad, Mac with Safari)."
+msgstr "Titel getoond op afrekenpagina voor Apple-apparaten (iPhone, iPad, Mac met Safari)."
 
-#: includes/admin/monei-apple-google-settings.php:45
-#: src/Gateways/Blocks/MoneiAppleGoogleBlocksSupport.php:106
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:207
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:211
-#: src/Services/MoneiApplePayVerificationService.php:69
+#: includes/admin/monei-apple-google-settings.php:48
+#: src/Gateways/Blocks/MoneiAppleGoogleBlocksSupport.php:117
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:261
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:265
+#: src/Services/MoneiApplePayVerificationService.php:71
 msgid "Apple Pay"
-msgstr ""
+msgstr "Apple Pay"
 
-#: includes/admin/monei-apple-google-settings.php:49
+#: includes/admin/monei-apple-google-settings.php:52
 msgid "Google Pay Title"
 msgstr "Google Pay Titel"
 
-#: includes/admin/monei-apple-google-settings.php:51
-msgid ""
-"Title shown on checkout page for non-Apple devices (Android, Chrome, etc)."
-msgstr ""
-"Titel getoond op afrekenenpagina voor niet-Apple apparaten (Android, Chrome, enz.)."
+#: includes/admin/monei-apple-google-settings.php:54
+msgid "Title shown on checkout page for non-Apple devices (Android, Chrome, etc)."
+msgstr "Titel getoond op afrekenpagina voor niet-Apple apparaten (Android, Chrome, enz.)."
 
-#: includes/admin/monei-apple-google-settings.php:52
-#: src/Gateways/Blocks/MoneiAppleGoogleBlocksSupport.php:107
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:208
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:212
+#: includes/admin/monei-apple-google-settings.php:55
+#: src/Gateways/Blocks/MoneiAppleGoogleBlocksSupport.php:118
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:262
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:266
 msgid "Google Pay"
-msgstr ""
+msgstr "Google Pay"
 
-#: includes/admin/monei-apple-google-settings.php:56
+#: includes/admin/monei-apple-google-settings.php:59
 #: includes/admin/monei-bizum-settings.php:49
-#: includes/admin/monei-cc-settings.php:53
+#: includes/admin/monei-cc-settings.php:55
 #: includes/admin/monei-mbway-settings.php:49
 #: includes/admin/monei-multibanco-settings.php:49
-#: includes/admin/monei-paypal-settings.php:49
+#: includes/admin/monei-paypal-settings.php:52
 msgid "Hide Title"
 msgstr "Verberg Titel"
 
-#: includes/admin/monei-apple-google-settings.php:58
+#: includes/admin/monei-apple-google-settings.php:61
 #: includes/admin/monei-bizum-settings.php:51
-#: includes/admin/monei-cc-settings.php:55
+#: includes/admin/monei-cc-settings.php:57
 #: includes/admin/monei-mbway-settings.php:51
 #: includes/admin/monei-multibanco-settings.php:51
-#: includes/admin/monei-paypal-settings.php:51
+#: includes/admin/monei-paypal-settings.php:54
 msgid "Hide payment method title"
 msgstr "Verberg betaalmethodetitel"
 
-#: includes/admin/monei-apple-google-settings.php:60
+#: includes/admin/monei-apple-google-settings.php:63
 #: includes/admin/monei-bizum-settings.php:53
-#: includes/admin/monei-cc-settings.php:57
+#: includes/admin/monei-cc-settings.php:59
 #: includes/admin/monei-mbway-settings.php:53
 #: includes/admin/monei-multibanco-settings.php:53
-#: includes/admin/monei-paypal-settings.php:53
+#: includes/admin/monei-paypal-settings.php:56
 msgid "Hide payment method title in the checkout, showing only the logo."
 msgstr "Verberg de betaalmethodetitel bij het afrekenen en toon alleen het logo."
 
-#: includes/admin/monei-apple-google-settings.php:64
+#: includes/admin/monei-apple-google-settings.php:67
 #: includes/admin/monei-bizum-settings.php:57
-#: includes/admin/monei-cc-settings.php:61
+#: includes/admin/monei-cc-settings.php:63
 #: includes/admin/monei-mbway-settings.php:57
 #: includes/admin/monei-multibanco-settings.php:57
-#: includes/admin/monei-paypal-settings.php:57
+#: includes/admin/monei-paypal-settings.php:60
 msgid "Hide Logo"
 msgstr "Verberg Logo"
 
-#: includes/admin/monei-apple-google-settings.php:66
+#: includes/admin/monei-apple-google-settings.php:69
 #: includes/admin/monei-bizum-settings.php:59
-#: includes/admin/monei-cc-settings.php:63
+#: includes/admin/monei-cc-settings.php:65
 #: includes/admin/monei-mbway-settings.php:59
 #: includes/admin/monei-multibanco-settings.php:59
-#: includes/admin/monei-paypal-settings.php:59
+#: includes/admin/monei-paypal-settings.php:62
 msgid "Hide payment method logo"
 msgstr "Verberg betaalmethodelogo"
 
-#: includes/admin/monei-apple-google-settings.php:68
+#: includes/admin/monei-apple-google-settings.php:71
 #: includes/admin/monei-bizum-settings.php:61
-#: includes/admin/monei-cc-settings.php:65
+#: includes/admin/monei-cc-settings.php:67
 #: includes/admin/monei-mbway-settings.php:61
 #: includes/admin/monei-multibanco-settings.php:61
-#: includes/admin/monei-paypal-settings.php:61
+#: includes/admin/monei-paypal-settings.php:64
 msgid "Hide payment method logo in the checkout."
 msgstr "Verberg het betaalmethodelogo bij het afrekenen."
 
-#: includes/admin/monei-apple-google-settings.php:72
+#: includes/admin/monei-apple-google-settings.php:75
 msgid "Apple Pay / Google Pay Style"
 msgstr "Apple Pay / Google Pay Stijl"
 
-#: includes/admin/monei-apple-google-settings.php:74
-msgid ""
-"Configure in JSON format the style of the Apple Pay / Google Pay component. "
-"Documentation: "
-msgstr ""
-"Configureer in JSON-formaat de stijl van het Apple Pay / Google Pay component. "
-"Documentatie: "
+#: includes/admin/monei-apple-google-settings.php:77
+msgid "Configure in JSON format the style of the Apple Pay / Google Pay component. Documentation: "
+msgstr "Configureer in JSON-formaat de stijl van het Apple Pay / Google Pay component. Documentatie: "
+
+#: includes/admin/monei-apple-google-settings.php:82
+#: includes/admin/monei-paypal-settings.php:82
+msgid "Express Checkout"
+msgstr "Express afrekenen"
+
+#: includes/admin/monei-apple-google-settings.php:84
+msgid "Enable Apple Pay / Google Pay express checkout"
+msgstr "Express afrekenen met Apple Pay / Google Pay inschakelen"
+
+#: includes/admin/monei-apple-google-settings.php:86
+msgid "Show an express checkout button that lets customers pay with their wallet address, without filling in the checkout form."
+msgstr "Toon een knop voor express afrekenen waarmee klanten kunnen betalen met het adres uit hun wallet, zonder het afrekenformulier in te vullen."
+
+#: includes/admin/monei-apple-google-settings.php:90
+#: includes/admin/monei-paypal-settings.php:90
+msgid "Express Checkout Button Locations"
+msgstr "Locaties van de knop voor express afrekenen"
+
+#: includes/admin/monei-apple-google-settings.php:93
+msgid "Select where the Apple Pay / Google Pay express checkout button is displayed."
+msgstr "Selecteer waar de Apple Pay / Google Pay-knop voor express afrekenen wordt weergegeven."
+
+#: includes/admin/monei-apple-google-settings.php:98
+#: includes/admin/monei-paypal-settings.php:98
+msgid "Select pages"
+msgstr "Selecteer pagina's"
+
+#: includes/admin/monei-apple-google-settings.php:102
+#: includes/admin/monei-paypal-settings.php:102
+msgid "Express Checkout Button Style"
+msgstr "Stijl van de knop voor express afrekenen"
+
+#. translators: %s: link to the MONEI payment request style documentation
+#: includes/admin/monei-apple-google-settings.php:106
+#, php-format
+msgid "Configure in JSON format the style of the Apple Pay / Google Pay express checkout button. Documentation: %s"
+msgstr "Configureer in JSON-formaat de stijl van de Apple Pay / Google Pay-knop voor express afrekenen. Documentatie: %s"
+
+#: includes/admin/monei-apple-google-settings.php:107
+msgid "MONEI Payment Request Style"
+msgstr "MONEI Payment Request-stijl"
 
 #: includes/admin/monei-bizum-settings.php:25
 #: includes/admin/monei-mbway-settings.php:25
 #: includes/admin/monei-multibanco-settings.php:25
-#: includes/admin/monei-paypal-settings.php:25
+#: includes/admin/monei-paypal-settings.php:28
 msgid "Go to MONEI Api key Settings"
-msgstr "Ga naar MONEI Api key-instellingen"
+msgstr "Ga naar de MONEI API-sleutelinstellingen"
 
 #: includes/admin/monei-bizum-settings.php:31
 msgid "Enable Bizum by MONEI"
 msgstr "Schakel Bizum via MONEI in"
 
 #: includes/admin/monei-bizum-settings.php:35
-#: includes/admin/monei-cc-settings.php:35
-#: includes/admin/monei-paypal-settings.php:35
+#: includes/admin/monei-cc-settings.php:38
+#: includes/admin/monei-paypal-settings.php:38
 msgid "Use Redirect Flow"
 msgstr "Gebruik Redirect Flow"
 
 #: includes/admin/monei-bizum-settings.php:37
-#: includes/admin/monei-cc-settings.php:37
-#: includes/admin/monei-paypal-settings.php:37
+#: includes/admin/monei-cc-settings.php:40
+#: includes/admin/monei-paypal-settings.php:40
 msgid "This will redirect the customer to the Hosted Payment Page."
 msgstr "Dit leidt de klant om naar de Gehoste Betalingspagina."
 
 #: includes/admin/monei-bizum-settings.php:39
-msgid ""
-"If disabled the Bizum button will be rendered directly on the checkout page. "
-"It is recommended to enable redirection in cases where Bizum payments do not "
-"function correctly."
-msgstr ""
-"Indien uitgeschakeld wordt de Bizum-knop direct op de afrekenenpagina weergegeven. "
-"Het wordt aanbevolen om omleiding in te schakelen in gevallen waar Bizum-betalingen niet "
-"correct functioneren."
+msgid "If disabled the Bizum button will be rendered directly on the checkout page. It is recommended to enable redirection in cases where Bizum payments do not function correctly."
+msgstr "Indien uitgeschakeld wordt de Bizum-knop direct op de afrekenpagina weergegeven. Het wordt aanbevolen om omleiding in te schakelen in gevallen waar Bizum-betalingen niet correct functioneren."
 
 #: includes/admin/monei-bizum-settings.php:44
-#: includes/admin/monei-cc-settings.php:48
+#: includes/admin/monei-cc-settings.php:50
 #: includes/admin/monei-mbway-settings.php:44
 #: includes/admin/monei-multibanco-settings.php:44
-#: includes/admin/monei-paypal-settings.php:44
+#: includes/admin/monei-paypal-settings.php:47
 msgid "The payment method title a user sees during checkout."
 msgstr "De betaalmethodetitel die een gebruiker ziet tijdens het afrekenen."
 
@@ -254,92 +267,82 @@ msgid "Bizum"
 msgstr "Bizum"
 
 #: includes/admin/monei-bizum-settings.php:65
-#: includes/admin/monei-cc-settings.php:69
+#: includes/admin/monei-cc-settings.php:71
 #: includes/admin/monei-mbway-settings.php:35
 #: includes/admin/monei-multibanco-settings.php:35
-#: includes/admin/monei-paypal-settings.php:65
+#: includes/admin/monei-paypal-settings.php:68
 msgid "Description"
 msgstr "Beschrijving"
 
 #: includes/admin/monei-bizum-settings.php:67
-#: includes/admin/monei-cc-settings.php:71
-#: includes/admin/monei-paypal-settings.php:67
-msgid ""
-"This description is only displayed when using redirect mode. It will be "
-"shown to customers before they are redirected to the payment page."
-msgstr ""
-"Deze beschrijving wordt alleen weergegeven bij gebruik van redirect-modus. Het wordt "
-"aan klanten getoond voordat ze worden doorgestuurd naar de betalingspagina."
+#: includes/admin/monei-cc-settings.php:73
+#: includes/admin/monei-paypal-settings.php:70
+msgid "This description is only displayed when using redirect mode. It will be shown to customers before they are redirected to the payment page."
+msgstr "Deze beschrijving wordt alleen weergegeven bij gebruik van redirect-modus. Het wordt aan klanten getoond voordat ze worden doorgestuurd naar de betalingspagina."
 
 #: includes/admin/monei-bizum-settings.php:68
-msgid ""
-"You will be redirected to Bizum to complete the payment. Powered by MONEI."
-msgstr ""
-"U wordt doorgestuurd naar Bizum om de betaling te voltooien. Aangedreven door MONEI."
+msgid "You will be redirected to Bizum to complete the payment. Powered by MONEI."
+msgstr "U wordt doorgestuurd naar Bizum om de betaling te voltooien. Mogelijk gemaakt door MONEI."
 
 #: includes/admin/monei-bizum-settings.php:72
 msgid "Bizum Style"
 msgstr "Bizum Stijl"
 
 #: includes/admin/monei-bizum-settings.php:74
-msgid ""
-"Configure in JSON format the style of the Bizum component. Documentation: "
-msgstr ""
-"Configureer in JSON-formaat de stijl van het Bizum-component. Documentatie: "
+msgid "Configure in JSON format the style of the Bizum component. Documentation: "
+msgstr "Configureer in JSON-formaat de stijl van het Bizum-component. Documentatie: "
 
-#: includes/admin/monei-cc-settings.php:31
+#: includes/admin/monei-cc-settings.php:34
 msgid "Enable Credit Card by MONEI"
 msgstr "Schakel Creditcard via MONEI in"
 
-#: includes/admin/monei-cc-settings.php:39
-msgid ""
-"If disabled the credit card input will be rendered directly on the checkout "
-"page.<br>It is recommended to enable redirection in cases where card "
-"payments do not function correctly."
-msgstr ""
-"Indien uitgeschakeld wordt het creditcardinvoerveld direct op de afrekenenpagina "
-"weergegeven.<br>Het wordt aanbevolen om omleiding in te schakelen in gevallen waar kaartbetalingen "
-"niet correct functioneren."
+#: includes/admin/monei-cc-settings.php:42
+msgid "If disabled the credit card input will be rendered directly on the checkout page.<br>It is recommended to enable redirection in cases where card payments do not function correctly."
+msgstr "Indien uitgeschakeld wordt het creditcardinvoerveld direct op de afrekenpagina weergegeven.<br>Het wordt aanbevolen om omleiding in te schakelen in gevallen waar kaartbetalingen niet correct functioneren."
 
-#: includes/admin/monei-cc-settings.php:49
+#: includes/admin/monei-cc-settings.php:51
 msgid "Credit Card"
 msgstr "Creditcard"
 
-#: includes/admin/monei-cc-settings.php:72
-msgid ""
-"You will be redirected to Credit Card to complete the payment. Powered by "
-"MONEI."
-msgstr ""
-"U wordt doorgestuurd naar Creditcard om de betaling te voltooien. Aangedreven door "
-"MONEI."
+#: includes/admin/monei-cc-settings.php:74
+msgid "You will be redirected to Credit Card to complete the payment. Powered by MONEI."
+msgstr "U wordt doorgestuurd naar Creditcard om de betaling te voltooien. Mogelijk gemaakt door MONEI."
 
-#: includes/admin/monei-cc-settings.php:76
+#: includes/admin/monei-cc-settings.php:78
+msgid "Card Field Layout"
+msgstr "Indeling van kaartvelden"
+
+#: includes/admin/monei-cc-settings.php:80
+msgid "Show the card fields on a single line, or as separate card number, expiry and CVC fields."
+msgstr "Toon de kaartvelden op één regel, of als aparte velden voor kaartnummer, vervaldatum en CVC."
+
+#: includes/admin/monei-cc-settings.php:84
+msgid "Single line"
+msgstr "Eén regel"
+
+#: includes/admin/monei-cc-settings.php:85
+msgid "Separate fields"
+msgstr "Aparte velden"
+
+#: includes/admin/monei-cc-settings.php:89
 msgid "Card Input Style"
 msgstr "Kaartinvoer Stijl"
 
-#: includes/admin/monei-cc-settings.php:78
-msgid ""
-"Configure in JSON format the style of the Card Input component. "
-"Documentation: "
-msgstr ""
-"Configureer in JSON-formaat de stijl van het Kaartinvoer-component. "
-"Documentatie: "
+#: includes/admin/monei-cc-settings.php:91
+msgid "Configure in JSON format the style of the card fields. Applies to both the single line and the separate fields layouts. Documentation: "
+msgstr "Configureer in JSON-formaat de stijl van de kaartvelden. Geldt voor zowel de indeling op één regel als die met aparte velden. Documentatie: "
 
-#: includes/admin/monei-cc-settings.php:83
+#: includes/admin/monei-cc-settings.php:96
 msgid "Saved cards"
 msgstr "Opgeslagen kaarten"
 
-#: includes/admin/monei-cc-settings.php:85
+#: includes/admin/monei-cc-settings.php:98
 msgid "Enable payments via saved cards"
 msgstr "Schakel betalingen via opgeslagen kaarten in"
 
-#: includes/admin/monei-cc-settings.php:87
-msgid ""
-"If enabled, customers will be able to pay with a saved card during checkout. "
-"Card details are saved on MONEI servers, not on your store."
-msgstr ""
-"Indien ingeschakeld kunnen klanten tijdens het afrekenen met een opgeslagen kaart betalen. "
-"Kaartgegevens worden opgeslagen op MONEI-servers, niet in uw winkel."
+#: includes/admin/monei-cc-settings.php:100
+msgid "If enabled, customers will be able to pay with a saved card during checkout. Card details are saved on MONEI servers, not on your store."
+msgstr "Indien ingeschakeld kunnen klanten tijdens het afrekenen met een opgeslagen kaart betalen. Kaartgegevens worden opgeslagen op MONEI-servers, niet in uw winkel."
 
 #: includes/admin/monei-mbway-settings.php:31
 msgid "Enable MBWay by MONEI"
@@ -351,10 +354,8 @@ msgid "Payment method description shown to customers during checkout."
 msgstr "Betaalmethodebeschrijving getoond aan klanten tijdens het afrekenen."
 
 #: includes/admin/monei-mbway-settings.php:38
-msgid ""
-"You will be redirected to MBWay to complete the payment. Powered by MONEI."
-msgstr ""
-"U wordt doorgestuurd naar MBWay om de betaling te voltooien. Aangedreven door MONEI."
+msgid "You will be redirected to MBWay to complete the payment. Powered by MONEI."
+msgstr "U wordt doorgestuurd naar MBWay om de betaling te voltooien. Mogelijk gemaakt door MONEI."
 
 #: includes/admin/monei-mbway-settings.php:45
 msgid "MBWay"
@@ -365,148 +366,154 @@ msgid "Enable Multibanco by MONEI"
 msgstr "Schakel Multibanco via MONEI in"
 
 #: includes/admin/monei-multibanco-settings.php:38
-msgid ""
-"You will be redirected to Multibanco to complete the payment. Powered by "
-"MONEI."
-msgstr ""
-"U wordt doorgestuurd naar Multibanco om de betaling te voltooien. Aangedreven door "
-"MONEI."
+msgid "You will be redirected to Multibanco to complete the payment. Powered by MONEI."
+msgstr "U wordt doorgestuurd naar Multibanco om de betaling te voltooien. Mogelijk gemaakt door MONEI."
 
 #: includes/admin/monei-multibanco-settings.php:45
 msgid "Multibanco"
 msgstr "Multibanco"
 
-#: includes/admin/monei-paypal-settings.php:31
+#: includes/admin/monei-paypal-settings.php:34
 msgid "Enable PayPal by MONEI"
 msgstr "Schakel PayPal via MONEI in"
 
-#: includes/admin/monei-paypal-settings.php:39
-msgid ""
-"If disabled the PayPal button will be rendered directly on the checkout "
-"page. It is recommended to enable redirection in cases where PayPal payments "
-"do not function correctly."
-msgstr ""
-"Indien uitgeschakeld wordt de PayPal-knop direct op de afrekenenpagina weergegeven. "
-"Het wordt aanbevolen om omleiding in te schakelen in gevallen waar PayPal-betalingen "
-"niet correct functioneren."
+#: includes/admin/monei-paypal-settings.php:42
+msgid "If disabled the PayPal button will be rendered directly on the checkout page. It is recommended to enable redirection in cases where PayPal payments do not function correctly."
+msgstr "Indien uitgeschakeld wordt de PayPal-knop direct op de afrekenpagina weergegeven. Het wordt aanbevolen om omleiding in te schakelen in gevallen waar PayPal-betalingen niet correct functioneren."
 
-#: includes/admin/monei-paypal-settings.php:45
+#: includes/admin/monei-paypal-settings.php:48
 msgid "PayPal"
 msgstr "PayPal"
 
-#: includes/admin/monei-paypal-settings.php:68
-msgid ""
-"You will be redirected to PayPal to complete the payment. Powered by MONEI."
-msgstr ""
-"U wordt doorgestuurd naar PayPal om de betaling te voltooien. Aangedreven door MONEI."
+#: includes/admin/monei-paypal-settings.php:71
+msgid "You will be redirected to PayPal to complete the payment. Powered by MONEI."
+msgstr "U wordt doorgestuurd naar PayPal om de betaling te voltooien. Mogelijk gemaakt door MONEI."
 
-#: includes/admin/monei-paypal-settings.php:72
+#: includes/admin/monei-paypal-settings.php:75
 msgid "PayPal Style"
 msgstr "PayPal Stijl"
 
-#: includes/admin/monei-paypal-settings.php:74
-msgid ""
-"Configure in JSON format the style of the PayPal component. Documentation: "
-msgstr ""
-"Configureer in JSON-formaat de stijl van het PayPal-component. Documentatie: "
+#: includes/admin/monei-paypal-settings.php:77
+msgid "Configure in JSON format the style of the PayPal component. Documentation: "
+msgstr "Configureer in JSON-formaat de stijl van het PayPal-component. Documentatie: "
 
-#: includes/class-wc-monei-ipn.php:151
+#: includes/admin/monei-paypal-settings.php:84
+msgid "Enable PayPal express checkout"
+msgstr "Express afrekenen met PayPal inschakelen"
+
+#: includes/admin/monei-paypal-settings.php:86
+msgid "Show an express checkout button that lets customers pay with their PayPal address, without filling in the checkout form."
+msgstr "Toon een knop voor express afrekenen waarmee klanten kunnen betalen met hun PayPal-adres, zonder het afrekenformulier in te vullen."
+
+#: includes/admin/monei-paypal-settings.php:93
+msgid "Select where the PayPal express checkout button is displayed."
+msgstr "Selecteer waar de PayPal-knop voor express afrekenen wordt weergegeven."
+
+#. translators: %s: link to the MONEI PayPal style documentation
+#: includes/admin/monei-paypal-settings.php:106
+#, php-format
+msgid "Configure in JSON format the style of the PayPal express checkout button. Documentation: %s"
+msgstr "Configureer in JSON-formaat de stijl van de PayPal-knop voor express afrekenen. Documentatie: %s"
+
+#: includes/admin/monei-paypal-settings.php:107
+msgid "MONEI PayPal Style"
+msgstr "MONEI PayPal-stijl"
+
+#: includes/class-wc-monei-ipn.php:221
 msgid "HTTP Notification received - <strong>Payment Pending</strong> "
 msgstr "HTTP-melding ontvangen - <strong>Betaling In Behandeling</strong> "
 
-#: includes/class-wc-monei-ipn.php:152 includes/class-wc-monei-ipn.php:189
-#: includes/class-wc-monei-ipn.php:220 includes/class-wc-monei-ipn.php:236
-#: includes/class-wc-monei-ipn.php:247
-#: includes/class-wc-monei-redirect-hooks.php:251
-#: includes/class-wc-monei-redirect-hooks.php:258
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:167
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:174
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:227
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:234
+#: includes/class-wc-monei-ipn.php:222
+#: includes/class-wc-monei-ipn.php:266
+#: includes/class-wc-monei-ipn.php:279
+#: includes/class-wc-monei-ipn.php:295
+#: includes/class-wc-monei-ipn.php:306
+#: includes/class-wc-monei-redirect-hooks.php:294
+#: includes/class-wc-monei-redirect-hooks.php:301
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:170
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:177
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:237
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:244
 msgid "MONEI Transaction id: "
 msgstr "MONEI Transactie-ID: "
 
-#: includes/class-wc-monei-ipn.php:153 includes/class-wc-monei-ipn.php:190
-#: includes/class-wc-monei-ipn.php:221 includes/class-wc-monei-ipn.php:237
-#: includes/class-wc-monei-ipn.php:249
-#: includes/class-wc-monei-redirect-hooks.php:252
-#: includes/class-wc-monei-redirect-hooks.php:259
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:168
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:175
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:228
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:235
+#: includes/class-wc-monei-ipn.php:223
+#: includes/class-wc-monei-ipn.php:267
+#: includes/class-wc-monei-ipn.php:280
+#: includes/class-wc-monei-ipn.php:296
+#: includes/class-wc-monei-ipn.php:308
+#: includes/class-wc-monei-redirect-hooks.php:295
+#: includes/class-wc-monei-redirect-hooks.php:302
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:171
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:178
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:238
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:245
 msgid "MONEI Status Message: "
 msgstr "MONEI Statusbericht: "
 
-#: includes/class-wc-monei-ipn.php:155
+#: includes/class-wc-monei-ipn.php:227
 msgid "Payment pending confirmation"
 msgstr "Betaling wacht op bevestiging"
 
-#: includes/class-wc-monei-ipn.php:161
+#: includes/class-wc-monei-ipn.php:234
 msgid "HTTP Notification received - <strong>Payment Failed</strong> "
 msgstr "HTTP-melding ontvangen - <strong>Betaling Mislukt</strong> "
 
-#: includes/class-wc-monei-ipn.php:168
+#: includes/class-wc-monei-ipn.php:241
 msgid "HTTP Notification received - <strong>Payment Cancelled</strong> "
 msgstr "HTTP-melding ontvangen - <strong>Betaling Geannuleerd</strong> "
 
-#: includes/class-wc-monei-ipn.php:169
+#: includes/class-wc-monei-ipn.php:242
 msgid "Cancelled by MONEI: "
 msgstr "Geannuleerd door MONEI: "
 
-#: includes/class-wc-monei-ipn.php:177
+#: includes/class-wc-monei-ipn.php:251
 msgid "HTTP Notification received - <strong>Payment Expired</strong> "
 msgstr "HTTP-melding ontvangen - <strong>Betaling Verlopen</strong> "
 
-#: includes/class-wc-monei-ipn.php:178
+#: includes/class-wc-monei-ipn.php:252
 msgid "Payment expired: "
 msgstr "Betaling verlopen: "
 
-#: includes/class-wc-monei-ipn.php:188
+#: includes/class-wc-monei-ipn.php:265
 msgid "HTTP Notification received - <strong>Payment Authorized</strong> "
 msgstr "HTTP-melding ontvangen - <strong>Betaling Geautoriseerd</strong> "
 
-#: includes/class-wc-monei-ipn.php:192
-#: includes/class-wc-monei-redirect-hooks.php:254
+#: includes/class-wc-monei-ipn.php:269
+#: includes/class-wc-monei-redirect-hooks.php:297
 msgid "Order On-Hold by MONEI"
 msgstr "Bestelling In de Wacht door MONEI"
 
-#. translators: 1: Order amount, 2: Notification amount
-#: includes/class-wc-monei-ipn.php:211
-#, php-format
-msgid ""
-"Validation error: Order vs. Notification amounts do not match (order: %1$s - "
-"received: %2$s)."
-msgstr ""
-"Validatiefout: Bestel- en meldingsbedragen komen niet overeen (bestelling: %1$s - "
-"ontvangen: %2$s)."
-
-#: includes/class-wc-monei-ipn.php:219
+#: includes/class-wc-monei-ipn.php:278
 msgid "HTTP Notification received - <strong>Payment Completed</strong> "
 msgstr "HTTP-melding ontvangen - <strong>Betaling Voltooid</strong> "
 
-#: includes/class-wc-monei-ipn.php:228
-#: includes/class-wc-monei-redirect-hooks.php:264
+#: includes/class-wc-monei-ipn.php:287
+#: includes/class-wc-monei-redirect-hooks.php:307
 msgid "Order Completed by MONEI"
 msgstr "Bestelling Voltooid door MONEI"
 
-#: includes/class-wc-monei-ipn.php:235
+#: includes/class-wc-monei-ipn.php:294
 msgid "HTTP Notification received - <strong>Payment Refunded</strong> "
 msgstr "HTTP-melding ontvangen - <strong>Betaling Terugbetaald</strong> "
 
-#: includes/class-wc-monei-ipn.php:239
+#: includes/class-wc-monei-ipn.php:298
 msgid "Payment refunded by MONEI"
 msgstr "Betaling terugbetaald door MONEI"
 
-#: includes/class-wc-monei-ipn.php:246
-msgid ""
-"HTTP Notification received - <strong>Payment Partially Refunded</strong> "
-msgstr ""
-"HTTP-melding ontvangen - <strong>Betaling Gedeeltelijk Terugbetaald</strong> "
+#: includes/class-wc-monei-ipn.php:305
+msgid "HTTP Notification received - <strong>Payment Partially Refunded</strong> "
+msgstr "HTTP-melding ontvangen - <strong>Betaling Gedeeltelijk Terugbetaald</strong> "
 
-#: includes/class-wc-monei-ipn.php:248
+#: includes/class-wc-monei-ipn.php:307
 msgid "Refunded amount: "
 msgstr "Terugbetaald bedrag: "
+
+#. translators: 1: Order amount, 2: Notification amount
+#: includes/class-wc-monei-ipn.php:334
+#, php-format
+msgid "Validation error: Order vs. Notification amounts do not match (order: %1$s - received: %2$s)."
+msgstr "Validatiefout: Bestel- en meldingsbedragen komen niet overeen (bestelling: %1$s - ontvangen: %2$s)."
 
 #: includes/class-wc-monei-payment-method-display.php:78
 msgid "MONEI Payment Details"
@@ -524,140 +531,158 @@ msgstr "Transactie-ID:"
 msgid "Payment Status:"
 msgstr "Betalingsstatus:"
 
-#: includes/class-wc-monei-redirect-hooks.php:57
+#: includes/class-wc-monei-redirect-hooks.php:59
 msgid "The payment failed. Please try again"
 msgstr "De betaling is mislukt. Probeer het opnieuw"
 
-#: includes/class-wc-monei-redirect-hooks.php:78
-#: includes/class-wc-monei-redirect-hooks.php:84
+#: includes/class-wc-monei-redirect-hooks.php:80
+#: includes/class-wc-monei-redirect-hooks.php:86
 msgid "MONEI Status: "
 msgstr "MONEI Status: "
 
-#: includes/class-wc-monei-redirect-hooks.php:79
-#: includes/class-wc-monei-redirect-hooks.php:85
+#: includes/class-wc-monei-redirect-hooks.php:81
+#: includes/class-wc-monei-redirect-hooks.php:87
 msgid "MONEI message: "
 msgstr "MONEI bericht: "
 
-#: includes/class-wc-monei-redirect-hooks.php:83
+#: includes/class-wc-monei-redirect-hooks.php:85
 msgid "Order Cancelled: "
 msgstr "Bestelling Geannuleerd: "
 
-#: includes/class-wc-monei-redirect-hooks.php:122
+#: includes/class-wc-monei-redirect-hooks.php:124
 msgid "Unable to add payment method to your account."
 msgstr "Kan betaalmethode niet toevoegen aan uw account."
 
-#: includes/class-wc-monei-redirect-hooks.php:184
+#: includes/class-wc-monei-redirect-hooks.php:196
 msgid "Error while adding your payment method to MONEI. Payment ID: "
 msgstr "Fout bij toevoegen van uw betaalmethode aan MONEI. Betaling-ID: "
 
 #. translators: 1: Order amount, 2: Payment amount
-#: includes/class-wc-monei-redirect-hooks.php:228
+#: includes/class-wc-monei-redirect-hooks.php:271
 #, php-format
-msgid ""
-"Validation error: Order vs. Payment amounts do not match (order: %1$s - "
-"received: %2$s)."
-msgstr ""
-"Validatiefout: Bestel- en betalingsbedragen komen niet overeen (bestelling: %1$s - "
-"ontvangen: %2$s)."
+msgid "Validation error: Order vs. Payment amounts do not match (order: %1$s - received: %2$s)."
+msgstr "Validatiefout: Bestel- en betalingsbedragen komen niet overeen (bestelling: %1$s - ontvangen: %2$s)."
 
-#: includes/class-wc-monei-redirect-hooks.php:250
+#: includes/class-wc-monei-redirect-hooks.php:293
 msgid "Payment verified via redirect - <strong>Payment Authorized</strong>"
 msgstr "Betaling geverifieerd via redirect - <strong>Betaling Geautoriseerd</strong>"
 
-#: includes/class-wc-monei-redirect-hooks.php:257
+#: includes/class-wc-monei-redirect-hooks.php:300
 msgid "Payment verified via redirect - <strong>Payment Completed</strong>"
 msgstr "Betaling geverifieerd via redirect - <strong>Betaling Voltooid</strong>"
 
 #: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:129
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:183
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:190
 msgid "Payment Method Subscription Change"
 msgstr "Wijziging Betaalmethode Abonnement"
 
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:166
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:226
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:169
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:236
 msgid "Success Renewal scheduled_subscription_payment."
 msgstr "Succesvolle vernieuwing scheduled_subscription_payment."
 
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:173
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:186
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:233
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:247
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:176
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:189
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:243
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:257
 msgid "Error Renewal scheduled_subscription_payment. Reason: "
 msgstr "Fout Vernieuwing scheduled_subscription_payment. Reden: "
 
 #. translators: 1) card brand 2) last 4 digits
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:308
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:307
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:311
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:317
 #, php-format
 msgid "%1$s card ending in %2$s"
 msgstr "%1$s kaart eindigend op %2$s"
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:246
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:268
 msgid "MONEI Refund Approved:"
 msgstr "MONEI Terugbetaling Goedgekeurd:"
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:252
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:274
 msgid "Refund error: "
 msgstr "Terugbetalingsfout: "
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:267
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:289
 msgid "Save payment information to my account for future purchases."
 msgstr "Sla betalingsinformatie op in mijn account voor toekomstige aankopen."
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:339
-msgid "MONEI needs an API Key in order to work. Disabling the gateway."
-msgstr "MONEI heeft een API Key nodig om te werken. Gateway wordt uitgeschakeld."
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:325
+msgid "This payment method is not available."
+msgstr "Deze betaalmethode is niet beschikbaar."
 
-#: src/Gateways/Blocks/MoneiAppleGoogleBlocksSupport.php:111
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:78
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:216
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:399
+#: src/Templates/NoticeGatewayNotAvailableApi.php:24
+msgid "MONEI API Key or Account ID is missing."
+msgstr "MONEI API-sleutel of account ID ontbreekt."
+
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:399
+msgid "The checkout does not show this payment method until you add them."
+msgstr "Deze betaalmethode wordt pas bij het afrekenen getoond als u deze gegevens hebt toegevoegd."
+
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:474
+msgid "Product page"
+msgstr "Productpagina"
+
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:475
+msgid "Cart page"
+msgstr "Winkelwagenpagina"
+
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:476
+msgid "Checkout page"
+msgstr "Afrekenpagina"
+
+#: src/Gateways/Blocks/MoneiAppleGoogleBlocksSupport.php:122
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:77
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:270
 #: src/Gateways/PaymentMethods/WCGatewayMoneiBizum.php:70
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:110
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:118
 #: src/Gateways/PaymentMethods/WCGatewayMoneiMBWay.php:64
 #: src/Gateways/PaymentMethods/WCGatewayMoneiMultibanco.php:63
-#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:69
+#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:78
 msgid "Test Mode"
 msgstr "Testmodus"
 
 #: src/Gateways/Blocks/MoneiCCBlocksSupport.php:125
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:402
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:437
 msgid "Cardholder Name"
 msgstr "Naam Kaarthouder"
 
 #: src/Gateways/Blocks/MoneiCCBlocksSupport.php:126
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:490
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:536
 msgid "Please enter a valid name. Special characters are not allowed."
 msgstr "Voer een geldige naam in. Speciale tekens zijn niet toegestaan."
 
 #: src/Gateways/Blocks/MoneiCCBlocksSupport.php:127
-msgid "Please check your card details."
-msgstr "Controleer uw kaartgegevens."
-
-#: src/Gateways/Blocks/MoneiCCBlocksSupport.php:128
-#: assets/js/monei-block-checkout-bizum.js:213
-#: assets/js/monei-block-checkout-paypal.js:236
-#: public/js/monei-block-checkout-bizum.min.js:263
-#: public/js/monei-block-checkout-paypal.min.js:286
+#: assets/js/monei-block-checkout-bizum.js:218
+#: assets/js/monei-block-checkout-paypal.js:240
 msgid "MONEI token could not be generated."
 msgstr "MONEI-token kon niet worden gegenereerd."
 
-#: src/Gateways/Blocks/MoneiCCBlocksSupport.php:129
+#: src/Gateways/Blocks/MoneiCCBlocksSupport.php:128
 msgid "You will be redirected to the payment page"
 msgstr "U wordt doorgestuurd naar de betalingspagina"
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:66
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:65
 msgid "MONEI - Apple Pay / Google Pay"
 msgstr "MONEI - Apple Pay / Google Pay"
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:67
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:66
 msgid "Accept Apple Pay and Google Pay payments."
 msgstr "Accepteer Apple Pay en Google Pay betalingen."
 
 #. translators: %s: JSON error message
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:151
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:168
 #, php-format
 msgid "Apple Pay / Google Pay Style field contains invalid JSON: %s"
 msgstr "Apple Pay / Google Pay Stijlveld bevat ongeldige JSON: %s"
+
+#. translators: %s: JSON error message
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:202
+#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:193
+#, php-format
+msgid "Express Checkout Button Style field contains invalid JSON: %s"
+msgstr "Het stijlveld van de knop voor express afrekenen bevat ongeldige JSON: %s"
 
 #: src/Gateways/PaymentMethods/WCGatewayMoneiBizum.php:49
 msgid "MONEI - Bizum"
@@ -668,26 +693,26 @@ msgid "Accept Bizum payments."
 msgstr "Accepteer Bizum-betalingen."
 
 #. translators: %s: JSON error message
-#: src/Gateways/PaymentMethods/WCGatewayMoneiBizum.php:152
+#: src/Gateways/PaymentMethods/WCGatewayMoneiBizum.php:147
 #, php-format
 msgid "Bizum Style field contains invalid JSON: %s"
 msgstr "Bizum Stijlveld bevat ongeldige JSON: %s"
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:80
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:94
 msgid "MONEI - Credit Card"
 msgstr "MONEI - Creditcard"
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:81
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:95
 msgid "Accept credit card payments."
 msgstr "Accepteer creditcardbetalingen."
 
 #. translators: %s: JSON error message
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:221
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:248
 #, php-format
 msgid "Card Input Style field contains invalid JSON: %s"
 msgstr "Kaartinvoer Stijlveld bevat ongeldige JSON: %s"
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:335
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:370
 msgid "Pay via MONEI: you can add your payment method for future payments."
 msgstr "Betaal via MONEI: u kunt uw betaalmethode toevoegen voor toekomstige betalingen."
 
@@ -707,613 +732,1015 @@ msgstr "MONEI - Multibanco"
 msgid "Accept Multibanco payments."
 msgstr "Accepteer Multibanco-betalingen."
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:48
+#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:57
 msgid "MONEI - PayPal"
 msgstr "MONEI - PayPal"
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:49
+#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:58
 msgid "Accept PayPal payments."
 msgstr "Accepteer PayPal-betalingen."
 
 #. translators: %s: JSON error message
-#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:155
+#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:159
 #, php-format
 msgid "PayPal Style field contains invalid JSON: %s"
 msgstr "PayPal Stijlveld bevat ongeldige JSON: %s"
 
 #: src/Helpers/CardBrandHelper.php:38
+#: src/Settings/PaymentMethodNotices.php:313
 msgid "Card"
 msgstr "Kaart"
 
-#: src/Services/MoneiApplePayVerificationService.php:57
+#. translators: %s: MONEI payment ID.
+#: src/Services/agent/AgentOrder.php:179
+#, php-format
+msgid "An additional MONEI payment (%s) succeeded on this paid order. Review for a possible duplicate charge and refund."
+msgstr "Er is een extra MONEI-betaling (%s) geslaagd voor deze al betaalde bestelling. Controleer of er dubbel is afgeschreven en betaal zo nodig terug."
+
+#. translators: %s: MONEI payment ID.
+#: src/Services/agent/AgentOrder.php:197
+#, php-format
+msgid "MONEI payment %s succeeded or was authorized after this order was cancelled. Review the payment and refund if needed."
+msgstr "MONEI-betaling %s is geslaagd of geautoriseerd nadat deze bestelling was geannuleerd. Controleer de betaling en betaal zo nodig terug."
+
+#. translators: %s: MONEI payment ID.
+#: src/Services/agent/AgentOrder.php:206
+#, php-format
+msgid "MONEI payment %s was authorized for an earlier checkout attempt. Review it against the current order before fulfillment."
+msgstr "MONEI-betaling %s is geautoriseerd voor een eerdere afrekenpoging. Vergelijk de betaling met de huidige bestelling voordat u de bestelling afhandelt."
+
+#. translators: %s: MONEI payment ID.
+#: src/Services/agent/AgentOrder.php:215
+#, php-format
+msgid "MONEI payment %s received while the order is held for review. Review the payments before fulfillment."
+msgstr "MONEI-betaling %s is ontvangen terwijl de bestelling in de wacht staat voor controle. Controleer de betalingen voordat u de bestelling afhandelt."
+
+#. translators: %s: MONEI payment ID.
+#: src/Services/agent/AgentOrder.php:226
+#, php-format
+msgid "MONEI payment %s differs from its checkout attempt or from the current order total or currency. Review it before fulfillment."
+msgstr "MONEI-betaling %s wijkt af van de bijbehorende afrekenpoging of van het huidige totaal of de valuta van de bestelling. Controleer de betaling voordat u de bestelling afhandelt."
+
+#. translators: %s: MONEI payment ID.
+#: src/Services/agent/AgentOrder.php:234
+#, php-format
+msgid "MONEI payment %s succeeded for an earlier checkout attempt whose items or shipping differ from the current order. Review it before fulfillment."
+msgstr "MONEI-betaling %s is geslaagd voor een eerdere afrekenpoging waarvan de artikelen of de verzending afwijken van de huidige bestelling. Controleer de betaling voordat u de bestelling afhandelt."
+
+#: src/Services/agent/AgentOrder.php:372
+msgid "A requested item or quantity is unavailable."
+msgstr "Een gevraagd artikel of aantal is niet beschikbaar."
+
+#: src/Services/agent/AgentOrder.php:378
+msgid "Choose an available shipping option."
+msgstr "Kies een beschikbare verzendoptie."
+
+#: src/Services/agent/AgentRegistration.php:209
+msgid "Agent sales could not be turned off at MONEI. Revoke the key in the MONEI Dashboard."
+msgstr "Verkoop via AI-agents kon niet worden uitgeschakeld bij MONEI. Trek de sleutel in via het MONEI Dashboard."
+
+#: src/Services/agent/AgentRegistration.php:221
+msgid "MONEI rejected the agent shop registration. Check the storefront address."
+msgstr "MONEI heeft de registratie van de agentwinkel geweigerd. Controleer het adres van de winkel."
+
+#: src/Services/agent/AgentRegistration.php:223
+msgid "This storefront is registered to another MONEI account. Contact MONEI support."
+msgstr "Deze winkel is geregistreerd bij een ander MONEI-account. Neem contact op met MONEI-ondersteuning."
+
+#: src/Services/agent/AgentRegistration.php:225
+msgid "MONEI could not update the agent shop registration."
+msgstr "MONEI kon de registratie van de agentwinkel niet bijwerken."
+
+#: src/Services/CustomerService.php:205
+msgid "MONEI customer"
+msgstr "MONEI-klant"
+
+#: src/Services/CustomerService.php:238
+msgid "The MONEI customer is kept because the user has an active subscription that MONEI charges."
+msgstr "De MONEI-klant blijft behouden omdat de gebruiker een actief abonnement heeft dat via MONEI wordt afgeschreven."
+
+#: src/Services/CustomerService.php:247
+msgid "A MONEI customer could not be deleted. The MONEI log has its ID."
+msgstr "Een MONEI-klant kon niet worden verwijderd. De ID staat in het MONEI-logboek."
+
+#: src/Services/express/ExpressCartBackup.php:329
+msgid "We could not put your cart back after the express checkout. Please check your cart before ordering."
+msgstr "We konden uw winkelwagen niet herstellen na het express afrekenen. Controleer uw winkelwagen voordat u bestelt."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:205
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:749
+msgid "No shipping method is available for this address."
+msgstr "Er is geen verzendmethode beschikbaar voor dit adres."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:329
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:569
+msgid "The payment amount did not match your cart, so nothing was charged. Please try again."
+msgstr "Het te betalen bedrag kwam niet overeen met uw winkelwagen, dus er is niets afgeschreven. Probeer het opnieuw."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:355
+msgid "That shipping method is not available."
+msgstr "Die verzendmethode is niet beschikbaar."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:452
+msgid "This product could not be added to the cart."
+msgstr "Dit product kon niet aan de winkelwagen worden toegevoegd."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:502
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1539
+msgid "Express checkout is not available."
+msgstr "Express afrekenen is niet beschikbaar."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:508
+msgid "The wallet did not return a payment token."
+msgstr "De wallet heeft geen betalingstoken teruggestuurd."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:515
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1515
+msgid "Your express checkout session expired. Please reload the page."
+msgstr "Uw sessie voor express afrekenen is verlopen. Laad de pagina opnieuw."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:519
+msgid "Your cart is empty."
+msgstr "Uw winkelwagen is leeg."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:540
+msgid "The wallet did not return an email address, which is required to place the order."
+msgstr "De wallet heeft geen e-mailadres teruggestuurd. Dit is nodig om de bestelling te plaatsen."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:579
+msgid "Express checkout payment could not be started."
+msgstr "De betaling via express afrekenen kon niet worden gestart."
+
+#. translators: %s: express checkout surface, e.g. product page
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:587
+#, php-format
+msgid "Order placed through MONEI express checkout (%s)."
+msgstr "Bestelling geplaatst via MONEI express afrekenen (%s)."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:635
+msgid "Your order could not be created."
+msgstr "Uw bestelling kon niet worden aangemaakt."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:699
+msgid "Express checkout cannot take subscription payments with this payment method."
+msgstr "Abonnementsbetalingen zijn met deze betaalmethode niet mogelijk via express afrekenen."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:703
+msgid "This product needs the regular checkout. Please continue there."
+msgstr "Dit product kan alleen via de gewone afrekenpagina worden gekocht. Ga daar verder."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:841
+msgid "Express checkout could not complete your order."
+msgstr "Uw bestelling kon niet worden voltooid via express afrekenen."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:928
+msgid "This product is not available."
+msgstr "Dit product is niet beschikbaar."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:938
+msgid "This product cannot be bought with express checkout."
+msgstr "Dit product kan niet via express afrekenen worden gekocht."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:968
+msgid "Please choose product options before paying."
+msgstr "Kies de productopties voordat u betaalt."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1056
+msgid "Subtotal"
+msgstr "Subtotaal"
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1065
+msgid "Discount"
+msgstr "Korting"
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1079
+msgid "Shipping"
+msgstr "Verzending"
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1088
+msgid "Tax"
+msgstr "Belasting"
+
+#: src/Services/express/ExpressCheckoutAssets.php:189
+msgid "Express checkout"
+msgstr "Express afrekenen"
+
+#: src/Services/express/ExpressCheckoutAssets.php:238
+msgid "Express checkout is unavailable right now. Please use the regular checkout."
+msgstr "Express afrekenen is op dit moment niet beschikbaar. Gebruik de gewone afrekenpagina."
+
+#: src/Services/MoneiApplePayVerificationService.php:59
 msgid "Apple Pay domain registration failed: unable to determine domain."
 msgstr "Apple Pay domeinregistratie mislukt: kan domein niet bepalen."
 
-#: src/Services/MoneiApplePayVerificationService.php:64
+#: src/Services/MoneiApplePayVerificationService.php:66
 msgid "Apple Pay domain registered successfully."
 msgstr "Apple Pay domein succesvol geregistreerd."
 
-#: src/Services/MoneiApplePayVerificationService.php:71
+#: src/Services/MoneiApplePayVerificationService.php:73
 msgid "Apple Pay domain registration failed. Please check the logs."
 msgstr "Apple Pay domeinregistratie mislukt. Controleer de logs."
 
 #: src/Services/MoneiStatusCodeHandler.php:22
 msgid "Transaction approved"
-msgstr ""
+msgstr "Transactie goedgekeurd"
 
 #: src/Services/MoneiStatusCodeHandler.php:24
 msgid "Service internal error. Please contact support"
-msgstr ""
+msgstr "Interne servicefout. Neem contact op met de ondersteuning"
 
 #: src/Services/MoneiStatusCodeHandler.php:26
-msgid ""
-"Error with payment processor configuration. Check this in your dashboard or "
-"contact MONEI for support"
-msgstr ""
+msgid "Error with payment processor configuration. Check this in your dashboard or contact MONEI for support"
+msgstr "Fout in de configuratie van de betalingsverwerker. Controleer dit in uw dashboard of neem contact op met MONEI voor ondersteuning"
 
 #: src/Services/MoneiStatusCodeHandler.php:28
 msgid "Invalid or inactive MID. Please contact the acquiring entity"
-msgstr ""
+msgstr "Ongeldige of inactieve MID. Neem contact op met de acquirer"
 
 #: src/Services/MoneiStatusCodeHandler.php:30
-msgid ""
-"Operation not allowed/configured for this merchant. Please contact the "
-"acquiring entity or MONEI for support"
-msgstr ""
+msgid "Operation not allowed/configured for this merchant. Please contact the acquiring entity or MONEI for support"
+msgstr "Bewerking niet toegestaan/geconfigureerd voor deze verkoper. Neem contact op met de acquirer of met MONEI voor ondersteuning"
 
 #: src/Services/MoneiStatusCodeHandler.php:32
-msgid ""
-"Partial captures are not enabled in your account, please contact MONEI "
-"support"
-msgstr ""
+msgid "Partial captures are not enabled in your account, please contact MONEI support"
+msgstr "Gedeeltelijk vastleggen van betalingen is niet ingeschakeld in uw account. Neem contact op met MONEI-ondersteuning"
 
 #: src/Services/MoneiStatusCodeHandler.php:34
-msgid ""
-"MOTO Payment are not enabled in your account, please contact MONEI support"
-msgstr ""
+msgid "MOTO Payment are not enabled in your account, please contact MONEI support"
+msgstr "MOTO-betalingen zijn niet ingeschakeld in uw account. Neem contact op met MONEI-ondersteuning"
 
 #: src/Services/MoneiStatusCodeHandler.php:36
 msgid "Invalid or malformed request. Please check the message format"
-msgstr ""
+msgstr "Ongeldig of onjuist opgemaakt verzoek. Controleer de berichtindeling"
 
 #: src/Services/MoneiStatusCodeHandler.php:38
 msgid "Missing or malformed signature/auth"
-msgstr ""
+msgstr "Ontbrekende of onjuist opgemaakte handtekening/authenticatie"
 
 #: src/Services/MoneiStatusCodeHandler.php:40
 msgid "Error while decrypting request"
-msgstr ""
+msgstr "Fout bij het ontsleutelen van het verzoek"
 
 #: src/Services/MoneiStatusCodeHandler.php:42
 msgid "Pre-authorization is expired and cannot be canceled or captured"
-msgstr ""
+msgstr "De pre-autorisatie is verlopen en kan niet worden geannuleerd of vastgelegd"
 
 #: src/Services/MoneiStatusCodeHandler.php:44
 msgid "The payment date cannot be less than the cancellation or capture date"
-msgstr ""
+msgstr "De betaaldatum kan niet vóór de annulerings- of vastleggingsdatum liggen"
 
 #: src/Services/MoneiStatusCodeHandler.php:46
-msgid ""
-"The cancellation date exceeded the date allowed for pre-authorized operations"
-msgstr ""
+msgid "The cancellation date exceeded the date allowed for pre-authorized operations"
+msgstr "De annuleringsdatum valt na de toegestane datum voor bewerkingen met pre-autorisatie"
 
 #: src/Services/MoneiStatusCodeHandler.php:48
 msgid "Transaction failed during payment processing"
-msgstr ""
+msgstr "Transactie mislukt tijdens het verwerken van de betaling"
 
 #: src/Services/MoneiStatusCodeHandler.php:50
 msgid "Transaction declined by the card-issuing bank"
-msgstr ""
+msgstr "Transactie geweigerd door de bank die de kaart heeft uitgegeven"
 
 #: src/Services/MoneiStatusCodeHandler.php:52
 msgid "Transaction declined by the issuing bank"
-msgstr ""
+msgstr "Transactie geweigerd door de uitgevende bank"
 
 #: src/Services/MoneiStatusCodeHandler.php:54
 msgid "Payment method not allowed"
-msgstr ""
+msgstr "Betaalmethode niet toegestaan"
 
 #: src/Services/MoneiStatusCodeHandler.php:56
 msgid "Wrong or not allowed currency"
-msgstr ""
+msgstr "Onjuiste of niet toegestane valuta"
 
 #: src/Services/MoneiStatusCodeHandler.php:58
 msgid "Incorrect reference / transaction does not exist"
-msgstr ""
+msgstr "Onjuiste referentie / transactie bestaat niet"
 
 #: src/Services/MoneiStatusCodeHandler.php:60
 msgid "Transaction failed: process time exceeded"
-msgstr ""
+msgstr "Transactie mislukt: verwerkingstijd overschreden"
 
 #: src/Services/MoneiStatusCodeHandler.php:62
 msgid "Transaction is currently being processed"
-msgstr ""
+msgstr "De transactie wordt momenteel verwerkt"
 
 #: src/Services/MoneiStatusCodeHandler.php:64
 msgid "Duplicated operation"
-msgstr ""
+msgstr "Dubbele bewerking"
 
 #: src/Services/MoneiStatusCodeHandler.php:66
 msgid "Wrong or not allowed payment amount"
-msgstr ""
+msgstr "Onjuist of niet toegestaan betalingsbedrag"
 
 #: src/Services/MoneiStatusCodeHandler.php:68
 msgid "Refund declined by processor"
-msgstr ""
+msgstr "Terugbetaling geweigerd door de verwerker"
 
 #: src/Services/MoneiStatusCodeHandler.php:70
 msgid "Transaction has already been captured"
-msgstr ""
+msgstr "De transactie is al vastgelegd"
 
 #: src/Services/MoneiStatusCodeHandler.php:72
 msgid "Transaction has already been canceled"
-msgstr ""
+msgstr "De transactie is al geannuleerd"
 
 #: src/Services/MoneiStatusCodeHandler.php:74
 msgid "The amount to be captured cannot exceed the pre-authorized amount"
-msgstr ""
+msgstr "Het vast te leggen bedrag mag niet hoger zijn dan het vooraf geautoriseerde bedrag"
 
 #: src/Services/MoneiStatusCodeHandler.php:76
 msgid "The transaction to be captured has not been pre-authorized yet"
-msgstr ""
+msgstr "De vast te leggen transactie is nog niet vooraf geautoriseerd"
 
 #: src/Services/MoneiStatusCodeHandler.php:78
 msgid "The transaction to be canceled has not been pre-authorized yet"
-msgstr ""
+msgstr "De te annuleren transactie is nog niet vooraf geautoriseerd"
 
 #: src/Services/MoneiStatusCodeHandler.php:80
 msgid "Transaction denied by processor to avoid duplicated operations"
-msgstr ""
+msgstr "Transactie geweigerd door de verwerker om dubbele bewerkingen te voorkomen"
 
 #: src/Services/MoneiStatusCodeHandler.php:82
 msgid "Error during payment request validation"
-msgstr ""
+msgstr "Fout tijdens de validatie van het betalingsverzoek"
 
 #: src/Services/MoneiStatusCodeHandler.php:84
 msgid "Refund declined due to exceeded amount"
-msgstr ""
+msgstr "Terugbetaling geweigerd omdat het bedrag is overschreden"
 
 #: src/Services/MoneiStatusCodeHandler.php:86
 msgid "Transaction has already been fully refunded"
-msgstr ""
+msgstr "De transactie is al volledig terugbetaald"
 
 #: src/Services/MoneiStatusCodeHandler.php:88
 msgid "Transaction declined due to insufficient funds"
-msgstr ""
+msgstr "Transactie geweigerd wegens onvoldoende saldo"
 
 #: src/Services/MoneiStatusCodeHandler.php:90
 msgid "The user has canceled the payment"
-msgstr ""
+msgstr "De gebruiker heeft de betaling geannuleerd"
 
 #: src/Services/MoneiStatusCodeHandler.php:92
 msgid "Waiting for the transaction to be completed"
-msgstr ""
+msgstr "Wachten tot de transactie is voltooid"
 
 #: src/Services/MoneiStatusCodeHandler.php:94
 msgid "No reason to decline"
-msgstr ""
+msgstr "Geen reden voor weigering"
 
 #: src/Services/MoneiStatusCodeHandler.php:96
 msgid "Refund not allowed"
-msgstr ""
+msgstr "Terugbetaling niet toegestaan"
 
 #: src/Services/MoneiStatusCodeHandler.php:98
 msgid "Transaction cannot be completed, violation of law"
-msgstr ""
+msgstr "De transactie kan niet worden voltooid wegens een wetsovertreding"
 
 #: src/Services/MoneiStatusCodeHandler.php:100
 msgid "Stop Payment Order"
-msgstr ""
+msgstr "Opdracht tot stopzetting van de betaling"
 
 #: src/Services/MoneiStatusCodeHandler.php:102
 msgid "Strong Customer Authentication required"
-msgstr ""
+msgstr "Sterke klantauthenticatie vereist"
 
 #: src/Services/MoneiStatusCodeHandler.php:104
 msgid "Transaction declined due to security restrictions"
-msgstr ""
+msgstr "Transactie geweigerd wegens beveiligingsbeperkingen"
 
 #: src/Services/MoneiStatusCodeHandler.php:106
 msgid "3D Secure authentication failed"
-msgstr ""
+msgstr "3D Secure-authenticatie mislukt"
 
 #: src/Services/MoneiStatusCodeHandler.php:108
 msgid "Authentication process timed out. Please try again"
-msgstr ""
+msgstr "Time-out tijdens het authenticatieproces. Probeer het opnieuw"
 
 #: src/Services/MoneiStatusCodeHandler.php:110
 msgid "An error occurred during the 3D Secure process"
-msgstr ""
+msgstr "Er is een fout opgetreden tijdens het 3D Secure-proces"
 
 #: src/Services/MoneiStatusCodeHandler.php:112
 msgid "Invalid or malformed 3D Secure request"
-msgstr ""
+msgstr "Ongeldig of onjuist opgemaakt 3D Secure-verzoek"
 
 #: src/Services/MoneiStatusCodeHandler.php:114
 msgid "Exemption not allowed"
-msgstr ""
+msgstr "Vrijstelling niet toegestaan"
 
 #: src/Services/MoneiStatusCodeHandler.php:116
 msgid "Exemption error"
-msgstr ""
+msgstr "Fout bij vrijstelling"
 
 #: src/Services/MoneiStatusCodeHandler.php:118
 msgid "Fraud control error"
-msgstr ""
+msgstr "Fout bij fraudecontrole"
 
 #: src/Services/MoneiStatusCodeHandler.php:120
 msgid "External MPI received wrong. Please check the data"
-msgstr ""
+msgstr "Externe MPI onjuist ontvangen. Controleer de gegevens"
 
 #: src/Services/MoneiStatusCodeHandler.php:122
 msgid "External MPI not enabled. Please contact support"
-msgstr ""
+msgstr "Externe MPI niet ingeschakeld. Neem contact op met de ondersteuning"
 
 #: src/Services/MoneiStatusCodeHandler.php:124
 msgid "Transaction confirmation rejected by the merchant"
-msgstr ""
+msgstr "Transactiebevestiging geweigerd door de verkoper"
 
 #: src/Services/MoneiStatusCodeHandler.php:126
 msgid "Transaction declined during card payment process"
-msgstr ""
+msgstr "Transactie geweigerd tijdens de kaartbetaling"
 
 #: src/Services/MoneiStatusCodeHandler.php:128
 msgid "Card rejected: invalid card number"
-msgstr ""
+msgstr "Kaart geweigerd: ongeldig kaartnummer"
 
 #: src/Services/MoneiStatusCodeHandler.php:130
 msgid "Card rejected: wrong expiration date"
-msgstr ""
+msgstr "Kaart geweigerd: onjuiste vervaldatum"
 
 #: src/Services/MoneiStatusCodeHandler.php:132
 msgid "Card rejected: wrong CVC/CVV2 number"
-msgstr ""
+msgstr "Kaart geweigerd: onjuist CVC/CVV2-nummer"
 
 #: src/Services/MoneiStatusCodeHandler.php:134
 msgid "Card number not registered"
-msgstr ""
+msgstr "Kaartnummer niet geregistreerd"
 
 #: src/Services/MoneiStatusCodeHandler.php:136
 msgid "Card is expired"
-msgstr ""
+msgstr "De kaart is verlopen"
 
 #: src/Services/MoneiStatusCodeHandler.php:138
 msgid "Error during payment authorization. Please try again"
-msgstr ""
+msgstr "Fout tijdens de autorisatie van de betaling. Probeer het opnieuw"
 
 #: src/Services/MoneiStatusCodeHandler.php:140
 msgid "Cardholder has canceled the payment"
-msgstr ""
+msgstr "De kaarthouder heeft de betaling geannuleerd"
 
 #: src/Services/MoneiStatusCodeHandler.php:142
 msgid "Transaction declined: AMEX cards not accepted by payment processor"
-msgstr ""
+msgstr "Transactie geweigerd: AMEX-kaarten worden niet geaccepteerd door de betalingsverwerker"
 
 #: src/Services/MoneiStatusCodeHandler.php:144
 msgid "Card blocked temporarily or under suspicion of fraud"
-msgstr ""
+msgstr "Kaart tijdelijk geblokkeerd of verdacht van fraude"
 
 #: src/Services/MoneiStatusCodeHandler.php:146
 msgid "Card does not allow pre-authorization operations"
-msgstr ""
+msgstr "De kaart staat geen pre-autorisaties toe"
 
 #: src/Services/MoneiStatusCodeHandler.php:148
 msgid "CVC/CVV2 number is required"
-msgstr ""
+msgstr "CVC/CVV2-nummer is vereist"
 
 #: src/Services/MoneiStatusCodeHandler.php:150
 msgid "Unsupported card type"
-msgstr ""
+msgstr "Niet-ondersteund kaarttype"
 
 #: src/Services/MoneiStatusCodeHandler.php:152
 msgid "Transaction type not allowed for this type of card"
-msgstr ""
+msgstr "Transactietype niet toegestaan voor dit type kaart"
 
 #: src/Services/MoneiStatusCodeHandler.php:154
 msgid "Transaction declined by card issuer"
-msgstr ""
+msgstr "Transactie geweigerd door de kaartuitgever"
 
 #: src/Services/MoneiStatusCodeHandler.php:156
 msgid "Implausible card data"
-msgstr ""
+msgstr "Ongeloofwaardige kaartgegevens"
 
 #: src/Services/MoneiStatusCodeHandler.php:158
 msgid "Incorrect PIN"
-msgstr ""
+msgstr "Onjuiste pincode"
 
 #: src/Services/MoneiStatusCodeHandler.php:160
 msgid "Transaction not allowed for cardholder"
-msgstr ""
+msgstr "Transactie niet toegestaan voor de kaarthouder"
 
 #: src/Services/MoneiStatusCodeHandler.php:162
 msgid "The amount exceeds the card limit"
-msgstr ""
+msgstr "Het bedrag overschrijdt de limiet van de kaart"
 
 #: src/Services/MoneiStatusCodeHandler.php:164
 msgid "Transaction declined during ApplePay/GooglePay payment process"
-msgstr ""
+msgstr "Transactie geweigerd tijdens de betaling met ApplePay/GooglePay"
 
 #: src/Services/MoneiStatusCodeHandler.php:166
 msgid "Incorrect ApplePay or GooglePay configuration"
-msgstr ""
+msgstr "Onjuiste configuratie van ApplePay of GooglePay"
 
 #: src/Services/MoneiStatusCodeHandler.php:168
 msgid "Transaction declined during PayPal payment process"
-msgstr ""
+msgstr "Transactie geweigerd tijdens de betaling met PayPal"
 
 #: src/Services/MoneiStatusCodeHandler.php:170
 msgid "Transaction declined during PayPal payment process: invalid currency"
-msgstr ""
+msgstr "Transactie geweigerd tijdens de betaling met PayPal: ongeldige valuta"
 
 #: src/Services/MoneiStatusCodeHandler.php:172
 msgid "Bizum transaction declined after three authentication attempts"
-msgstr ""
+msgstr "Bizum-transactie geweigerd na drie authenticatiepogingen"
 
 #: src/Services/MoneiStatusCodeHandler.php:174
 msgid "Bizum transaction declined due to failed authorization"
-msgstr ""
+msgstr "Bizum-transactie geweigerd wegens mislukte autorisatie"
 
 #: src/Services/MoneiStatusCodeHandler.php:176
 msgid "Bizum transaction declined due to insufficient funds"
-msgstr ""
+msgstr "Bizum-transactie geweigerd wegens onvoldoende saldo"
 
 #: src/Services/MoneiStatusCodeHandler.php:178
 msgid "Bizum transaction canceled: the user does not want to continue"
-msgstr ""
+msgstr "Bizum-transactie geannuleerd: de gebruiker wil niet doorgaan"
 
 #: src/Services/MoneiStatusCodeHandler.php:180
 msgid "Bizum transaction rejected by destination bank"
-msgstr ""
+msgstr "Bizum-transactie geweigerd door de ontvangende bank"
 
 #: src/Services/MoneiStatusCodeHandler.php:182
 msgid "Bizum transaction rejected by origin bank"
-msgstr ""
+msgstr "Bizum-transactie geweigerd door de verzendende bank"
 
 #: src/Services/MoneiStatusCodeHandler.php:184
 msgid "Bizum transaction rejected by processor"
-msgstr ""
+msgstr "Bizum-transactie geweigerd door de verwerker"
 
 #: src/Services/MoneiStatusCodeHandler.php:186
-msgid ""
-"Bizum transaction failed while connecting with processor. Please try again"
-msgstr ""
+msgid "Bizum transaction failed while connecting with processor. Please try again"
+msgstr "Bizum-transactie mislukt tijdens het verbinden met de verwerker. Probeer het opnieuw"
 
 #: src/Services/MoneiStatusCodeHandler.php:188
 msgid "Bizum transaction failed, payee is not found"
-msgstr ""
+msgstr "Bizum-transactie mislukt, begunstigde niet gevonden"
 
 #: src/Services/MoneiStatusCodeHandler.php:190
 msgid "Bizum transaction failed, payer is not found"
-msgstr ""
+msgstr "Bizum-transactie mislukt, betaler niet gevonden"
 
 #: src/Services/MoneiStatusCodeHandler.php:192
 msgid "Bizum REST not implemented"
-msgstr ""
+msgstr "Bizum REST niet geïmplementeerd"
 
 #: src/Services/MoneiStatusCodeHandler.php:194
 msgid "Bizum transaction declined due to failed authentication"
-msgstr ""
+msgstr "Bizum-transactie geweigerd wegens mislukte authenticatie"
 
 #: src/Services/MoneiStatusCodeHandler.php:196
 msgid "The customer has disabled Bizum, please use another payment method"
-msgstr ""
+msgstr "De klant heeft Bizum uitgeschakeld, gebruik een andere betaalmethode"
 
 #: src/Services/MoneiStatusCodeHandler.php:198
 msgid "Transaction declined during ClickToPay payment process"
-msgstr ""
+msgstr "Transactie geweigerd tijdens de betaling met ClickToPay"
 
 #: src/Services/MoneiStatusCodeHandler.php:200
 msgid "Incorrect ClickToPay configuration"
-msgstr ""
+msgstr "Onjuiste configuratie van ClickToPay"
 
 #: src/Services/MoneiStatusCodeHandler.php:202
 msgid "Transaction declined during Cofidis payment process"
-msgstr ""
+msgstr "Transactie geweigerd tijdens de betaling met Cofidis"
 
 #. translators: %s is the status code from MONEI API.
 #: src/Services/MoneiStatusCodeHandler.php:205
 #, php-format
 msgid "Unknown status code: %s"
-msgstr ""
+msgstr "Onbekende statuscode: %s"
 
-#: src/Settings/MoneiSettings.php:18 src/Settings/MoneiSettings.php:28
-msgid "MONEI Settings"
-msgstr ""
+#: src/Services/sdk/MoneiSdkClientFactory.php:81
+msgid "This payment method is not available now."
+msgstr "Deze betaalmethode is nu niet beschikbaar."
 
-#: src/Settings/MoneiSettings.php:33
-msgid "API Key Mode"
-msgstr ""
+#: src/Settings/ConnectHandler.php:92
+#: src/Settings/ConnectHandler.php:113
+msgid "You are not allowed to connect MONEI."
+msgstr "U hebt geen toestemming om MONEI te verbinden."
 
-#: src/Settings/MoneiSettings.php:35
-msgid "Set to Live to use the production environment."
-msgstr ""
+#: src/Settings/ConnectHandler.php:97
+msgid "Connect with MONEI is not available for this shop. Use manual keys."
+msgstr "\"Verbinden met MONEI\" is niet beschikbaar voor deze winkel. Gebruik handmatige sleutels."
 
-#: src/Settings/MoneiSettings.php:39
+#: src/Settings/ConnectHandler.php:142
+msgid "MONEI connected."
+msgstr "MONEI is verbonden."
+
+#. translators: Test or Live.
+#: src/Settings/ConnectHandler.php:148
+#, php-format
+msgid "%s: connected."
+msgstr "%s: verbonden."
+
+#: src/Settings/ConnectHandler.php:148
+#: src/Settings/MoneiSettings.php:47
+#: src/Settings/MoneiSettings.php:345
+msgid "Live"
+msgstr "Live"
+
+#: src/Settings/ConnectHandler.php:148
+#: src/Settings/MoneiSettings.php:46
+#: src/Settings/MoneiSettings.php:345
 msgid "Test"
-msgstr ""
+msgstr "Test"
+
+#: src/Settings/ConnectHandler.php:175
+msgid "MONEI is connected"
+msgstr "MONEI is verbonden"
+
+#: src/Settings/ConnectHandler.php:177
+msgid "This connect link does not work"
+msgstr "Deze verbindingslink werkt niet"
+
+#: src/Settings/ConnectHandler.php:179
+msgid "MONEI is not connected"
+msgstr "MONEI is niet verbonden"
+
+#: src/Settings/ConnectHandler.php:203
+msgid "Disconnect needs a POST request."
+msgstr "Voor het verbreken van de verbinding is een POST-verzoek nodig."
+
+#: src/Settings/ConnectHandler.php:206
+msgid "You are not allowed to disconnect MONEI."
+msgstr "U hebt geen toestemming om de verbinding met MONEI te verbreken."
+
+#: src/Settings/ConnectHandler.php:214
+msgid "MONEI disconnected. The keys stay active until you revoke them in the MONEI Dashboard."
+msgstr "De verbinding met MONEI is verbroken. De sleutels blijven actief totdat u ze intrekt in het MONEI Dashboard."
+
+#: src/Settings/ConnectHandler.php:231
+msgid "MONEI did not send a code. Nothing was changed."
+msgstr "MONEI heeft geen code gestuurd. Er is niets gewijzigd."
+
+#: src/Settings/ConnectHandler.php:232
+msgid "This connect link is not valid or was already used. Start again from the MONEI settings."
+msgstr "Deze verbindingslink is ongeldig of al gebruikt. Begin opnieuw vanuit de MONEI-instellingen."
+
+#: src/Settings/ConnectHandler.php:233
+msgid "This connect link expired. Start again from the MONEI settings."
+msgstr "Deze verbindingslink is verlopen. Begin opnieuw vanuit de MONEI-instellingen."
+
+#: src/Settings/ConnectHandler.php:234
+msgid "This shop uses another MONEI account. Disconnect first."
+msgstr "Deze winkel gebruikt een ander MONEI-account. Verbreek eerst de verbinding."
+
+#: src/Settings/ConnectHandler.php:235
+msgid "The Live keys of this shop belong to another MONEI account. To connect this account, clear the Live Account ID and Live API Key fields, save, and connect again."
+msgstr "De live-sleutels van deze winkel horen bij een ander MONEI-account. Om dit account te verbinden, maakt u de velden \"Live account ID\" en \"Live API-sleutel\" leeg, slaat u de instellingen op en maakt u opnieuw verbinding."
+
+#: src/Settings/ConnectHandler.php:236
+msgid "MONEI refused the connect. Nothing was changed."
+msgstr "MONEI heeft de verbinding geweigerd. Er is niets gewijzigd."
+
+#: src/Settings/ConnectHandler.php:237
+msgid "The connect code is not valid or expired. Start again from the MONEI settings."
+msgstr "De verbindingscode is ongeldig of verlopen. Begin opnieuw vanuit de MONEI-instellingen."
+
+#: src/Settings/ConnectHandler.php:238
+msgid "MONEI is not available now. Try again later."
+msgstr "MONEI is nu niet beschikbaar. Probeer het later opnieuw."
+
+#: src/Settings/ConnectHandler.php:239
+msgid "The new key did not work, so the current credentials stay in use."
+msgstr "De nieuwe sleutel werkte niet, dus de huidige gegevens blijven in gebruik."
+
+#: src/Settings/ConnectHandler.php:240
+msgid "Your MONEI account has too many API keys. Revoke unused keys in the MONEI Dashboard, then connect again."
+msgstr "Uw MONEI-account heeft te veel API-sleutels. Trek ongebruikte sleutels in via het MONEI Dashboard en maak daarna opnieuw verbinding."
+
+#: src/Settings/ConnectHandler.php:241
+msgid "Live keys come after MONEI approves your account. The shop stays in test mode."
+msgstr "U krijgt live-sleutels zodra MONEI uw account heeft goedgekeurd. De winkel blijft in testmodus."
+
+#: src/Settings/ConnectHandler.php:242
+msgid "MONEI refused a key for this account."
+msgstr "MONEI heeft geweigerd een sleutel voor dit account te verstrekken."
+
+#: src/Settings/ConnectHandler.php:243
+msgid "This MONEI account cannot get a key for this mode."
+msgstr "Dit MONEI-account kan geen sleutel krijgen voor deze modus."
+
+#: src/Settings/ConnectHandler.php:245
+msgid "Connect with MONEI failed. Nothing was changed."
+msgstr "\"Verbinden met MONEI\" is mislukt. Er is niets gewijzigd."
+
+#. translators: %s: the reason a mode got no new key.
+#: src/Settings/ConnectHandler.php:248
+#, php-format
+msgid "Live: %s"
+msgstr "Live: %s"
+
+#. translators: %s: the reason a mode got no new key.
+#: src/Settings/ConnectHandler.php:252
+#, php-format
+msgid "Test: %s"
+msgstr "Test: %s"
+
+#: src/Settings/MoneiSettings.php:24
+#: src/Settings/MoneiSettings.php:35
+msgid "MONEI Settings"
+msgstr "MONEI-instellingen"
 
 #: src/Settings/MoneiSettings.php:40
-msgid "Live"
-msgstr ""
+msgid "API Key Mode"
+msgstr "API-sleutelmodus"
 
-#: src/Settings/MoneiSettings.php:44
+#: src/Settings/MoneiSettings.php:42
+msgid "Set to Live to use the production environment."
+msgstr "Stel in op Live om de productieomgeving te gebruiken."
+
+#: src/Settings/MoneiSettings.php:51
 msgid "Test Account ID *"
-msgstr ""
-
-#: src/Settings/MoneiSettings.php:46
-msgid "Your MONEI Test Account ID. Available at your MONEI dashboard."
-msgstr ""
+msgstr "Test account ID *"
 
 #: src/Settings/MoneiSettings.php:53
-msgid "Live Account ID *"
-msgstr ""
+msgid "Your MONEI Test Account ID. Available at your MONEI dashboard."
+msgstr "Uw MONEI test account ID. Beschikbaar in uw MONEI-dashboard."
 
-#: src/Settings/MoneiSettings.php:55
-msgid "Your MONEI Account ID. Available at your MONEI dashboard."
-msgstr ""
+#: src/Settings/MoneiSettings.php:60
+msgid "Live Account ID *"
+msgstr "Live account ID *"
 
 #: src/Settings/MoneiSettings.php:62
-msgid "Test API Key *"
-msgstr ""
+msgid "Your MONEI Account ID. Available at your MONEI dashboard."
+msgstr "Uw MONEI account ID. Beschikbaar in uw MONEI-dashboard."
 
-#: src/Settings/MoneiSettings.php:64
-msgid "Your MONEI Test API Key. Available at your MONEI dashboard."
-msgstr ""
+#: src/Settings/MoneiSettings.php:69
+msgid "Test API Key *"
+msgstr "Test API-sleutel *"
 
 #: src/Settings/MoneiSettings.php:71
-msgid "Live API Key *"
-msgstr ""
+msgid "Your MONEI Test API Key. Available at your MONEI dashboard."
+msgstr "Uw MONEI test API-sleutel. Beschikbaar in uw MONEI-dashboard."
 
-#: src/Settings/MoneiSettings.php:73
-msgid "Your MONEI API Key. Available at your MONEI dashboard."
-msgstr ""
+#: src/Settings/MoneiSettings.php:78
+msgid "Live API Key *"
+msgstr "Live API-sleutel *"
 
 #: src/Settings/MoneiSettings.php:80
-msgid "What to do after payment?"
-msgstr ""
-
-#: src/Settings/MoneiSettings.php:82
-msgid ""
-"Choose what to do after the customer pays the order. This setting applies to "
-"all MONEI payment methods."
-msgstr ""
-
-#: src/Settings/MoneiSettings.php:86
-msgid "Mark as Processing (Recommended)"
-msgstr ""
+msgid "Your MONEI API Key. Available at your MONEI dashboard."
+msgstr "Uw MONEI API-sleutel. Beschikbaar in uw MONEI-dashboard."
 
 #: src/Settings/MoneiSettings.php:87
-msgid "Mark as Complete"
-msgstr ""
+msgid "What to do after payment?"
+msgstr "Wat te doen na betaling?"
 
-#: src/Settings/MoneiSettings.php:91
-msgid "Payment Action"
-msgstr ""
+#: src/Settings/MoneiSettings.php:89
+msgid "Choose what to do after the customer pays the order. This setting applies to all MONEI payment methods."
+msgstr "Kies wat er moet gebeuren nadat de klant de bestelling heeft betaald. Deze instelling geldt voor alle MONEI-betaalmethoden."
 
 #: src/Settings/MoneiSettings.php:93
-msgid ""
-"Choose payment flow: Immediate charge or Pre-authorization.<br>Pre-"
-"authorization is supported for: Card, Apple Pay, Google Pay, PayPal.<br>Not "
-"supported for: MBWay, Multibanco."
-msgstr ""
+msgid "Mark as Processing (Recommended)"
+msgstr "Markeer als in behandeling (aanbevolen)"
 
-#: src/Settings/MoneiSettings.php:97
-msgid "Sale (Immediate charge)"
-msgstr ""
+#: src/Settings/MoneiSettings.php:94
+msgid "Mark as Complete"
+msgstr "Markeer als afgerond"
 
 #: src/Settings/MoneiSettings.php:98
-msgid "Authorization (Pre-authorization)"
-msgstr ""
+msgid "Payment Action"
+msgstr "Betaalactie"
 
-#: src/Settings/MoneiSettings.php:102
-msgid "Log Level"
-msgstr ""
+#: src/Settings/MoneiSettings.php:100
+msgid "Choose payment flow: Immediate charge or Pre-authorization.<br>Pre-authorization is supported for: Card, Apple Pay, Google Pay, PayPal.<br>Not supported for: MBWay, Multibanco."
+msgstr "Kies de betalingsflow: directe afschrijving of pre-autorisatie.<br>Pre-autorisatie wordt ondersteund voor: kaart, Apple Pay, Google Pay, PayPal.<br>Niet ondersteund voor: MBWay, Multibanco."
 
 #: src/Settings/MoneiSettings.php:104
-msgid ""
-"Set minimum log level. Only messages at or above this level will be logged."
-"<br>Logs are available in WooCommerce > Status > Logs > Select MONEI Logs."
-"<br>WARNING: INFO level may impact performance."
-msgstr ""
+msgid "Sale (Immediate charge)"
+msgstr "Verkoop (directe afschrijving)"
 
-#: src/Settings/MoneiSettings.php:108
-msgid "INFO - All messages (Debug mode)"
-msgstr ""
+#: src/Settings/MoneiSettings.php:105
+msgid "Authorization (Pre-authorization)"
+msgstr "Autorisatie (pre-autorisatie)"
 
 #: src/Settings/MoneiSettings.php:109
-msgid "WARNING - Warnings and errors only"
-msgstr ""
-
-#: src/Settings/MoneiSettings.php:110
-msgid "ERROR - Errors only (Recommended)"
-msgstr ""
+msgid "Log Level"
+msgstr "Logniveau"
 
 #: src/Settings/MoneiSettings.php:111
+msgid "Set minimum log level. Only messages at or above this level will be logged.<br>Logs are available in WooCommerce > Status > Logs > Select MONEI Logs.<br>WARNING: INFO level may impact performance."
+msgstr "Stel het minimale logniveau in. Alleen berichten op of boven dit niveau worden gelogd.<br>Logs zijn beschikbaar via WooCommerce > Status > Logs > Selecteer MONEI-logs.<br>WAARSCHUWING: het niveau INFO kan de prestaties beïnvloeden."
+
+#: src/Settings/MoneiSettings.php:115
+msgid "INFO - All messages (Debug mode)"
+msgstr "INFO - Alle berichten (debugmodus)"
+
+#: src/Settings/MoneiSettings.php:116
+msgid "WARNING - Warnings and errors only"
+msgstr "WARNING - Alleen waarschuwingen en fouten"
+
+#: src/Settings/MoneiSettings.php:117
+msgid "ERROR - Errors only (Recommended)"
+msgstr "ERROR - Alleen fouten (aanbevolen)"
+
+#: src/Settings/MoneiSettings.php:118
 msgid "NONE - Disable logging"
-msgstr ""
+msgstr "NONE - Loggen uitschakelen"
 
-#: src/Settings/MoneiSettings.php:126
-msgid ""
-"Welcome to MONEI! Enhance your payment processing experience with our "
-"seamless integration"
-msgstr ""
+#: src/Settings/MoneiSettings.php:122
+msgid "WebMCP for browser agents"
+msgstr "WebMCP voor browseragents"
 
-#: src/Settings/MoneiSettings.php:127
+#: src/Settings/MoneiSettings.php:124
+msgid "Give AI agents in the browser the MONEI tools to read the checkout and submit the order. Turn it off to remove these tools from your store."
+msgstr "Geef AI-agents in de browser de MONEI-tools om de afrekenpagina te lezen en de bestelling te plaatsen. Schakel dit uit om deze tools uit uw winkel te verwijderen."
+
+#: src/Settings/MoneiSettings.php:143
+msgid "Set by Connect with MONEI. Leave empty to keep this key."
+msgstr "Ingesteld via \"Verbinden met MONEI\". Laat leeg om deze sleutel te behouden."
+
+#: src/Settings/MoneiSettings.php:155
+msgid "Welcome to MONEI! Enhance your payment processing experience with our seamless integration"
+msgstr "Welkom bij MONEI! Verbeter uw betalingsverwerking met onze naadloze integratie"
+
+#: src/Settings/MoneiSettings.php:156
+#: src/Templates/NoticeGatewayNotEnabledMonei.php:13
 msgid "Go to Dashboard"
-msgstr ""
+msgstr "Ga naar het dashboard"
 
-#: src/Settings/MoneiSettings.php:128
+#: src/Settings/MoneiSettings.php:157
 msgid "Support"
-msgstr ""
+msgstr "Ondersteuning"
 
-#: src/Settings/MoneiSettings.php:129
+#: src/Settings/MoneiSettings.php:158
 msgid "Leave a review"
-msgstr ""
+msgstr "Laat een beoordeling achter"
+
+#: src/Settings/MoneiSettings.php:195
+msgid "The MONEI keys changed in another tab, so the key fields were not saved. Reload this page."
+msgstr "De MONEI-sleutels zijn in een ander tabblad gewijzigd, dus de sleutelvelden zijn niet opgeslagen. Laad deze pagina opnieuw."
+
+#: src/Settings/MoneiSettings.php:221
+msgid "Agent sales could not be turned on. Refresh AI agent availability and try again."
+msgstr "Verkoop via AI-agents kon niet worden ingeschakeld. Klik op \"Beschikbaarheid van AI-agents vernieuwen\" en probeer het opnieuw."
+
+#: src/Settings/MoneiSettings.php:267
+msgid "Refresh payment methods"
+msgstr "Betaalmethoden vernieuwen"
+
+#: src/Settings/MoneiSettings.php:277
+msgid "Refresh AI agent availability"
+msgstr "Beschikbaarheid van AI-agents vernieuwen"
+
+#: src/Settings/MoneiSettings.php:293
+msgid "Sell through AI agents"
+msgstr "Verkopen via AI-agents"
+
+#: src/Settings/MoneiSettings.php:297
+msgid "Reconnect with MONEI"
+msgstr "Opnieuw verbinden met MONEI"
+
+#: src/Settings/MoneiSettings.php:300
+msgid "Agent shop profile"
+msgstr "Profiel van de agentwinkel"
+
+#: src/Settings/MoneiSettings.php:301
+msgid "OpenAI product feed"
+msgstr "OpenAI-productfeed"
+
+#: src/Settings/MoneiSettings.php:326
+#: src/Settings/MoneiSettings.php:330
+msgid "Connect with MONEI"
+msgstr "Verbinden met MONEI"
+
+#: src/Settings/MoneiSettings.php:332
+msgid "Use manual keys. Connect with MONEI needs a public HTTPS address for this shop."
+msgstr "Gebruik handmatige sleutels. \"Verbinden met MONEI\" vereist een openbaar HTTPS-adres voor deze winkel."
+
+#: src/Settings/MoneiSettings.php:336
+msgid "Disconnect"
+msgstr "Verbinding verbreken"
+
+#. translators: 1: Test or Live, 2: last 4 characters of the API key.
+#: src/Settings/MoneiSettings.php:344
+#, php-format
+msgid "Key in use (%1$s): ending in %2$s"
+msgstr "Sleutel in gebruik (%1$s): eindigt op %2$s"
+
+#: src/Settings/MoneiSettings.php:351
+msgid "Manage and revoke API keys in the MONEI Dashboard"
+msgstr "API-sleutels beheren en intrekken in het MONEI Dashboard"
+
+#: src/Settings/MoneiSettings.php:353
+msgid "Enter API keys manually"
+msgstr "API-sleutels handmatig invoeren"
+
+#: src/Settings/PaymentMethodNotices.php:138
+#: src/Templates/NoticeApiKeyRejected.php:20
+msgid "MONEI rejected the API key."
+msgstr "MONEI heeft de API-sleutel geweigerd."
+
+#: src/Settings/PaymentMethodNotices.php:140
+msgid "MONEI did not answer. Try again in a minute. If this continues, enter the API key again in the MONEI settings."
+msgstr "MONEI heeft niet geantwoord. Probeer het over een minuut opnieuw. Als dit blijft gebeuren, voer dan de API-sleutel opnieuw in bij de MONEI-instellingen."
+
+#: src/Settings/PaymentMethodNotices.php:142
+msgid "No payment method is on in MONEI."
+msgstr "Er is geen betaalmethode ingeschakeld in MONEI."
+
+#. translators: %s: names of payment methods, for example "Bizum, PayPal".
+#: src/Settings/PaymentMethodNotices.php:150
+#, php-format
+msgid "Not on in MONEI: %s."
+msgstr "Niet ingeschakeld in MONEI: %s."
+
+#: src/Settings/PaymentMethodNotices.php:157
+msgid "Turn on payment methods in the MONEI Dashboard."
+msgstr "Schakel betaalmethoden in via het MONEI Dashboard."
+
+#. translators: %s: time of day, for example "14:32".
+#: src/Settings/PaymentMethodNotices.php:174
+#, php-format
+msgid "MONEI answered at %s."
+msgstr "MONEI heeft geantwoord om %s."
+
+#. translators: %s: names of payment methods, for example "Bizum, PayPal".
+#: src/Settings/PaymentMethodNotices.php:180
+#, php-format
+msgid "On in MONEI: %s."
+msgstr "Ingeschakeld in MONEI: %s."
+
+#: src/Settings/PaymentMethodNotices.php:215
+msgid "Changed it in MONEI less than a minute ago? Try again in a minute."
+msgstr "Minder dan een minuut geleden gewijzigd in MONEI? Probeer het over een minuut opnieuw."
+
+#: src/Templates/ConnectResult.php:129
+msgid "Go to MONEI settings"
+msgstr "Ga naar de MONEI-instellingen"
+
+#: src/Templates/ConnectResult.php:131
+msgid "You can also close this tab and reload the settings page."
+msgstr "U kunt ook dit tabblad sluiten en de instellingenpagina opnieuw laden."
 
 #: src/Templates/NoticeAdminDependency.php:13
-msgid ""
-"MONEI Gateway is inactive because WooCommerce is not installed and active."
-msgstr ""
+msgid "MONEI Gateway is inactive because WooCommerce is not installed and active."
+msgstr "De MONEI gateway is inactief omdat WooCommerce niet geïnstalleerd en actief is."
 
 #: src/Templates/NoticeAdminNewInstall.php:13
+#: src/Templates/NoticeConnect.php:16
 msgid "Dismiss"
-msgstr ""
+msgstr "Negeren"
 
 #: src/Templates/NoticeAdminNewInstall.php:15
 msgid "Thank you for install MONEI for WooCommerce. Version: "
-msgstr ""
+msgstr "Bedankt voor het installeren van MONEI voor WooCommerce. Versie: "
 
 #: src/Templates/NoticeAdminNewInstall.php:18
-msgid ""
-"The best payment gateway rates. The perfect solution to manage your digital "
-"payments."
-msgstr ""
+msgid "The best payment gateway rates. The perfect solution to manage your digital payments."
+msgstr "De beste tarieven voor een betaalgateway. De perfecte oplossing om uw digitale betalingen te beheren."
 
 #: src/Templates/NoticeAdminNewInstall.php:22
 msgid "Sign up"
-msgstr ""
+msgstr "Aanmelden"
 
 #: src/Templates/NoticeAdminNewInstall.php:24
 msgid "MONEI website"
-msgstr ""
+msgstr "Website van MONEI"
+
+#: src/Templates/NoticeApiKeyRejected.php:21
+msgid "MONEI payment methods may be missing from the checkout until the key is corrected."
+msgstr "MONEI-betaalmethoden kunnen ontbreken bij het afrekenen totdat de sleutel is gecorrigeerd."
+
+#: src/Templates/NoticeApiKeyRejected.php:22
+msgid "The plugin asks MONEI again by itself. You can also correct the key, or click \"Refresh payment methods\" in the MONEI settings."
+msgstr "De plugin vraagt het vanzelf opnieuw aan MONEI. U kunt ook de sleutel corrigeren of op \"Betaalmethoden vernieuwen\" klikken in de MONEI-instellingen."
+
+#: src/Templates/NoticeConnect.php:13
+msgid "Connect with MONEI to stop storing your account API key."
+msgstr "Gebruik \"Verbinden met MONEI\" om de API-sleutel van uw account niet langer op te slaan."
+
+#: src/Templates/NoticeConnect.php:14
+msgid "Go to MONEI Settings"
+msgstr "Ga naar de MONEI-instellingen"
 
 #: src/Templates/NoticeGatewayNotAvailable.php:24
 #: src/Templates/NoticeGatewayNotAvailableApi.php:24
-#: src/Templates/NoticeGatewayNotEnabledMonei.php:24
 msgid "Gateway Disabled"
-msgstr ""
+msgstr "Gateway uitgeschakeld"
 
 #: src/Templates/NoticeGatewayNotAvailable.php:24
 msgid "MONEI only support EUROS, USD & GBP currencies."
-msgstr ""
-
-#: src/Templates/NoticeGatewayNotAvailableApi.php:24
-msgid "MONEI API Key or Account ID is missing."
-msgstr ""
-
-#: src/Templates/NoticeGatewayNotEnabledMonei.php:24
-msgid ""
-"The selected payment method is not active in the MONEI dashboard. Or API Key "
-"is incorrect"
-msgstr ""
-
-#: src/Templates/NoticeGatewayNotEnabledMonei.php:25
-msgid "Go to your MONEI Dashboard to activate it"
-msgstr ""
+msgstr "MONEI ondersteunt alleen de valuta's EUR, USD en GBP."
 
 #: assets/js/monei-block-checkout-apple-google.js:18
-#: public/js/monei-block-checkout-apple-google.min.js:486
 msgid "Apple/Google Pay Payment Gateway"
-msgstr ""
+msgstr "Apple/Google Pay betaalgateway"
 
 #: assets/js/monei-block-checkout-apple-google.js:20
 #: assets/js/monei-block-checkout-cc.js:19
-#: public/js/monei-block-checkout-apple-google.min.js:488
-#: public/js/monei-block-checkout-cc.min.js:765
 msgid "MONEI Payment Form (Edit Mode)"
-msgstr ""
+msgstr "MONEI-betaalformulier (bewerkingsmodus)"
 
 #: assets/js/monei-block-checkout-cc.js:17
-#: public/js/monei-block-checkout-cc.min.js:763
 msgid "MONEI Payment Gateway"
-msgstr ""
+msgstr "MONEI-betaalgateway"
+
+#: assets/js/monei-block-express-checkout.js:498
+msgid "MONEI Express Checkout"
+msgstr "MONEI express afrekenen"
+
+#: assets/js/monei-block-express-checkout.js:514
+msgid "MONEI PayPal Express Checkout"
+msgstr "MONEI PayPal express afrekenen"

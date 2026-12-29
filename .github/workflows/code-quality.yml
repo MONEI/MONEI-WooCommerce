@@ -44,6 +44,12 @@ jobs:
             - name: Install dependencies
               run: pnpm install --frozen-lockfile
 
+            # The release builds the .mo files with WP-CLI, which accepts a damaged .po file.
+            - name: Check the translations
+              run: |
+                  sudo apt-get install -y --no-install-recommends gettext
+                  for po in languages/*.po; do msgfmt --check-format -o /dev/null "$po"; done
+
             - name: Check code formatting
               run: pnpm format:check
 

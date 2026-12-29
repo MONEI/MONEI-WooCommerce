@@ -1,219 +1,236 @@
-# Copyright (C) 2025 MONEI
-# This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: MONEI Payments for WooCommerce 6.4.0\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/MONEI-"
-"WooCommerce\n"
-"POT-Creation-Date: 2025-10-10T12:34:56+00:00\n"
-"PO-Revision-Date: 2025-10-10T12:29:44+00:00\n"
-"Last-Translator: Automatically generated\n"
-"Language-Team: none\n"
-"Language: lv\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"X-Generator: WP-CLI 2.12.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: lv\n"
+"Language-Team: none\n"
+"Last-Translator: Automatically generated\n"
+"MIME-Version: 1.0\n"
+"PO-Revision-Date: 2026-12-29T09:05:32+00:00\n"
+"POT-Creation-Date: 2025-10-10T12:34:56+00:00\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : 2);\n"
+"Project-Id-Version: MONEI Payments for WooCommerce 6.4.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/MONEI-WooCommerce\n"
 "X-Domain: monei\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n != 0 ? 1 : "
-"2);\n"
+"X-Generator: WP-CLI 2.12.0\n"
 
 #. Plugin Name of the plugin
-#: woocommerce-gateway-monei.php
+#: woocommerce-gateway-monei.php:10
 msgid "MONEI Payments for WooCommerce"
-msgstr "MONEI Maksājumi priekš WooCommerce"
+msgstr "MONEI Payments for WooCommerce"
 
 #. Plugin URI of the plugin
-#: woocommerce-gateway-monei.php
+#: woocommerce-gateway-monei.php:11
 msgid "https://wordpress.org/plugins/monei/"
-msgstr ""
+msgstr "https://wordpress.org/plugins/monei/"
 
 #. Description of the plugin
-#: woocommerce-gateway-monei.php
-msgid ""
-"Accept Card, Apple Pay, Google Pay, Bizum, PayPal and many more payment "
-"methods in your store."
-msgstr ""
-"Pieņemiet maksājumus ar karti, Apple Pay, Google Pay, Bizum, PayPal un "
-"daudzām citām maksājumu metodēm savā veikalā."
+#: woocommerce-gateway-monei.php:12
+msgid "Accept Card, Apple Pay, Google Pay, Bizum, PayPal and many more payment methods in your store."
+msgstr "Pieņemiet maksājumus ar karti, Apple Pay, Google Pay, Bizum, PayPal un daudzām citām maksājumu metodēm savā veikalā."
 
 #. Author of the plugin
-#: woocommerce-gateway-monei.php
+#: woocommerce-gateway-monei.php:14
 msgid "MONEI"
-msgstr ""
+msgstr "MONEI"
 
 #. Author URI of the plugin
-#: woocommerce-gateway-monei.php
+#: woocommerce-gateway-monei.php:15
 msgid "https://www.monei.com/"
-msgstr ""
+msgstr "https://www.monei.com/"
 
-#: class-woocommerce-gateway-monei.php:65
+#: class-woocommerce-gateway-monei.php:79
 msgid "Use Singleton."
 msgstr "Izmantojiet Singleton."
 
-#: class-woocommerce-gateway-monei.php:321
+#: class-woocommerce-gateway-monei.php:433
 msgid "Settings"
 msgstr "Iestatījumi"
 
-#: includes/addons/class-wc-monei-addons-redirect-hooks.php:80
-#: includes/addons/class-wc-monei-addons-redirect-hooks.php:118
+#: includes/addons/class-wc-monei-addons-redirect-hooks.php:86
+#: includes/addons/class-wc-monei-addons-redirect-hooks.php:135
 msgid "Error while saving sequence id. Please contact admin. Payment ID: "
 msgstr "Kļūda saglabājot secības ID. Lūdzu, sazinieties ar administratoru. Maksājuma ID: "
 
-#: includes/admin/monei-apple-google-settings.php:25
-#: includes/admin/monei-cc-settings.php:25
+#: includes/admin/monei-apple-google-settings.php:28
+#: includes/admin/monei-cc-settings.php:28
+#: src/Templates/NoticeApiKeyRejected.php:23
 #: src/Templates/NoticeGatewayNotAvailable.php:20
 #: src/Templates/NoticeGatewayNotAvailableApi.php:20
 #: src/Templates/NoticeGatewayNotAvailableApi.php:25
-#: src/Templates/NoticeGatewayNotEnabledMonei.php:20
 msgid "Go to MONEI API Key Settings"
 msgstr "Doties uz MONEI API atslēgas iestatījumiem"
 
-#: includes/admin/monei-apple-google-settings.php:29
+#: includes/admin/monei-apple-google-settings.php:32
 #: includes/admin/monei-bizum-settings.php:29
-#: includes/admin/monei-cc-settings.php:29
+#: includes/admin/monei-cc-settings.php:32
 #: includes/admin/monei-mbway-settings.php:29
 #: includes/admin/monei-multibanco-settings.php:29
-#: includes/admin/monei-paypal-settings.php:29
+#: includes/admin/monei-paypal-settings.php:32
 msgid "Enable/Disable"
 msgstr "Iespējot/Atspējot"
 
-#: includes/admin/monei-apple-google-settings.php:31
+#: includes/admin/monei-apple-google-settings.php:34
 msgid "Enable Apple Pay and Google Pay by MONEI"
 msgstr "Iespējot Apple Pay un Google Pay ar MONEI"
 
-#: includes/admin/monei-apple-google-settings.php:35
+#: includes/admin/monei-apple-google-settings.php:38
 #: includes/admin/monei-bizum-settings.php:42
-#: includes/admin/monei-cc-settings.php:46
+#: includes/admin/monei-cc-settings.php:48
 #: includes/admin/monei-mbway-settings.php:42
 #: includes/admin/monei-multibanco-settings.php:42
-#: includes/admin/monei-paypal-settings.php:42
+#: includes/admin/monei-paypal-settings.php:45
 msgid "Title"
 msgstr "Nosaukums"
 
-#: includes/admin/monei-apple-google-settings.php:37
-msgid ""
-"Generic payment method name shown in order emails, order history, and admin "
-"areas. Not displayed on checkout (checkout shows Apple Pay or Google Pay "
-"based on device)."
-msgstr ""
-"Vispārīgs maksājuma metodes nosaukums, kas tiek rādīts pasūtījuma e-pastos, "
-"pasūtījumu vēsturē un administratora sadaļās. Netiek rādīts norēķinu lapā "
-"(norēķinos tiek rādīts Apple Pay vai Google Pay atkarībā no ierīces)."
+#: includes/admin/monei-apple-google-settings.php:40
+msgid "Generic payment method name shown in order emails, order history, and admin areas. Not displayed on checkout (checkout shows Apple Pay or Google Pay based on device)."
+msgstr "Vispārīgs maksājuma metodes nosaukums, kas tiek rādīts pasūtījuma e-pastos, pasūtījumu vēsturē un administratora sadaļās. Netiek rādīts norēķinu lapā (norēķinos tiek rādīts Apple Pay vai Google Pay atkarībā no ierīces)."
 
-#: includes/admin/monei-apple-google-settings.php:38
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:69
+#: includes/admin/monei-apple-google-settings.php:41
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:68
 msgid "Apple Pay / Google Pay"
 msgstr "Apple Pay / Google Pay"
 
-#: includes/admin/monei-apple-google-settings.php:42
+#: includes/admin/monei-apple-google-settings.php:45
 msgid "Apple Pay Title"
 msgstr "Apple Pay nosaukums"
 
-#: includes/admin/monei-apple-google-settings.php:44
-msgid ""
-"Title shown on checkout page for Apple devices (iPhone, iPad, Mac with "
-"Safari)."
-msgstr ""
-"Nosaukums, kas tiek rādīts norēķinu lapā Apple ierīcēm (iPhone, iPad, Mac "
-"ar Safari)."
+#: includes/admin/monei-apple-google-settings.php:47
+msgid "Title shown on checkout page for Apple devices (iPhone, iPad, Mac with Safari)."
+msgstr "Nosaukums, kas tiek rādīts norēķinu lapā Apple ierīcēm (iPhone, iPad, Mac ar Safari)."
 
-#: includes/admin/monei-apple-google-settings.php:45
-#: src/Gateways/Blocks/MoneiAppleGoogleBlocksSupport.php:106
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:207
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:211
-#: src/Services/MoneiApplePayVerificationService.php:69
+#: includes/admin/monei-apple-google-settings.php:48
+#: src/Gateways/Blocks/MoneiAppleGoogleBlocksSupport.php:117
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:261
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:265
+#: src/Services/MoneiApplePayVerificationService.php:71
 msgid "Apple Pay"
 msgstr "Apple Pay"
 
-#: includes/admin/monei-apple-google-settings.php:49
+#: includes/admin/monei-apple-google-settings.php:52
 msgid "Google Pay Title"
 msgstr "Google Pay nosaukums"
 
-#: includes/admin/monei-apple-google-settings.php:51
-msgid ""
-"Title shown on checkout page for non-Apple devices (Android, Chrome, etc)."
-msgstr ""
-"Nosaukums, kas tiek rādīts norēķinu lapā ierīcēm, kas nav Apple (Android, "
-"Chrome, u.c.)."
+#: includes/admin/monei-apple-google-settings.php:54
+msgid "Title shown on checkout page for non-Apple devices (Android, Chrome, etc)."
+msgstr "Nosaukums, kas tiek rādīts norēķinu lapā ierīcēm, kas nav Apple (Android, Chrome, u.c.)."
 
-#: includes/admin/monei-apple-google-settings.php:52
-#: src/Gateways/Blocks/MoneiAppleGoogleBlocksSupport.php:107
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:208
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:212
+#: includes/admin/monei-apple-google-settings.php:55
+#: src/Gateways/Blocks/MoneiAppleGoogleBlocksSupport.php:118
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:262
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:266
 msgid "Google Pay"
 msgstr "Google Pay"
 
-#: includes/admin/monei-apple-google-settings.php:56
+#: includes/admin/monei-apple-google-settings.php:59
 #: includes/admin/monei-bizum-settings.php:49
-#: includes/admin/monei-cc-settings.php:53
+#: includes/admin/monei-cc-settings.php:55
 #: includes/admin/monei-mbway-settings.php:49
 #: includes/admin/monei-multibanco-settings.php:49
-#: includes/admin/monei-paypal-settings.php:49
+#: includes/admin/monei-paypal-settings.php:52
 msgid "Hide Title"
 msgstr "Slēpt nosaukumu"
 
-#: includes/admin/monei-apple-google-settings.php:58
+#: includes/admin/monei-apple-google-settings.php:61
 #: includes/admin/monei-bizum-settings.php:51
-#: includes/admin/monei-cc-settings.php:55
+#: includes/admin/monei-cc-settings.php:57
 #: includes/admin/monei-mbway-settings.php:51
 #: includes/admin/monei-multibanco-settings.php:51
-#: includes/admin/monei-paypal-settings.php:51
+#: includes/admin/monei-paypal-settings.php:54
 msgid "Hide payment method title"
 msgstr "Slēpt maksājuma metodes nosaukumu"
 
-#: includes/admin/monei-apple-google-settings.php:60
+#: includes/admin/monei-apple-google-settings.php:63
 #: includes/admin/monei-bizum-settings.php:53
-#: includes/admin/monei-cc-settings.php:57
+#: includes/admin/monei-cc-settings.php:59
 #: includes/admin/monei-mbway-settings.php:53
 #: includes/admin/monei-multibanco-settings.php:53
-#: includes/admin/monei-paypal-settings.php:53
+#: includes/admin/monei-paypal-settings.php:56
 msgid "Hide payment method title in the checkout, showing only the logo."
 msgstr "Slēpt maksājuma metodes nosaukumu norēķinos, rādot tikai logotipu."
 
-#: includes/admin/monei-apple-google-settings.php:64
+#: includes/admin/monei-apple-google-settings.php:67
 #: includes/admin/monei-bizum-settings.php:57
-#: includes/admin/monei-cc-settings.php:61
+#: includes/admin/monei-cc-settings.php:63
 #: includes/admin/monei-mbway-settings.php:57
 #: includes/admin/monei-multibanco-settings.php:57
-#: includes/admin/monei-paypal-settings.php:57
+#: includes/admin/monei-paypal-settings.php:60
 msgid "Hide Logo"
 msgstr "Slēpt logotipu"
 
-#: includes/admin/monei-apple-google-settings.php:66
+#: includes/admin/monei-apple-google-settings.php:69
 #: includes/admin/monei-bizum-settings.php:59
-#: includes/admin/monei-cc-settings.php:63
+#: includes/admin/monei-cc-settings.php:65
 #: includes/admin/monei-mbway-settings.php:59
 #: includes/admin/monei-multibanco-settings.php:59
-#: includes/admin/monei-paypal-settings.php:59
+#: includes/admin/monei-paypal-settings.php:62
 msgid "Hide payment method logo"
 msgstr "Slēpt maksājuma metodes logotipu"
 
-#: includes/admin/monei-apple-google-settings.php:68
+#: includes/admin/monei-apple-google-settings.php:71
 #: includes/admin/monei-bizum-settings.php:61
-#: includes/admin/monei-cc-settings.php:65
+#: includes/admin/monei-cc-settings.php:67
 #: includes/admin/monei-mbway-settings.php:61
 #: includes/admin/monei-multibanco-settings.php:61
-#: includes/admin/monei-paypal-settings.php:61
+#: includes/admin/monei-paypal-settings.php:64
 msgid "Hide payment method logo in the checkout."
 msgstr "Slēpt maksājuma metodes logotipu norēķinos."
 
-#: includes/admin/monei-apple-google-settings.php:72
+#: includes/admin/monei-apple-google-settings.php:75
 msgid "Apple Pay / Google Pay Style"
 msgstr "Apple Pay / Google Pay stils"
 
-#: includes/admin/monei-apple-google-settings.php:74
-msgid ""
-"Configure in JSON format the style of the Apple Pay / Google Pay component. "
-"Documentation: "
-msgstr ""
-"Konfigurējiet JSON formātā Apple Pay / Google Pay komponentes stilu. "
-"Dokumentācija: "
+#: includes/admin/monei-apple-google-settings.php:77
+msgid "Configure in JSON format the style of the Apple Pay / Google Pay component. Documentation: "
+msgstr "Konfigurējiet JSON formātā Apple Pay / Google Pay komponentes stilu. Dokumentācija: "
+
+#: includes/admin/monei-apple-google-settings.php:82
+#: includes/admin/monei-paypal-settings.php:82
+msgid "Express Checkout"
+msgstr "Ātrie norēķini"
+
+#: includes/admin/monei-apple-google-settings.php:84
+msgid "Enable Apple Pay / Google Pay express checkout"
+msgstr "Iespējot Apple Pay / Google Pay ātros norēķinus"
+
+#: includes/admin/monei-apple-google-settings.php:86
+msgid "Show an express checkout button that lets customers pay with their wallet address, without filling in the checkout form."
+msgstr "Rādīt ātro norēķinu pogu, ar kuru klienti var maksāt, izmantojot digitālajā makā saglabāto adresi, bez norēķinu veidlapas aizpildīšanas."
+
+#: includes/admin/monei-apple-google-settings.php:90
+#: includes/admin/monei-paypal-settings.php:90
+msgid "Express Checkout Button Locations"
+msgstr "Ātro norēķinu pogas atrašanās vietas"
+
+#: includes/admin/monei-apple-google-settings.php:93
+msgid "Select where the Apple Pay / Google Pay express checkout button is displayed."
+msgstr "Izvēlieties, kur tiek rādīta Apple Pay / Google Pay ātro norēķinu poga."
+
+#: includes/admin/monei-apple-google-settings.php:98
+#: includes/admin/monei-paypal-settings.php:98
+msgid "Select pages"
+msgstr "Izvēlieties lapas"
+
+#: includes/admin/monei-apple-google-settings.php:102
+#: includes/admin/monei-paypal-settings.php:102
+msgid "Express Checkout Button Style"
+msgstr "Ātro norēķinu pogas stils"
+
+#. translators: %s: link to the MONEI payment request style documentation
+#: includes/admin/monei-apple-google-settings.php:106
+#, php-format
+msgid "Configure in JSON format the style of the Apple Pay / Google Pay express checkout button. Documentation: %s"
+msgstr "Konfigurējiet JSON formātā Apple Pay / Google Pay ātro norēķinu pogas stilu. Dokumentācija: %s"
+
+#: includes/admin/monei-apple-google-settings.php:107
+msgid "MONEI Payment Request Style"
+msgstr "MONEI Payment Request stils"
 
 #: includes/admin/monei-bizum-settings.php:25
 #: includes/admin/monei-mbway-settings.php:25
 #: includes/admin/monei-multibanco-settings.php:25
-#: includes/admin/monei-paypal-settings.php:25
+#: includes/admin/monei-paypal-settings.php:28
 msgid "Go to MONEI Api key Settings"
 msgstr "Doties uz MONEI Api atslēgas iestatījumiem"
 
@@ -222,31 +239,26 @@ msgid "Enable Bizum by MONEI"
 msgstr "Iespējot Bizum ar MONEI"
 
 #: includes/admin/monei-bizum-settings.php:35
-#: includes/admin/monei-cc-settings.php:35
-#: includes/admin/monei-paypal-settings.php:35
+#: includes/admin/monei-cc-settings.php:38
+#: includes/admin/monei-paypal-settings.php:38
 msgid "Use Redirect Flow"
 msgstr "Izmantot pārvirzīšanas plūsmu"
 
 #: includes/admin/monei-bizum-settings.php:37
-#: includes/admin/monei-cc-settings.php:37
-#: includes/admin/monei-paypal-settings.php:37
+#: includes/admin/monei-cc-settings.php:40
+#: includes/admin/monei-paypal-settings.php:40
 msgid "This will redirect the customer to the Hosted Payment Page."
 msgstr "Tas pārvirzīs klientu uz maksājumu lapu."
 
 #: includes/admin/monei-bizum-settings.php:39
-msgid ""
-"If disabled the Bizum button will be rendered directly on the checkout page. "
-"It is recommended to enable redirection in cases where Bizum payments do not "
-"function correctly."
-msgstr ""
-"Ja atspējots, Bizum poga tiks attēlota tieši norēķinu lapā. Ieteicams "
-"iespējot pārvirzīšanu gadījumos, kad Bizum maksājumi nedarbojas pareizi."
+msgid "If disabled the Bizum button will be rendered directly on the checkout page. It is recommended to enable redirection in cases where Bizum payments do not function correctly."
+msgstr "Ja atspējots, Bizum poga tiks attēlota tieši norēķinu lapā. Ieteicams iespējot pārvirzīšanu gadījumos, kad Bizum maksājumi nedarbojas pareizi."
 
 #: includes/admin/monei-bizum-settings.php:44
-#: includes/admin/monei-cc-settings.php:48
+#: includes/admin/monei-cc-settings.php:50
 #: includes/admin/monei-mbway-settings.php:44
 #: includes/admin/monei-multibanco-settings.php:44
-#: includes/admin/monei-paypal-settings.php:44
+#: includes/admin/monei-paypal-settings.php:47
 msgid "The payment method title a user sees during checkout."
 msgstr "Maksājuma metodes nosaukums, ko lietotājs redz norēķinu laikā."
 
@@ -255,89 +267,82 @@ msgid "Bizum"
 msgstr "Bizum"
 
 #: includes/admin/monei-bizum-settings.php:65
-#: includes/admin/monei-cc-settings.php:69
+#: includes/admin/monei-cc-settings.php:71
 #: includes/admin/monei-mbway-settings.php:35
 #: includes/admin/monei-multibanco-settings.php:35
-#: includes/admin/monei-paypal-settings.php:65
+#: includes/admin/monei-paypal-settings.php:68
 msgid "Description"
 msgstr "Apraksts"
 
 #: includes/admin/monei-bizum-settings.php:67
-#: includes/admin/monei-cc-settings.php:71
-#: includes/admin/monei-paypal-settings.php:67
-msgid ""
-"This description is only displayed when using redirect mode. It will be "
-"shown to customers before they are redirected to the payment page."
-msgstr ""
-"Šis apraksts tiek rādīts tikai izmantojot pārvirzīšanas režīmu. Tas tiks "
-"rādīts klientiem pirms viņi tiek pārvirzīti uz maksājumu lapu."
+#: includes/admin/monei-cc-settings.php:73
+#: includes/admin/monei-paypal-settings.php:70
+msgid "This description is only displayed when using redirect mode. It will be shown to customers before they are redirected to the payment page."
+msgstr "Šis apraksts tiek rādīts tikai izmantojot pārvirzīšanas režīmu. Tas tiks rādīts klientiem pirms viņi tiek pārvirzīti uz maksājumu lapu."
 
 #: includes/admin/monei-bizum-settings.php:68
-msgid ""
-"You will be redirected to Bizum to complete the payment. Powered by MONEI."
-msgstr ""
-"Jūs tiksiet pārvirzīts uz Bizum, lai pabeigtu maksājumu. Nodrošina MONEI."
+msgid "You will be redirected to Bizum to complete the payment. Powered by MONEI."
+msgstr "Jūs tiksiet pārvirzīts uz Bizum, lai pabeigtu maksājumu. Nodrošina MONEI."
 
 #: includes/admin/monei-bizum-settings.php:72
 msgid "Bizum Style"
 msgstr "Bizum stils"
 
 #: includes/admin/monei-bizum-settings.php:74
-msgid ""
-"Configure in JSON format the style of the Bizum component. Documentation: "
+msgid "Configure in JSON format the style of the Bizum component. Documentation: "
 msgstr "Konfigurējiet JSON formātā Bizum komponentes stilu. Dokumentācija: "
 
-#: includes/admin/monei-cc-settings.php:31
+#: includes/admin/monei-cc-settings.php:34
 msgid "Enable Credit Card by MONEI"
 msgstr "Iespējot kredītkartes ar MONEI"
 
-#: includes/admin/monei-cc-settings.php:39
-msgid ""
-"If disabled the credit card input will be rendered directly on the checkout "
-"page.<br>It is recommended to enable redirection in cases where card "
-"payments do not function correctly."
-msgstr ""
-"Ja atspējots, kredītkartes ievades lauks tiks attēlots tieši norēķinu lapā."
-"<br>Ieteicams iespējot pārvirzīšanu gadījumos, kad karšu maksājumi nedarbojas pareizi."
+#: includes/admin/monei-cc-settings.php:42
+msgid "If disabled the credit card input will be rendered directly on the checkout page.<br>It is recommended to enable redirection in cases where card payments do not function correctly."
+msgstr "Ja atspējots, kredītkartes ievades lauks tiks attēlots tieši norēķinu lapā.<br>Ieteicams iespējot pārvirzīšanu gadījumos, kad karšu maksājumi nedarbojas pareizi."
 
-#: includes/admin/monei-cc-settings.php:49
+#: includes/admin/monei-cc-settings.php:51
 msgid "Credit Card"
 msgstr "Kredītkarte"
 
-#: includes/admin/monei-cc-settings.php:72
-msgid ""
-"You will be redirected to Credit Card to complete the payment. Powered by "
-"MONEI."
-msgstr ""
-"Jūs tiksiet pārvirzīts uz kredītkaršu lapu, lai pabeigtu maksājumu. "
-"Nodrošina MONEI."
+#: includes/admin/monei-cc-settings.php:74
+msgid "You will be redirected to Credit Card to complete the payment. Powered by MONEI."
+msgstr "Jūs tiksiet pārvirzīts uz kredītkaršu lapu, lai pabeigtu maksājumu. Nodrošina MONEI."
 
-#: includes/admin/monei-cc-settings.php:76
+#: includes/admin/monei-cc-settings.php:78
+msgid "Card Field Layout"
+msgstr "Kartes lauku izkārtojums"
+
+#: includes/admin/monei-cc-settings.php:80
+msgid "Show the card fields on a single line, or as separate card number, expiry and CVC fields."
+msgstr "Rādīt kartes laukus vienā rindā vai kā atsevišķus kartes numura, derīguma termiņa un CVC laukus."
+
+#: includes/admin/monei-cc-settings.php:84
+msgid "Single line"
+msgstr "Viena rinda"
+
+#: includes/admin/monei-cc-settings.php:85
+msgid "Separate fields"
+msgstr "Atsevišķi lauki"
+
+#: includes/admin/monei-cc-settings.php:89
 msgid "Card Input Style"
 msgstr "Kartes ievades stils"
 
-#: includes/admin/monei-cc-settings.php:78
-msgid ""
-"Configure in JSON format the style of the Card Input component. "
-"Documentation: "
-msgstr ""
-"Konfigurējiet JSON formātā kartes ievades komponentes stilu. Dokumentācija: "
+#: includes/admin/monei-cc-settings.php:91
+msgid "Configure in JSON format the style of the card fields. Applies to both the single line and the separate fields layouts. Documentation: "
+msgstr "Konfigurējiet JSON formātā kartes lauku stilu. Attiecas gan uz vienas rindas, gan uz atsevišķu lauku izkārtojumu. Dokumentācija: "
 
-#: includes/admin/monei-cc-settings.php:83
+#: includes/admin/monei-cc-settings.php:96
 msgid "Saved cards"
 msgstr "Saglabātās kartes"
 
-#: includes/admin/monei-cc-settings.php:85
+#: includes/admin/monei-cc-settings.php:98
 msgid "Enable payments via saved cards"
 msgstr "Iespējot maksājumus ar saglabātām kartēm"
 
-#: includes/admin/monei-cc-settings.php:87
-msgid ""
-"If enabled, customers will be able to pay with a saved card during checkout. "
-"Card details are saved on MONEI servers, not on your store."
-msgstr ""
-"Ja iespējots, klienti varēs maksāt ar saglabātu karti norēķinu laikā. "
-"Kartes informācija tiek saglabāta MONEI serveros, nevis jūsu veikalā."
+#: includes/admin/monei-cc-settings.php:100
+msgid "If enabled, customers will be able to pay with a saved card during checkout. Card details are saved on MONEI servers, not on your store."
+msgstr "Ja iespējots, klienti varēs maksāt ar saglabātu karti norēķinu laikā. Kartes informācija tiek saglabāta MONEI serveros, nevis jūsu veikalā."
 
 #: includes/admin/monei-mbway-settings.php:31
 msgid "Enable MBWay by MONEI"
@@ -349,10 +354,8 @@ msgid "Payment method description shown to customers during checkout."
 msgstr "Maksājuma metodes apraksts, kas tiek rādīts klientiem norēķinu laikā."
 
 #: includes/admin/monei-mbway-settings.php:38
-msgid ""
-"You will be redirected to MBWay to complete the payment. Powered by MONEI."
-msgstr ""
-"Jūs tiksiet pārvirzīts uz MBWay, lai pabeigtu maksājumu. Nodrošina MONEI."
+msgid "You will be redirected to MBWay to complete the payment. Powered by MONEI."
+msgstr "Jūs tiksiet pārvirzīts uz MBWay, lai pabeigtu maksājumu. Nodrošina MONEI."
 
 #: includes/admin/monei-mbway-settings.php:45
 msgid "MBWay"
@@ -363,146 +366,154 @@ msgid "Enable Multibanco by MONEI"
 msgstr "Iespējot Multibanco ar MONEI"
 
 #: includes/admin/monei-multibanco-settings.php:38
-msgid ""
-"You will be redirected to Multibanco to complete the payment. Powered by "
-"MONEI."
-msgstr ""
-"Jūs tiksiet pārvirzīts uz Multibanco, lai pabeigtu maksājumu. Nodrošina "
-"MONEI."
+msgid "You will be redirected to Multibanco to complete the payment. Powered by MONEI."
+msgstr "Jūs tiksiet pārvirzīts uz Multibanco, lai pabeigtu maksājumu. Nodrošina MONEI."
 
 #: includes/admin/monei-multibanco-settings.php:45
 msgid "Multibanco"
 msgstr "Multibanco"
 
-#: includes/admin/monei-paypal-settings.php:31
+#: includes/admin/monei-paypal-settings.php:34
 msgid "Enable PayPal by MONEI"
 msgstr "Iespējot PayPal ar MONEI"
 
-#: includes/admin/monei-paypal-settings.php:39
-msgid ""
-"If disabled the PayPal button will be rendered directly on the checkout "
-"page. It is recommended to enable redirection in cases where PayPal payments "
-"do not function correctly."
-msgstr ""
-"Ja atspējots, PayPal poga tiks attēlota tieši norēķinu lapā. Ieteicams "
-"iespējot pārvirzīšanu gadījumos, kad PayPal maksājumi nedarbojas pareizi."
+#: includes/admin/monei-paypal-settings.php:42
+msgid "If disabled the PayPal button will be rendered directly on the checkout page. It is recommended to enable redirection in cases where PayPal payments do not function correctly."
+msgstr "Ja atspējots, PayPal poga tiks attēlota tieši norēķinu lapā. Ieteicams iespējot pārvirzīšanu gadījumos, kad PayPal maksājumi nedarbojas pareizi."
 
-#: includes/admin/monei-paypal-settings.php:45
+#: includes/admin/monei-paypal-settings.php:48
 msgid "PayPal"
 msgstr "PayPal"
 
-#: includes/admin/monei-paypal-settings.php:68
-msgid ""
-"You will be redirected to PayPal to complete the payment. Powered by MONEI."
-msgstr ""
-"Jūs tiksiet pārvirzīts uz PayPal, lai pabeigtu maksājumu. Nodrošina MONEI."
+#: includes/admin/monei-paypal-settings.php:71
+msgid "You will be redirected to PayPal to complete the payment. Powered by MONEI."
+msgstr "Jūs tiksiet pārvirzīts uz PayPal, lai pabeigtu maksājumu. Nodrošina MONEI."
 
-#: includes/admin/monei-paypal-settings.php:72
+#: includes/admin/monei-paypal-settings.php:75
 msgid "PayPal Style"
 msgstr "PayPal stils"
 
-#: includes/admin/monei-paypal-settings.php:74
-msgid ""
-"Configure in JSON format the style of the PayPal component. Documentation: "
+#: includes/admin/monei-paypal-settings.php:77
+msgid "Configure in JSON format the style of the PayPal component. Documentation: "
 msgstr "Konfigurējiet JSON formātā PayPal komponentes stilu. Dokumentācija: "
 
-#: includes/class-wc-monei-ipn.php:151
+#: includes/admin/monei-paypal-settings.php:84
+msgid "Enable PayPal express checkout"
+msgstr "Iespējot PayPal ātros norēķinus"
+
+#: includes/admin/monei-paypal-settings.php:86
+msgid "Show an express checkout button that lets customers pay with their PayPal address, without filling in the checkout form."
+msgstr "Rādīt ātro norēķinu pogu, ar kuru klienti var maksāt, izmantojot PayPal saglabāto adresi, bez norēķinu veidlapas aizpildīšanas."
+
+#: includes/admin/monei-paypal-settings.php:93
+msgid "Select where the PayPal express checkout button is displayed."
+msgstr "Izvēlieties, kur tiek rādīta PayPal ātro norēķinu poga."
+
+#. translators: %s: link to the MONEI PayPal style documentation
+#: includes/admin/monei-paypal-settings.php:106
+#, php-format
+msgid "Configure in JSON format the style of the PayPal express checkout button. Documentation: %s"
+msgstr "Konfigurējiet JSON formātā PayPal ātro norēķinu pogas stilu. Dokumentācija: %s"
+
+#: includes/admin/monei-paypal-settings.php:107
+msgid "MONEI PayPal Style"
+msgstr "MONEI PayPal stils"
+
+#: includes/class-wc-monei-ipn.php:221
 msgid "HTTP Notification received - <strong>Payment Pending</strong> "
 msgstr "HTTP paziņojums saņemts - <strong>Maksājums gaida</strong> "
 
-#: includes/class-wc-monei-ipn.php:152 includes/class-wc-monei-ipn.php:189
-#: includes/class-wc-monei-ipn.php:220 includes/class-wc-monei-ipn.php:236
-#: includes/class-wc-monei-ipn.php:247
-#: includes/class-wc-monei-redirect-hooks.php:251
-#: includes/class-wc-monei-redirect-hooks.php:258
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:167
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:174
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:227
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:234
+#: includes/class-wc-monei-ipn.php:222
+#: includes/class-wc-monei-ipn.php:266
+#: includes/class-wc-monei-ipn.php:279
+#: includes/class-wc-monei-ipn.php:295
+#: includes/class-wc-monei-ipn.php:306
+#: includes/class-wc-monei-redirect-hooks.php:294
+#: includes/class-wc-monei-redirect-hooks.php:301
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:170
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:177
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:237
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:244
 msgid "MONEI Transaction id: "
 msgstr "MONEI transakcijas ID: "
 
-#: includes/class-wc-monei-ipn.php:153 includes/class-wc-monei-ipn.php:190
-#: includes/class-wc-monei-ipn.php:221 includes/class-wc-monei-ipn.php:237
-#: includes/class-wc-monei-ipn.php:249
-#: includes/class-wc-monei-redirect-hooks.php:252
-#: includes/class-wc-monei-redirect-hooks.php:259
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:168
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:175
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:228
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:235
+#: includes/class-wc-monei-ipn.php:223
+#: includes/class-wc-monei-ipn.php:267
+#: includes/class-wc-monei-ipn.php:280
+#: includes/class-wc-monei-ipn.php:296
+#: includes/class-wc-monei-ipn.php:308
+#: includes/class-wc-monei-redirect-hooks.php:295
+#: includes/class-wc-monei-redirect-hooks.php:302
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:171
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:178
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:238
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:245
 msgid "MONEI Status Message: "
 msgstr "MONEI statusa ziņojums: "
 
-#: includes/class-wc-monei-ipn.php:155
+#: includes/class-wc-monei-ipn.php:227
 msgid "Payment pending confirmation"
 msgstr "Maksājums gaida apstiprinājumu"
 
-#: includes/class-wc-monei-ipn.php:161
+#: includes/class-wc-monei-ipn.php:234
 msgid "HTTP Notification received - <strong>Payment Failed</strong> "
 msgstr "HTTP paziņojums saņemts - <strong>Maksājums neizdevās</strong> "
 
-#: includes/class-wc-monei-ipn.php:168
+#: includes/class-wc-monei-ipn.php:241
 msgid "HTTP Notification received - <strong>Payment Cancelled</strong> "
 msgstr "HTTP paziņojums saņemts - <strong>Maksājums atcelts</strong> "
 
-#: includes/class-wc-monei-ipn.php:169
+#: includes/class-wc-monei-ipn.php:242
 msgid "Cancelled by MONEI: "
 msgstr "Atcēla MONEI: "
 
-#: includes/class-wc-monei-ipn.php:177
+#: includes/class-wc-monei-ipn.php:251
 msgid "HTTP Notification received - <strong>Payment Expired</strong> "
 msgstr "HTTP paziņojums saņemts - <strong>Maksājums beidzies</strong> "
 
-#: includes/class-wc-monei-ipn.php:178
+#: includes/class-wc-monei-ipn.php:252
 msgid "Payment expired: "
 msgstr "Maksājums beidzies: "
 
-#: includes/class-wc-monei-ipn.php:188
+#: includes/class-wc-monei-ipn.php:265
 msgid "HTTP Notification received - <strong>Payment Authorized</strong> "
 msgstr "HTTP paziņojums saņemts - <strong>Maksājums autorizēts</strong> "
 
-#: includes/class-wc-monei-ipn.php:192
-#: includes/class-wc-monei-redirect-hooks.php:254
+#: includes/class-wc-monei-ipn.php:269
+#: includes/class-wc-monei-redirect-hooks.php:297
 msgid "Order On-Hold by MONEI"
 msgstr "Pasūtījums aizturēts ar MONEI"
 
-#. translators: 1: Order amount, 2: Notification amount
-#: includes/class-wc-monei-ipn.php:211
-#, php-format
-msgid ""
-"Validation error: Order vs. Notification amounts do not match (order: %1$s - "
-"received: %2$s)."
-msgstr ""
-"Validācijas kļūda: Pasūtījuma un paziņojuma summas nesakrīt (pasūtījums: "
-"%1$s - saņemts: %2$s)."
-
-#: includes/class-wc-monei-ipn.php:219
+#: includes/class-wc-monei-ipn.php:278
 msgid "HTTP Notification received - <strong>Payment Completed</strong> "
 msgstr "HTTP paziņojums saņemts - <strong>Maksājums pabeigts</strong> "
 
-#: includes/class-wc-monei-ipn.php:228
-#: includes/class-wc-monei-redirect-hooks.php:264
+#: includes/class-wc-monei-ipn.php:287
+#: includes/class-wc-monei-redirect-hooks.php:307
 msgid "Order Completed by MONEI"
 msgstr "Pasūtījumu pabeidza MONEI"
 
-#: includes/class-wc-monei-ipn.php:235
+#: includes/class-wc-monei-ipn.php:294
 msgid "HTTP Notification received - <strong>Payment Refunded</strong> "
 msgstr "HTTP paziņojums saņemts - <strong>Maksājums atmaksāts</strong> "
 
-#: includes/class-wc-monei-ipn.php:239
+#: includes/class-wc-monei-ipn.php:298
 msgid "Payment refunded by MONEI"
 msgstr "Maksājumu atmaksāja MONEI"
 
-#: includes/class-wc-monei-ipn.php:246
-msgid ""
-"HTTP Notification received - <strong>Payment Partially Refunded</strong> "
-msgstr ""
-"HTTP paziņojums saņemts - <strong>Maksājums daļēji atmaksāts</strong> "
+#: includes/class-wc-monei-ipn.php:305
+msgid "HTTP Notification received - <strong>Payment Partially Refunded</strong> "
+msgstr "HTTP paziņojums saņemts - <strong>Maksājums daļēji atmaksāts</strong> "
 
-#: includes/class-wc-monei-ipn.php:248
+#: includes/class-wc-monei-ipn.php:307
 msgid "Refunded amount: "
 msgstr "Atmaksātā summa: "
+
+#. translators: 1: Order amount, 2: Notification amount
+#: includes/class-wc-monei-ipn.php:334
+#, php-format
+msgid "Validation error: Order vs. Notification amounts do not match (order: %1$s - received: %2$s)."
+msgstr "Validācijas kļūda: Pasūtījuma un paziņojuma summas nesakrīt (pasūtījums: %1$s - saņemts: %2$s)."
 
 #: includes/class-wc-monei-payment-method-display.php:78
 msgid "MONEI Payment Details"
@@ -520,140 +531,158 @@ msgstr "Transakcijas ID:"
 msgid "Payment Status:"
 msgstr "Maksājuma statuss:"
 
-#: includes/class-wc-monei-redirect-hooks.php:57
+#: includes/class-wc-monei-redirect-hooks.php:59
 msgid "The payment failed. Please try again"
 msgstr "Maksājums neizdevās. Lūdzu, mēģiniet vēlreiz"
 
-#: includes/class-wc-monei-redirect-hooks.php:78
-#: includes/class-wc-monei-redirect-hooks.php:84
+#: includes/class-wc-monei-redirect-hooks.php:80
+#: includes/class-wc-monei-redirect-hooks.php:86
 msgid "MONEI Status: "
 msgstr "MONEI statuss: "
 
-#: includes/class-wc-monei-redirect-hooks.php:79
-#: includes/class-wc-monei-redirect-hooks.php:85
+#: includes/class-wc-monei-redirect-hooks.php:81
+#: includes/class-wc-monei-redirect-hooks.php:87
 msgid "MONEI message: "
 msgstr "MONEI ziņojums: "
 
-#: includes/class-wc-monei-redirect-hooks.php:83
+#: includes/class-wc-monei-redirect-hooks.php:85
 msgid "Order Cancelled: "
 msgstr "Pasūtījums atcelts: "
 
-#: includes/class-wc-monei-redirect-hooks.php:122
+#: includes/class-wc-monei-redirect-hooks.php:124
 msgid "Unable to add payment method to your account."
 msgstr "Nevar pievienot maksājuma metodi jūsu kontam."
 
-#: includes/class-wc-monei-redirect-hooks.php:184
+#: includes/class-wc-monei-redirect-hooks.php:196
 msgid "Error while adding your payment method to MONEI. Payment ID: "
 msgstr "Kļūda pievienojot jūsu maksājuma metodi MONEI. Maksājuma ID: "
 
 #. translators: 1: Order amount, 2: Payment amount
-#: includes/class-wc-monei-redirect-hooks.php:228
+#: includes/class-wc-monei-redirect-hooks.php:271
 #, php-format
-msgid ""
-"Validation error: Order vs. Payment amounts do not match (order: %1$s - "
-"received: %2$s)."
-msgstr ""
-"Validācijas kļūda: Pasūtījuma un maksājuma summas nesakrīt (pasūtījums: "
-"%1$s - saņemts: %2$s)."
+msgid "Validation error: Order vs. Payment amounts do not match (order: %1$s - received: %2$s)."
+msgstr "Validācijas kļūda: Pasūtījuma un maksājuma summas nesakrīt (pasūtījums: %1$s - saņemts: %2$s)."
 
-#: includes/class-wc-monei-redirect-hooks.php:250
+#: includes/class-wc-monei-redirect-hooks.php:293
 msgid "Payment verified via redirect - <strong>Payment Authorized</strong>"
 msgstr "Maksājums verificēts caur pārvirzīšanu - <strong>Maksājums autorizēts</strong>"
 
-#: includes/class-wc-monei-redirect-hooks.php:257
+#: includes/class-wc-monei-redirect-hooks.php:300
 msgid "Payment verified via redirect - <strong>Payment Completed</strong>"
 msgstr "Maksājums verificēts caur pārvirzīšanu - <strong>Maksājums pabeigts</strong>"
 
 #: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:129
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:183
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:190
 msgid "Payment Method Subscription Change"
-msgstr "Maksājuma metodes abonēšanas maiņa"
+msgstr "Abonementa maksājuma metodes maiņa"
 
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:166
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:226
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:169
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:236
 msgid "Success Renewal scheduled_subscription_payment."
 msgstr "Veiksmīga atjaunošana scheduled_subscription_payment."
 
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:173
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:186
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:233
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:247
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:176
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:189
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:243
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:257
 msgid "Error Renewal scheduled_subscription_payment. Reason: "
 msgstr "Kļūda atjaunošanā scheduled_subscription_payment. Iemesls: "
 
 #. translators: 1) card brand 2) last 4 digits
-#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:308
-#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:307
+#: src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php:311
+#: src/Features/Subscriptions/YithSubscriptionPluginHandler.php:317
 #, php-format
 msgid "%1$s card ending in %2$s"
 msgstr "%1$s karte ar galīgajiem cipariem %2$s"
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:246
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:268
 msgid "MONEI Refund Approved:"
 msgstr "MONEI atmaksa apstiprināta:"
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:252
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:274
 msgid "Refund error: "
 msgstr "Atmaksas kļūda: "
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:267
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:289
 msgid "Save payment information to my account for future purchases."
 msgstr "Saglabāt maksājuma informāciju manā kontā turpmākiem pirkumiem."
 
-#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:339
-msgid "MONEI needs an API Key in order to work. Disabling the gateway."
-msgstr "MONEI nepieciešama API atslēga, lai darbotos. Atspējoju maksājumu vārteju."
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:325
+msgid "This payment method is not available."
+msgstr "Šī maksājuma metode nav pieejama."
 
-#: src/Gateways/Blocks/MoneiAppleGoogleBlocksSupport.php:111
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:78
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:216
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:399
+#: src/Templates/NoticeGatewayNotAvailableApi.php:24
+msgid "MONEI API Key or Account ID is missing."
+msgstr "Trūkst MONEI API atslēgas vai konta ID."
+
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:399
+msgid "The checkout does not show this payment method until you add them."
+msgstr "Šī maksājuma metode netiks rādīta norēķinos, kamēr tos nepievienosiet."
+
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:474
+msgid "Product page"
+msgstr "Produkta lapa"
+
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:475
+msgid "Cart page"
+msgstr "Groza lapa"
+
+#: src/Gateways/Abstracts/WCMoneiPaymentGateway.php:476
+msgid "Checkout page"
+msgstr "Norēķinu lapa"
+
+#: src/Gateways/Blocks/MoneiAppleGoogleBlocksSupport.php:122
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:77
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:270
 #: src/Gateways/PaymentMethods/WCGatewayMoneiBizum.php:70
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:110
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:118
 #: src/Gateways/PaymentMethods/WCGatewayMoneiMBWay.php:64
 #: src/Gateways/PaymentMethods/WCGatewayMoneiMultibanco.php:63
-#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:69
+#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:78
 msgid "Test Mode"
 msgstr "Testa režīms"
 
 #: src/Gateways/Blocks/MoneiCCBlocksSupport.php:125
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:402
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:437
 msgid "Cardholder Name"
 msgstr "Kartes īpašnieka vārds"
 
 #: src/Gateways/Blocks/MoneiCCBlocksSupport.php:126
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:490
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:536
 msgid "Please enter a valid name. Special characters are not allowed."
 msgstr "Lūdzu, ievadiet derīgu vārdu. Speciālie simboli nav atļauti."
 
 #: src/Gateways/Blocks/MoneiCCBlocksSupport.php:127
-msgid "Please check your card details."
-msgstr "Lūdzu, pārbaudiet savas kartes informāciju."
-
-#: src/Gateways/Blocks/MoneiCCBlocksSupport.php:128
-#: assets/js/monei-block-checkout-bizum.js:213
-#: assets/js/monei-block-checkout-paypal.js:236
-#: public/js/monei-block-checkout-bizum.min.js:263
-#: public/js/monei-block-checkout-paypal.min.js:286
+#: assets/js/monei-block-checkout-bizum.js:218
+#: assets/js/monei-block-checkout-paypal.js:240
 msgid "MONEI token could not be generated."
 msgstr "MONEI marķieris nevarēja tikt ģenerēts."
 
-#: src/Gateways/Blocks/MoneiCCBlocksSupport.php:129
+#: src/Gateways/Blocks/MoneiCCBlocksSupport.php:128
 msgid "You will be redirected to the payment page"
 msgstr "Jūs tiksiet pārvirzīts uz maksājumu lapu"
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:66
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:65
 msgid "MONEI - Apple Pay / Google Pay"
 msgstr "MONEI - Apple Pay / Google Pay"
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:67
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:66
 msgid "Accept Apple Pay and Google Pay payments."
 msgstr "Pieņemt Apple Pay un Google Pay maksājumus."
 
 #. translators: %s: JSON error message
-#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:151
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:168
 #, php-format
 msgid "Apple Pay / Google Pay Style field contains invalid JSON: %s"
 msgstr "Apple Pay / Google Pay stila lauks satur nederīgu JSON: %s"
+
+#. translators: %s: JSON error message
+#: src/Gateways/PaymentMethods/WCGatewayMoneiAppleGoogle.php:202
+#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:193
+#, php-format
+msgid "Express Checkout Button Style field contains invalid JSON: %s"
+msgstr "Ātro norēķinu pogas stila lauks satur nederīgu JSON: %s"
 
 #: src/Gateways/PaymentMethods/WCGatewayMoneiBizum.php:49
 msgid "MONEI - Bizum"
@@ -664,26 +693,26 @@ msgid "Accept Bizum payments."
 msgstr "Pieņemt Bizum maksājumus."
 
 #. translators: %s: JSON error message
-#: src/Gateways/PaymentMethods/WCGatewayMoneiBizum.php:152
+#: src/Gateways/PaymentMethods/WCGatewayMoneiBizum.php:147
 #, php-format
 msgid "Bizum Style field contains invalid JSON: %s"
 msgstr "Bizum stila lauks satur nederīgu JSON: %s"
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:80
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:94
 msgid "MONEI - Credit Card"
 msgstr "MONEI - Kredītkarte"
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:81
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:95
 msgid "Accept credit card payments."
 msgstr "Pieņemt kredītkaršu maksājumus."
 
 #. translators: %s: JSON error message
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:221
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:248
 #, php-format
 msgid "Card Input Style field contains invalid JSON: %s"
 msgstr "Kartes ievades stila lauks satur nederīgu JSON: %s"
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:335
+#: src/Gateways/PaymentMethods/WCGatewayMoneiCC.php:370
 msgid "Pay via MONEI: you can add your payment method for future payments."
 msgstr "Maksājiet caur MONEI: jūs varat pievienot savu maksājuma metodi turpmākiem maksājumiem."
 
@@ -703,33 +732,212 @@ msgstr "MONEI - Multibanco"
 msgid "Accept Multibanco payments."
 msgstr "Pieņemt Multibanco maksājumus."
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:48
+#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:57
 msgid "MONEI - PayPal"
 msgstr "MONEI - PayPal"
 
-#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:49
+#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:58
 msgid "Accept PayPal payments."
 msgstr "Pieņemt PayPal maksājumus."
 
 #. translators: %s: JSON error message
-#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:155
+#: src/Gateways/PaymentMethods/WCGatewayMoneiPaypal.php:159
 #, php-format
 msgid "PayPal Style field contains invalid JSON: %s"
 msgstr "PayPal stila lauks satur nederīgu JSON: %s"
 
 #: src/Helpers/CardBrandHelper.php:38
+#: src/Settings/PaymentMethodNotices.php:313
 msgid "Card"
 msgstr "Karte"
 
-#: src/Services/MoneiApplePayVerificationService.php:57
+#. translators: %s: MONEI payment ID.
+#: src/Services/agent/AgentOrder.php:179
+#, php-format
+msgid "An additional MONEI payment (%s) succeeded on this paid order. Review for a possible duplicate charge and refund."
+msgstr "Šim jau apmaksātajam pasūtījumam ir izdevies vēl viens MONEI maksājums (%s). Pārbaudiet, vai maksa nav iekasēta divreiz un vai nav nepieciešama atmaksa."
+
+#. translators: %s: MONEI payment ID.
+#: src/Services/agent/AgentOrder.php:197
+#, php-format
+msgid "MONEI payment %s succeeded or was authorized after this order was cancelled. Review the payment and refund if needed."
+msgstr "MONEI maksājums %s izdevās vai tika autorizēts pēc šī pasūtījuma atcelšanas. Pārbaudiet maksājumu un, ja nepieciešams, veiciet atmaksu."
+
+#. translators: %s: MONEI payment ID.
+#: src/Services/agent/AgentOrder.php:206
+#, php-format
+msgid "MONEI payment %s was authorized for an earlier checkout attempt. Review it against the current order before fulfillment."
+msgstr "MONEI maksājums %s tika autorizēts agrākam norēķinu mēģinājumam. Pirms pasūtījuma izpildes salīdziniet to ar pašreizējo pasūtījumu."
+
+#. translators: %s: MONEI payment ID.
+#: src/Services/agent/AgentOrder.php:215
+#, php-format
+msgid "MONEI payment %s received while the order is held for review. Review the payments before fulfillment."
+msgstr "MONEI maksājums %s saņemts, kamēr pasūtījums bija aizturēts pārbaudei. Pirms pasūtījuma izpildes pārbaudiet maksājumus."
+
+#. translators: %s: MONEI payment ID.
+#: src/Services/agent/AgentOrder.php:226
+#, php-format
+msgid "MONEI payment %s differs from its checkout attempt or from the current order total or currency. Review it before fulfillment."
+msgstr "MONEI maksājums %s atšķiras no sava norēķinu mēģinājuma vai no pašreizējās pasūtījuma kopsummas vai valūtas. Pārbaudiet to pirms pasūtījuma izpildes."
+
+#. translators: %s: MONEI payment ID.
+#: src/Services/agent/AgentOrder.php:234
+#, php-format
+msgid "MONEI payment %s succeeded for an earlier checkout attempt whose items or shipping differ from the current order. Review it before fulfillment."
+msgstr "MONEI maksājums %s izdevās agrākam norēķinu mēģinājumam, kura preces vai piegāde atšķiras no pašreizējā pasūtījuma. Pārbaudiet to pirms pasūtījuma izpildes."
+
+#: src/Services/agent/AgentOrder.php:372
+msgid "A requested item or quantity is unavailable."
+msgstr "Pieprasītā prece vai daudzums nav pieejams."
+
+#: src/Services/agent/AgentOrder.php:378
+msgid "Choose an available shipping option."
+msgstr "Izvēlieties pieejamu piegādes iespēju."
+
+#: src/Services/agent/AgentRegistration.php:209
+msgid "Agent sales could not be turned off at MONEI. Revoke the key in the MONEI Dashboard."
+msgstr "Neizdevās izslēgt pārdošanu ar aģentu starpniecību MONEI sistēmā. Atsauciet atslēgu MONEI Dashboard."
+
+#: src/Services/agent/AgentRegistration.php:221
+msgid "MONEI rejected the agent shop registration. Check the storefront address."
+msgstr "MONEI noraidīja aģentu veikala reģistrāciju. Pārbaudiet veikala adresi."
+
+#: src/Services/agent/AgentRegistration.php:223
+msgid "This storefront is registered to another MONEI account. Contact MONEI support."
+msgstr "Šis veikals ir reģistrēts citā MONEI kontā. Sazinieties ar MONEI atbalstu."
+
+#: src/Services/agent/AgentRegistration.php:225
+msgid "MONEI could not update the agent shop registration."
+msgstr "MONEI nevarēja atjaunināt aģentu veikala reģistrāciju."
+
+#: src/Services/CustomerService.php:205
+msgid "MONEI customer"
+msgstr "MONEI klients"
+
+#: src/Services/CustomerService.php:238
+msgid "The MONEI customer is kept because the user has an active subscription that MONEI charges."
+msgstr "MONEI klients tiek saglabāts, jo lietotājam ir aktīvs abonements, par kuru maksu iekasē MONEI."
+
+#: src/Services/CustomerService.php:247
+msgid "A MONEI customer could not be deleted. The MONEI log has its ID."
+msgstr "MONEI klientu neizdevās izdzēst. Klienta ID ir norādīts MONEI žurnālā."
+
+#: src/Services/express/ExpressCartBackup.php:329
+msgid "We could not put your cart back after the express checkout. Please check your cart before ordering."
+msgstr "Pēc ātrajiem norēķiniem neizdevās atjaunot jūsu grozu. Lūdzu, pārbaudiet grozu pirms pasūtījuma veikšanas."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:205
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:749
+msgid "No shipping method is available for this address."
+msgstr "Šai adresei nav pieejams neviens piegādes veids."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:329
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:569
+msgid "The payment amount did not match your cart, so nothing was charged. Please try again."
+msgstr "Maksājuma summa nesakrita ar jūsu grozu, tāpēc nauda netika iekasēta. Lūdzu, mēģiniet vēlreiz."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:355
+msgid "That shipping method is not available."
+msgstr "Šis piegādes veids nav pieejams."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:452
+msgid "This product could not be added to the cart."
+msgstr "Šo produktu neizdevās pievienot grozam."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:502
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1539
+msgid "Express checkout is not available."
+msgstr "Ātrie norēķini nav pieejami."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:508
+msgid "The wallet did not return a payment token."
+msgstr "Digitālais maks neatgrieza maksājuma marķieri."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:515
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1515
+msgid "Your express checkout session expired. Please reload the page."
+msgstr "Jūsu ātro norēķinu sesija ir beigusies. Lūdzu, pārlādējiet lapu."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:519
+msgid "Your cart is empty."
+msgstr "Jūsu grozs ir tukšs."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:540
+msgid "The wallet did not return an email address, which is required to place the order."
+msgstr "Digitālais maks neatgrieza e-pasta adresi, kas ir nepieciešama pasūtījuma veikšanai."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:579
+msgid "Express checkout payment could not be started."
+msgstr "Ātro norēķinu maksājumu neizdevās sākt."
+
+#. translators: %s: express checkout surface, e.g. product page
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:587
+#, php-format
+msgid "Order placed through MONEI express checkout (%s)."
+msgstr "Pasūtījums veikts, izmantojot MONEI ātros norēķinus (%s)."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:635
+msgid "Your order could not be created."
+msgstr "Jūsu pasūtījumu neizdevās izveidot."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:699
+msgid "Express checkout cannot take subscription payments with this payment method."
+msgstr "Ātrajos norēķinos ar šo maksājuma metodi nevar maksāt par abonementiem."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:703
+msgid "This product needs the regular checkout. Please continue there."
+msgstr "Šim produktam ir nepieciešami parastie norēķini. Lūdzu, turpiniet tur."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:841
+msgid "Express checkout could not complete your order."
+msgstr "Ātrajos norēķinos neizdevās pabeigt jūsu pasūtījumu."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:928
+msgid "This product is not available."
+msgstr "Šis produkts nav pieejams."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:938
+msgid "This product cannot be bought with express checkout."
+msgstr "Šo produktu nevar iegādāties, izmantojot ātros norēķinus."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:968
+msgid "Please choose product options before paying."
+msgstr "Lūdzu, pirms maksāšanas izvēlieties produkta opcijas."
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1056
+msgid "Subtotal"
+msgstr "Starpsumma"
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1065
+msgid "Discount"
+msgstr "Atlaide"
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1079
+msgid "Shipping"
+msgstr "Piegāde"
+
+#: src/Services/express/ExpressCheckoutAjaxHandler.php:1088
+msgid "Tax"
+msgstr "Nodoklis"
+
+#: src/Services/express/ExpressCheckoutAssets.php:189
+msgid "Express checkout"
+msgstr "Ātrie norēķini"
+
+#: src/Services/express/ExpressCheckoutAssets.php:238
+msgid "Express checkout is unavailable right now. Please use the regular checkout."
+msgstr "Ātrie norēķini pašlaik nav pieejami. Lūdzu, izmantojiet parastos norēķinus."
+
+#: src/Services/MoneiApplePayVerificationService.php:59
 msgid "Apple Pay domain registration failed: unable to determine domain."
 msgstr "Apple Pay domēna reģistrācija neizdevās: nevar noteikt domēnu."
 
-#: src/Services/MoneiApplePayVerificationService.php:64
+#: src/Services/MoneiApplePayVerificationService.php:66
 msgid "Apple Pay domain registered successfully."
 msgstr "Apple Pay domēns veiksmīgi reģistrēts."
 
-#: src/Services/MoneiApplePayVerificationService.php:71
+#: src/Services/MoneiApplePayVerificationService.php:73
 msgid "Apple Pay domain registration failed. Please check the logs."
 msgstr "Apple Pay domēna reģistrācija neizdevās. Lūdzu, pārbaudiet žurnālus."
 
@@ -742,39 +950,24 @@ msgid "Service internal error. Please contact support"
 msgstr "Servisa iekšēja kļūda. Lūdzu, sazinieties ar atbalstu"
 
 #: src/Services/MoneiStatusCodeHandler.php:26
-msgid ""
-"Error with payment processor configuration. Check this in your dashboard or "
-"contact MONEI for support"
-msgstr ""
-"Kļūda ar maksājumu procesora konfigurāciju. Pārbaudiet to savā vadības "
-"panelī vai sazinieties ar MONEI atbalstu"
+msgid "Error with payment processor configuration. Check this in your dashboard or contact MONEI for support"
+msgstr "Kļūda ar maksājumu procesora konfigurāciju. Pārbaudiet to savā vadības panelī vai sazinieties ar MONEI atbalstu"
 
 #: src/Services/MoneiStatusCodeHandler.php:28
 msgid "Invalid or inactive MID. Please contact the acquiring entity"
-msgstr "Nederīgs vai neaktīvs MID. Lūdzu, sazinieties ar iegūstošo institūciju"
+msgstr "Nederīgs vai neaktīvs MID. Lūdzu, sazinieties ar pieņēmējbanku"
 
 #: src/Services/MoneiStatusCodeHandler.php:30
-msgid ""
-"Operation not allowed/configured for this merchant. Please contact the "
-"acquiring entity or MONEI for support"
-msgstr ""
-"Operācija nav atļauta/konfigurēta šim tirgotājam. Lūdzu, sazinieties ar "
-"iegūstošo institūciju vai MONEI atbalstu"
+msgid "Operation not allowed/configured for this merchant. Please contact the acquiring entity or MONEI for support"
+msgstr "Operācija nav atļauta/konfigurēta šim tirgotājam. Lūdzu, sazinieties ar pieņēmējbanku vai MONEI atbalstu"
 
 #: src/Services/MoneiStatusCodeHandler.php:32
-msgid ""
-"Partial captures are not enabled in your account, please contact MONEI "
-"support"
-msgstr ""
-"Daļējas tveršanas nav iespējotas jūsu kontā, lūdzu, sazinieties ar MONEI "
-"atbalstu"
+msgid "Partial captures are not enabled in your account, please contact MONEI support"
+msgstr "Daļējas tveršanas nav iespējotas jūsu kontā, lūdzu, sazinieties ar MONEI atbalstu"
 
 #: src/Services/MoneiStatusCodeHandler.php:34
-msgid ""
-"MOTO Payment are not enabled in your account, please contact MONEI support"
-msgstr ""
-"MOTO maksājumi nav iespējoti jūsu kontā, lūdzu, sazinieties ar MONEI "
-"atbalstu"
+msgid "MOTO Payment are not enabled in your account, please contact MONEI support"
+msgstr "MOTO maksājumi nav iespējoti jūsu kontā, lūdzu, sazinieties ar MONEI atbalstu"
 
 #: src/Services/MoneiStatusCodeHandler.php:36
 msgid "Invalid or malformed request. Please check the message format"
@@ -782,7 +975,7 @@ msgstr "Nederīgs vai nepareizs pieprasījums. Lūdzu, pārbaudiet ziņojuma for
 
 #: src/Services/MoneiStatusCodeHandler.php:38
 msgid "Missing or malformed signature/auth"
-msgstr "Trūkst vai nepareiza paraksts/autentifikācija"
+msgstr "Trūkst paraksta/autentifikācijas, vai tie ir nepareizi"
 
 #: src/Services/MoneiStatusCodeHandler.php:40
 msgid "Error while decrypting request"
@@ -797,8 +990,7 @@ msgid "The payment date cannot be less than the cancellation or capture date"
 msgstr "Maksājuma datums nevar būt mazāks par atcelšanas vai tveršanas datumu"
 
 #: src/Services/MoneiStatusCodeHandler.php:46
-msgid ""
-"The cancellation date exceeded the date allowed for pre-authorized operations"
+msgid "The cancellation date exceeded the date allowed for pre-authorized operations"
 msgstr "Atcelšanas datums pārsniedz atļauto datumu priekšautorizētām operācijām"
 
 #: src/Services/MoneiStatusCodeHandler.php:48
@@ -907,7 +1099,7 @@ msgstr "Transakciju nevar pabeigt, likuma pārkāpums"
 
 #: src/Services/MoneiStatusCodeHandler.php:100
 msgid "Stop Payment Order"
-msgstr "Apturēt maksājuma rīkojumu"
+msgstr "Maksājuma apturēšanas rīkojums"
 
 #: src/Services/MoneiStatusCodeHandler.php:102
 msgid "Strong Customer Authentication required"
@@ -1078,11 +1270,8 @@ msgid "Bizum transaction rejected by processor"
 msgstr "Bizum transakciju noraidīja procesors"
 
 #: src/Services/MoneiStatusCodeHandler.php:186
-msgid ""
-"Bizum transaction failed while connecting with processor. Please try again"
-msgstr ""
-"Bizum transakcija neizdevās, savienojoties ar procesoru. Lūdzu, mēģiniet "
-"vēlreiz"
+msgid "Bizum transaction failed while connecting with processor. Please try again"
+msgstr "Bizum transakcija neizdevās, savienojoties ar procesoru. Lūdzu, mēģiniet vēlreiz"
 
 #: src/Services/MoneiStatusCodeHandler.php:188
 msgid "Bizum transaction failed, payee is not found"
@@ -1122,171 +1311,385 @@ msgstr "Transakcija noraidīta Cofidis maksājuma procesa laikā"
 msgid "Unknown status code: %s"
 msgstr "Nezināms statusa kods: %s"
 
-#: src/Settings/MoneiSettings.php:18 src/Settings/MoneiSettings.php:28
-msgid "MONEI Settings"
-msgstr "MONEI iestatījumi"
+#: src/Services/sdk/MoneiSdkClientFactory.php:81
+msgid "This payment method is not available now."
+msgstr "Šī maksājuma metode pašlaik nav pieejama."
 
-#: src/Settings/MoneiSettings.php:33
-msgid "API Key Mode"
-msgstr "API atslēgas režīms"
+#: src/Settings/ConnectHandler.php:92
+#: src/Settings/ConnectHandler.php:113
+msgid "You are not allowed to connect MONEI."
+msgstr "Jums nav atļaujas izveidot savienojumu ar MONEI."
 
-#: src/Settings/MoneiSettings.php:35
-msgid "Set to Live to use the production environment."
-msgstr "Iestatiet uz Live, lai izmantotu ražošanas vidi."
+#: src/Settings/ConnectHandler.php:97
+msgid "Connect with MONEI is not available for this shop. Use manual keys."
+msgstr "Iespēja „Savienot ar MONEI” šim veikalam nav pieejama. Ievadiet atslēgas manuāli."
 
-#: src/Settings/MoneiSettings.php:39
-msgid "Test"
-msgstr "Tests"
+#: src/Settings/ConnectHandler.php:142
+msgid "MONEI connected."
+msgstr "Savienojums ar MONEI izveidots."
 
-#: src/Settings/MoneiSettings.php:40
+#. translators: Test or Live.
+#: src/Settings/ConnectHandler.php:148
+#, php-format
+msgid "%s: connected."
+msgstr "%s: savienojums izveidots."
+
+#: src/Settings/ConnectHandler.php:148
+#: src/Settings/MoneiSettings.php:47
+#: src/Settings/MoneiSettings.php:345
 msgid "Live"
 msgstr "Aktīvs"
 
-#: src/Settings/MoneiSettings.php:44
+#: src/Settings/ConnectHandler.php:148
+#: src/Settings/MoneiSettings.php:46
+#: src/Settings/MoneiSettings.php:345
+msgid "Test"
+msgstr "Tests"
+
+#: src/Settings/ConnectHandler.php:175
+msgid "MONEI is connected"
+msgstr "Savienojums ar MONEI ir izveidots"
+
+#: src/Settings/ConnectHandler.php:177
+msgid "This connect link does not work"
+msgstr "Šī savienojuma saite nedarbojas"
+
+#: src/Settings/ConnectHandler.php:179
+msgid "MONEI is not connected"
+msgstr "Savienojums ar MONEI nav izveidots"
+
+#: src/Settings/ConnectHandler.php:203
+msgid "Disconnect needs a POST request."
+msgstr "Atvienošanai ir nepieciešams POST pieprasījums."
+
+#: src/Settings/ConnectHandler.php:206
+msgid "You are not allowed to disconnect MONEI."
+msgstr "Jums nav atļaujas atvienot MONEI."
+
+#: src/Settings/ConnectHandler.php:214
+msgid "MONEI disconnected. The keys stay active until you revoke them in the MONEI Dashboard."
+msgstr "MONEI ir atvienots. Atslēgas paliek aktīvas, līdz tās atsaucat MONEI Dashboard."
+
+#: src/Settings/ConnectHandler.php:231
+msgid "MONEI did not send a code. Nothing was changed."
+msgstr "MONEI nenosūtīja kodu. Nekas netika mainīts."
+
+#: src/Settings/ConnectHandler.php:232
+msgid "This connect link is not valid or was already used. Start again from the MONEI settings."
+msgstr "Šī savienojuma saite nav derīga vai jau ir izmantota. Sāciet no jauna MONEI iestatījumos."
+
+#: src/Settings/ConnectHandler.php:233
+msgid "This connect link expired. Start again from the MONEI settings."
+msgstr "Šīs savienojuma saites derīguma termiņš ir beidzies. Sāciet no jauna MONEI iestatījumos."
+
+#: src/Settings/ConnectHandler.php:234
+msgid "This shop uses another MONEI account. Disconnect first."
+msgstr "Šis veikals izmanto citu MONEI kontu. Vispirms atvienojiet to."
+
+#: src/Settings/ConnectHandler.php:235
+msgid "The Live keys of this shop belong to another MONEI account. To connect this account, clear the Live Account ID and Live API Key fields, save, and connect again."
+msgstr "Šī veikala aktīvās vides atslēgas pieder citam MONEI kontam. Lai savienotu šo kontu, notīriet laukus „Aktīvā konta ID” un „Aktīvā API atslēga”, saglabājiet un izveidojiet savienojumu vēlreiz."
+
+#: src/Settings/ConnectHandler.php:236
+msgid "MONEI refused the connect. Nothing was changed."
+msgstr "MONEI noraidīja savienojumu. Nekas netika mainīts."
+
+#: src/Settings/ConnectHandler.php:237
+msgid "The connect code is not valid or expired. Start again from the MONEI settings."
+msgstr "Savienojuma kods nav derīgs vai tā derīguma termiņš ir beidzies. Sāciet no jauna MONEI iestatījumos."
+
+#: src/Settings/ConnectHandler.php:238
+msgid "MONEI is not available now. Try again later."
+msgstr "MONEI pašlaik nav pieejams. Mēģiniet vēlreiz vēlāk."
+
+#: src/Settings/ConnectHandler.php:239
+msgid "The new key did not work, so the current credentials stay in use."
+msgstr "Jaunā atslēga nedarbojās, tāpēc joprojām tiek izmantoti pašreizējie piekļuves dati."
+
+#: src/Settings/ConnectHandler.php:240
+msgid "Your MONEI account has too many API keys. Revoke unused keys in the MONEI Dashboard, then connect again."
+msgstr "Jūsu MONEI kontā ir pārāk daudz API atslēgu. Atsauciet neizmantotās atslēgas MONEI Dashboard un pēc tam izveidojiet savienojumu vēlreiz."
+
+#: src/Settings/ConnectHandler.php:241
+msgid "Live keys come after MONEI approves your account. The shop stays in test mode."
+msgstr "Aktīvās vides atslēgas būs pieejamas pēc tam, kad MONEI apstiprinās jūsu kontu. Veikals paliek testa režīmā."
+
+#: src/Settings/ConnectHandler.php:242
+msgid "MONEI refused a key for this account."
+msgstr "MONEI atteicās izsniegt atslēgu šim kontam."
+
+#: src/Settings/ConnectHandler.php:243
+msgid "This MONEI account cannot get a key for this mode."
+msgstr "Šis MONEI konts nevar saņemt atslēgu šim režīmam."
+
+#: src/Settings/ConnectHandler.php:245
+msgid "Connect with MONEI failed. Nothing was changed."
+msgstr "Darbība „Savienot ar MONEI” neizdevās. Nekas netika mainīts."
+
+#. translators: %s: the reason a mode got no new key.
+#: src/Settings/ConnectHandler.php:248
+#, php-format
+msgid "Live: %s"
+msgstr "Aktīvs: %s"
+
+#. translators: %s: the reason a mode got no new key.
+#: src/Settings/ConnectHandler.php:252
+#, php-format
+msgid "Test: %s"
+msgstr "Tests: %s"
+
+#: src/Settings/MoneiSettings.php:24
+#: src/Settings/MoneiSettings.php:35
+msgid "MONEI Settings"
+msgstr "MONEI iestatījumi"
+
+#: src/Settings/MoneiSettings.php:40
+msgid "API Key Mode"
+msgstr "API atslēgas režīms"
+
+#: src/Settings/MoneiSettings.php:42
+msgid "Set to Live to use the production environment."
+msgstr "Izvēlieties “Aktīvs”, lai izmantotu ražošanas vidi."
+
+#: src/Settings/MoneiSettings.php:51
 msgid "Test Account ID *"
 msgstr "Testa konta ID *"
 
-#: src/Settings/MoneiSettings.php:46
+#: src/Settings/MoneiSettings.php:53
 msgid "Your MONEI Test Account ID. Available at your MONEI dashboard."
 msgstr "Jūsu MONEI testa konta ID. Pieejams jūsu MONEI vadības panelī."
 
-#: src/Settings/MoneiSettings.php:53
+#: src/Settings/MoneiSettings.php:60
 msgid "Live Account ID *"
 msgstr "Aktīvā konta ID *"
 
-#: src/Settings/MoneiSettings.php:55
+#: src/Settings/MoneiSettings.php:62
 msgid "Your MONEI Account ID. Available at your MONEI dashboard."
 msgstr "Jūsu MONEI konta ID. Pieejams jūsu MONEI vadības panelī."
 
-#: src/Settings/MoneiSettings.php:62
+#: src/Settings/MoneiSettings.php:69
 msgid "Test API Key *"
 msgstr "Testa API atslēga *"
 
-#: src/Settings/MoneiSettings.php:64
+#: src/Settings/MoneiSettings.php:71
 msgid "Your MONEI Test API Key. Available at your MONEI dashboard."
 msgstr "Jūsu MONEI testa API atslēga. Pieejama jūsu MONEI vadības panelī."
 
-#: src/Settings/MoneiSettings.php:71
+#: src/Settings/MoneiSettings.php:78
 msgid "Live API Key *"
 msgstr "Aktīvā API atslēga *"
 
-#: src/Settings/MoneiSettings.php:73
+#: src/Settings/MoneiSettings.php:80
 msgid "Your MONEI API Key. Available at your MONEI dashboard."
 msgstr "Jūsu MONEI API atslēga. Pieejama jūsu MONEI vadības panelī."
 
-#: src/Settings/MoneiSettings.php:80
+#: src/Settings/MoneiSettings.php:87
 msgid "What to do after payment?"
 msgstr "Ko darīt pēc maksājuma?"
 
-#: src/Settings/MoneiSettings.php:82
-msgid ""
-"Choose what to do after the customer pays the order. This setting applies to "
-"all MONEI payment methods."
-msgstr ""
-"Izvēlieties, ko darīt pēc tam, kad klients samaksā par pasūtījumu. Šis "
-"iestatījums attiecas uz visām MONEI maksājuma metodēm."
+#: src/Settings/MoneiSettings.php:89
+msgid "Choose what to do after the customer pays the order. This setting applies to all MONEI payment methods."
+msgstr "Izvēlieties, ko darīt pēc tam, kad klients samaksā par pasūtījumu. Šis iestatījums attiecas uz visām MONEI maksājuma metodēm."
 
-#: src/Settings/MoneiSettings.php:86
+#: src/Settings/MoneiSettings.php:93
 msgid "Mark as Processing (Recommended)"
 msgstr "Atzīmēt kā apstrādē (Ieteicams)"
 
-#: src/Settings/MoneiSettings.php:87
+#: src/Settings/MoneiSettings.php:94
 msgid "Mark as Complete"
 msgstr "Atzīmēt kā pabeigtu"
 
-#: src/Settings/MoneiSettings.php:91
+#: src/Settings/MoneiSettings.php:98
 msgid "Payment Action"
 msgstr "Maksājuma darbība"
 
-#: src/Settings/MoneiSettings.php:93
-msgid ""
-"Choose payment flow: Immediate charge or Pre-authorization.<br>Pre-"
-"authorization is supported for: Card, Apple Pay, Google Pay, PayPal.<br>Not "
-"supported for: MBWay, Multibanco."
-msgstr ""
-"Izvēlieties maksājuma plūsmu: Tūlītēja maksāšana vai Priekšautorizācija."
-"<br>Priekšautorizācija tiek atbalstīta: Karte, Apple Pay, Google Pay, PayPal."
-"<br>Nav atbalstīta: MBWay, Multibanco."
+#: src/Settings/MoneiSettings.php:100
+msgid "Choose payment flow: Immediate charge or Pre-authorization.<br>Pre-authorization is supported for: Card, Apple Pay, Google Pay, PayPal.<br>Not supported for: MBWay, Multibanco."
+msgstr "Izvēlieties maksājuma plūsmu: Tūlītēja maksas iekasēšana vai Priekšautorizācija.<br>Priekšautorizācija tiek atbalstīta: Karte, Apple Pay, Google Pay, PayPal.<br>Nav atbalstīta: MBWay, Multibanco."
 
-#: src/Settings/MoneiSettings.php:97
+#: src/Settings/MoneiSettings.php:104
 msgid "Sale (Immediate charge)"
-msgstr "Pārdošana (Tūlītēja maksāšana)"
+msgstr "Pārdošana (Tūlītēja maksas iekasēšana)"
 
-#: src/Settings/MoneiSettings.php:98
+#: src/Settings/MoneiSettings.php:105
 msgid "Authorization (Pre-authorization)"
 msgstr "Autorizācija (Priekšautorizācija)"
 
-#: src/Settings/MoneiSettings.php:102
+#: src/Settings/MoneiSettings.php:109
 msgid "Log Level"
 msgstr "Žurnāla līmenis"
 
-#: src/Settings/MoneiSettings.php:104
-msgid ""
-"Set minimum log level. Only messages at or above this level will be logged."
-"<br>Logs are available in WooCommerce > Status > Logs > Select MONEI Logs."
-"<br>WARNING: INFO level may impact performance."
-msgstr ""
-"Iestatiet minimālo žurnāla līmeni. Tiks reģistrēti tikai ziņojumi šajā vai "
-"augstākā līmenī.<br>Žurnāli ir pieejami WooCommerce > Statuss > Žurnāli > "
-"Izvēlieties MONEI žurnālus.<br>BRĪDINĀJUMS: INFO līmenis var ietekmēt veiktspēju."
+#: src/Settings/MoneiSettings.php:111
+msgid "Set minimum log level. Only messages at or above this level will be logged.<br>Logs are available in WooCommerce > Status > Logs > Select MONEI Logs.<br>WARNING: INFO level may impact performance."
+msgstr "Iestatiet minimālo žurnāla līmeni. Tiks reģistrēti tikai ziņojumi šajā vai augstākā līmenī.<br>Žurnāli ir pieejami WooCommerce > Statuss > Žurnāli > Izvēlieties MONEI žurnālus.<br>BRĪDINĀJUMS: INFO līmenis var ietekmēt veiktspēju."
 
-#: src/Settings/MoneiSettings.php:108
+#: src/Settings/MoneiSettings.php:115
 msgid "INFO - All messages (Debug mode)"
 msgstr "INFO - Visi ziņojumi (Atkļūdošanas režīms)"
 
-#: src/Settings/MoneiSettings.php:109
+#: src/Settings/MoneiSettings.php:116
 msgid "WARNING - Warnings and errors only"
 msgstr "WARNING - Tikai brīdinājumi un kļūdas"
 
-#: src/Settings/MoneiSettings.php:110
+#: src/Settings/MoneiSettings.php:117
 msgid "ERROR - Errors only (Recommended)"
 msgstr "ERROR - Tikai kļūdas (Ieteicams)"
 
-#: src/Settings/MoneiSettings.php:111
+#: src/Settings/MoneiSettings.php:118
 msgid "NONE - Disable logging"
 msgstr "NONE - Atspējot žurnālēšanu"
 
-#: src/Settings/MoneiSettings.php:126
-msgid ""
-"Welcome to MONEI! Enhance your payment processing experience with our "
-"seamless integration"
-msgstr ""
-"Laipni lūdzam MONEI! Uzlabojiet savu maksājumu apstrādes pieredzi ar mūsu "
-"nevainojamo integrāciju"
+#: src/Settings/MoneiSettings.php:122
+msgid "WebMCP for browser agents"
+msgstr "WebMCP pārlūkprogrammas aģentiem"
 
-#: src/Settings/MoneiSettings.php:127
+#: src/Settings/MoneiSettings.php:124
+msgid "Give AI agents in the browser the MONEI tools to read the checkout and submit the order. Turn it off to remove these tools from your store."
+msgstr "Nodrošiniet MI aģentiem pārlūkprogrammā MONEI rīkus, ar kuriem nolasīt norēķinu lapu un iesniegt pasūtījumu. Izslēdziet, lai noņemtu šos rīkus no sava veikala."
+
+#: src/Settings/MoneiSettings.php:143
+msgid "Set by Connect with MONEI. Leave empty to keep this key."
+msgstr "Iestatīts ar „Savienot ar MONEI”. Atstājiet tukšu, lai saglabātu šo atslēgu."
+
+#: src/Settings/MoneiSettings.php:155
+msgid "Welcome to MONEI! Enhance your payment processing experience with our seamless integration"
+msgstr "Laipni lūdzam MONEI! Uzlabojiet savu maksājumu apstrādes pieredzi ar mūsu nevainojamo integrāciju"
+
+#: src/Settings/MoneiSettings.php:156
+#: src/Templates/NoticeGatewayNotEnabledMonei.php:13
 msgid "Go to Dashboard"
 msgstr "Doties uz vadības paneli"
 
-#: src/Settings/MoneiSettings.php:128
+#: src/Settings/MoneiSettings.php:157
 msgid "Support"
 msgstr "Atbalsts"
 
-#: src/Settings/MoneiSettings.php:129
+#: src/Settings/MoneiSettings.php:158
 msgid "Leave a review"
 msgstr "Atstāt atsauksmi"
 
+#: src/Settings/MoneiSettings.php:195
+msgid "The MONEI keys changed in another tab, so the key fields were not saved. Reload this page."
+msgstr "MONEI atslēgas tika mainītas citā cilnē, tāpēc atslēgu lauki netika saglabāti. Pārlādējiet šo lapu."
+
+#: src/Settings/MoneiSettings.php:221
+msgid "Agent sales could not be turned on. Refresh AI agent availability and try again."
+msgstr "Neizdevās ieslēgt pārdošanu ar aģentu starpniecību. Noklikšķiniet uz „Atsvaidzināt MI aģentu pieejamību” un mēģiniet vēlreiz."
+
+#: src/Settings/MoneiSettings.php:267
+msgid "Refresh payment methods"
+msgstr "Atsvaidzināt maksājuma metodes"
+
+#: src/Settings/MoneiSettings.php:277
+msgid "Refresh AI agent availability"
+msgstr "Atsvaidzināt MI aģentu pieejamību"
+
+#: src/Settings/MoneiSettings.php:293
+msgid "Sell through AI agents"
+msgstr "Pārdot ar MI aģentu starpniecību"
+
+#: src/Settings/MoneiSettings.php:297
+msgid "Reconnect with MONEI"
+msgstr "Izveidojiet savienojumu ar MONEI vēlreiz"
+
+#: src/Settings/MoneiSettings.php:300
+msgid "Agent shop profile"
+msgstr "Aģentu veikala profils"
+
+#: src/Settings/MoneiSettings.php:301
+msgid "OpenAI product feed"
+msgstr "OpenAI produktu plūsma"
+
+#: src/Settings/MoneiSettings.php:326
+#: src/Settings/MoneiSettings.php:330
+msgid "Connect with MONEI"
+msgstr "Savienot ar MONEI"
+
+#: src/Settings/MoneiSettings.php:332
+msgid "Use manual keys. Connect with MONEI needs a public HTTPS address for this shop."
+msgstr "Ievadiet atslēgas manuāli. Iespējai „Savienot ar MONEI” ir nepieciešama šī veikala publiska HTTPS adrese."
+
+#: src/Settings/MoneiSettings.php:336
+msgid "Disconnect"
+msgstr "Atvienot"
+
+#. translators: 1: Test or Live, 2: last 4 characters of the API key.
+#: src/Settings/MoneiSettings.php:344
+#, php-format
+msgid "Key in use (%1$s): ending in %2$s"
+msgstr "Izmantotā atslēga (%1$s): beidzas ar %2$s"
+
+#: src/Settings/MoneiSettings.php:351
+msgid "Manage and revoke API keys in the MONEI Dashboard"
+msgstr "Pārvaldīt un atsaukt API atslēgas MONEI Dashboard"
+
+#: src/Settings/MoneiSettings.php:353
+msgid "Enter API keys manually"
+msgstr "Ievadīt API atslēgas manuāli"
+
+#: src/Settings/PaymentMethodNotices.php:138
+#: src/Templates/NoticeApiKeyRejected.php:20
+msgid "MONEI rejected the API key."
+msgstr "MONEI noraidīja API atslēgu."
+
+#: src/Settings/PaymentMethodNotices.php:140
+msgid "MONEI did not answer. Try again in a minute. If this continues, enter the API key again in the MONEI settings."
+msgstr "MONEI neatbildēja. Mēģiniet vēlreiz pēc minūtes. Ja tas turpinās, vēlreiz ievadiet API atslēgu MONEI iestatījumos."
+
+#: src/Settings/PaymentMethodNotices.php:142
+msgid "No payment method is on in MONEI."
+msgstr "MONEI sistēmā nav ieslēgta neviena maksājuma metode."
+
+#. translators: %s: names of payment methods, for example "Bizum, PayPal".
+#: src/Settings/PaymentMethodNotices.php:150
+#, php-format
+msgid "Not on in MONEI: %s."
+msgstr "Nav ieslēgts MONEI sistēmā: %s."
+
+#: src/Settings/PaymentMethodNotices.php:157
+msgid "Turn on payment methods in the MONEI Dashboard."
+msgstr "Ieslēdziet maksājuma metodes MONEI Dashboard."
+
+#. translators: %s: time of day, for example "14:32".
+#: src/Settings/PaymentMethodNotices.php:174
+#, php-format
+msgid "MONEI answered at %s."
+msgstr "MONEI atbildēja plkst. %s."
+
+#. translators: %s: names of payment methods, for example "Bizum, PayPal".
+#: src/Settings/PaymentMethodNotices.php:180
+#, php-format
+msgid "On in MONEI: %s."
+msgstr "Ieslēgts MONEI sistēmā: %s."
+
+#: src/Settings/PaymentMethodNotices.php:215
+msgid "Changed it in MONEI less than a minute ago? Try again in a minute."
+msgstr "Vai mainījāt to MONEI sistēmā pirms mazāk nekā minūtes? Mēģiniet vēlreiz pēc minūtes."
+
+#: src/Templates/ConnectResult.php:129
+msgid "Go to MONEI settings"
+msgstr "Doties uz MONEI iestatījumiem"
+
+#: src/Templates/ConnectResult.php:131
+msgid "You can also close this tab and reload the settings page."
+msgstr "Varat arī aizvērt šo cilni un pārlādēt iestatījumu lapu."
+
 #: src/Templates/NoticeAdminDependency.php:13
-msgid ""
-"MONEI Gateway is inactive because WooCommerce is not installed and active."
-msgstr ""
-"MONEI maksājumu vārteja ir neaktīva, jo WooCommerce nav instalēts un aktīvs."
+msgid "MONEI Gateway is inactive because WooCommerce is not installed and active."
+msgstr "MONEI maksājumu vārteja ir neaktīva, jo WooCommerce nav instalēts un aktīvs."
 
 #: src/Templates/NoticeAdminNewInstall.php:13
+#: src/Templates/NoticeConnect.php:16
 msgid "Dismiss"
-msgstr "Noraidīt"
+msgstr "Aizvērt"
 
 #: src/Templates/NoticeAdminNewInstall.php:15
 msgid "Thank you for install MONEI for WooCommerce. Version: "
-msgstr "Paldies, ka instalējāt MONEI priekš WooCommerce. Versija: "
+msgstr "Paldies, ka instalējāt MONEI for WooCommerce. Versija: "
 
 #: src/Templates/NoticeAdminNewInstall.php:18
-msgid ""
-"The best payment gateway rates. The perfect solution to manage your digital "
-"payments."
-msgstr ""
-"Labākie maksājumu vārtejas tarifi. Ideāls risinājums jūsu digitālo maksājumu "
-"pārvaldībai."
+msgid "The best payment gateway rates. The perfect solution to manage your digital payments."
+msgstr "Labākie maksājumu vārtejas tarifi. Ideāls risinājums jūsu digitālo maksājumu pārvaldībai."
 
 #: src/Templates/NoticeAdminNewInstall.php:22
 msgid "Sign up"
@@ -1296,9 +1699,24 @@ msgstr "Reģistrēties"
 msgid "MONEI website"
 msgstr "MONEI tīmekļa vietne"
 
+#: src/Templates/NoticeApiKeyRejected.php:21
+msgid "MONEI payment methods may be missing from the checkout until the key is corrected."
+msgstr "Kamēr atslēga nav izlabota, MONEI maksājuma metodes norēķinos var nebūt redzamas."
+
+#: src/Templates/NoticeApiKeyRejected.php:22
+msgid "The plugin asks MONEI again by itself. You can also correct the key, or click \"Refresh payment methods\" in the MONEI settings."
+msgstr "Spraudnis pats atkārtoti nosūtīs pieprasījumu MONEI. Varat arī izlabot atslēgu vai MONEI iestatījumos noklikšķināt uz „Atsvaidzināt maksājuma metodes”."
+
+#: src/Templates/NoticeConnect.php:13
+msgid "Connect with MONEI to stop storing your account API key."
+msgstr "Izmantojiet „Savienot ar MONEI”, lai vairs neglabātu sava konta API atslēgu."
+
+#: src/Templates/NoticeConnect.php:14
+msgid "Go to MONEI Settings"
+msgstr "Doties uz MONEI iestatījumiem"
+
 #: src/Templates/NoticeGatewayNotAvailable.php:24
 #: src/Templates/NoticeGatewayNotAvailableApi.php:24
-#: src/Templates/NoticeGatewayNotEnabledMonei.php:24
 msgid "Gateway Disabled"
 msgstr "Vārteja atspējota"
 
@@ -1306,35 +1724,23 @@ msgstr "Vārteja atspējota"
 msgid "MONEI only support EUROS, USD & GBP currencies."
 msgstr "MONEI atbalsta tikai EIRO, USD un GBP valūtas."
 
-#: src/Templates/NoticeGatewayNotAvailableApi.php:24
-msgid "MONEI API Key or Account ID is missing."
-msgstr "Trūkst MONEI API atslēgas vai konta ID."
-
-#: src/Templates/NoticeGatewayNotEnabledMonei.php:24
-msgid ""
-"The selected payment method is not active in the MONEI dashboard. Or API Key "
-"is incorrect"
-msgstr ""
-"Izvēlētā maksājuma metode nav aktīva MONEI vadības panelī. Vai API atslēga "
-"ir nepareiza"
-
-#: src/Templates/NoticeGatewayNotEnabledMonei.php:25
-msgid "Go to your MONEI Dashboard to activate it"
-msgstr "Dodieties uz savu MONEI vadības paneli, lai to aktivizētu"
-
 #: assets/js/monei-block-checkout-apple-google.js:18
-#: public/js/monei-block-checkout-apple-google.min.js:486
 msgid "Apple/Google Pay Payment Gateway"
 msgstr "Apple/Google Pay maksājumu vārteja"
 
 #: assets/js/monei-block-checkout-apple-google.js:20
 #: assets/js/monei-block-checkout-cc.js:19
-#: public/js/monei-block-checkout-apple-google.min.js:488
-#: public/js/monei-block-checkout-cc.min.js:765
 msgid "MONEI Payment Form (Edit Mode)"
 msgstr "MONEI maksājuma forma (Rediģēšanas režīms)"
 
 #: assets/js/monei-block-checkout-cc.js:17
-#: public/js/monei-block-checkout-cc.min.js:763
 msgid "MONEI Payment Gateway"
 msgstr "MONEI maksājumu vārteja"
+
+#: assets/js/monei-block-express-checkout.js:498
+msgid "MONEI Express Checkout"
+msgstr "MONEI ātrie norēķini"
+
+#: assets/js/monei-block-express-checkout.js:514
+msgid "MONEI PayPal Express Checkout"
+msgstr "MONEI PayPal ātrie norēķini"
