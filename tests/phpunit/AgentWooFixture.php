@@ -103,6 +103,7 @@ namespace {
 		public function get_payment_method() { return $this->payment_method; }
 		public function get_meta( $key, $single ) { return $this->meta[ $key ] ?? ''; }
 		public function update_meta_data( $key, $value ) { $this->meta[ $key ] = $value; }
+		public function delete_meta_data( $key ) { unset( $this->meta[ $key ] ); }
 		public function payment_meta() { return $this->meta; }
 		public function get_items( $types = 'line_item' ) {
 			return array_values(
