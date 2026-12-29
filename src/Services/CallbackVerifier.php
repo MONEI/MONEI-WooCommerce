@@ -248,7 +248,7 @@ class CallbackVerifier {
 		try {
 			( new MoneiClient( $key, new Configuration() ) )->verifySignature( $body, $signature, $secret );
 			return true;
-		} catch ( ApiException $e ) {
+		} catch ( ApiException | InvalidArgumentException $e ) {
 			return false;
 		}
 	}

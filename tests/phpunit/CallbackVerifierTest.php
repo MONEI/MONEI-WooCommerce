@@ -462,6 +462,23 @@ class CallbackVerifierTest extends TestCase {
 
 		$this->assertSame( 401, $decision['status'] );
 	}
+	/**
+	 * Bug: the SDK refuses a stored key with a line break by an exception, and the callback ends in a fatal error.
+	 */
+	public function test_a_manual_key_with_a_wrong_format_refuses_a_v1() {
+		$store = new MemoryOptionStore(
+			array(
+				'monei_apikey_mode' => 'test',
+				'monei_test_apikey' => "pk_test_manual\nx",
+			)
+		);
+		$body  = self::body( $this->remote );
+
+		$decision = $this->verifier( $store )->verify( $body, 't=1700000000,' . self::sign( $body, 'v1', 'pk_test_manual' ) );
+
+		$this->assertSame( 401, $decision['status'] );
+	}
+
 
 	/**
 	 * Bug: a signed callback of the other mode settles an order. Someone with the shop's test key makes a test payment
