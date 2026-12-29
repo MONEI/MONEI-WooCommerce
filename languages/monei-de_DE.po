@@ -1099,7 +1099,7 @@ msgstr "Transaktion kann nicht abgeschlossen werden, Gesetzesverstoß"
 
 #: src/Services/MoneiStatusCodeHandler.php:100
 msgid "Stop Payment Order"
-msgstr "Zahlungsanweisung stoppen"
+msgstr "Zahlungsstopp durch den Karteninhaber"
 
 #: src/Services/MoneiStatusCodeHandler.php:102
 msgid "Strong Customer Authentication required"

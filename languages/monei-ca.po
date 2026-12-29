@@ -1497,7 +1497,7 @@ msgstr "Marcar com a En procés (Recomanat)"
 
 #: src/Settings/MoneiSettings.php:94
 msgid "Mark as Complete"
-msgstr "Marcar com a Completat"
+msgstr "Marcar com a Completada"
 
 #: src/Settings/MoneiSettings.php:98
 msgid "Payment Action"

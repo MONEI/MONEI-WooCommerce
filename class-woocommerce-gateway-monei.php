@@ -459,7 +459,7 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 		 * @since 7.8.1
 		 */
 		private function load_plugin_textdomain() {
-			// Use local translations only if they're newer than WordPress.org translations or if WP.org version doesn't exist
+			// The language packs of WordPress.org have only a part of the texts, so the file of the plugin comes first.
 			add_filter(
 				'load_textdomain_mofile',
 				function ( $mofile, $domain ) {
@@ -468,10 +468,7 @@ if ( ! class_exists( 'Woocommerce_Gateway_Monei' ) ) :
 						$custom_mofile = WP_PLUGIN_DIR . '/' . dirname( plugin_basename( MONEI_MAIN_FILE ) ) . '/languages/monei-' . $locale . '.mo';
 
 						if ( file_exists( $custom_mofile ) ) {
-							// Use local file if WordPress.org version doesn't exist OR if local is newer
-							if ( ! file_exists( $mofile ) || filemtime( $custom_mofile ) > filemtime( $mofile ) ) {
-								return $custom_mofile;
-							}
+							return $custom_mofile;
 						}
 					}
 					return $mofile;

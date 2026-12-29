@@ -1493,11 +1493,11 @@ msgstr "Escolha o que fazer após o cliente pagar a encomenda. Esta definição 
 
 #: src/Settings/MoneiSettings.php:93
 msgid "Mark as Processing (Recommended)"
-msgstr "Marcar como A Processar (Recomendado)"
+msgstr "Marcar como Em processamento (Recomendado)"
 
 #: src/Settings/MoneiSettings.php:94
 msgid "Mark as Complete"
-msgstr "Marcar como Concluído"
+msgstr "Marcar como Concluída"
 
 #: src/Settings/MoneiSettings.php:98
 msgid "Payment Action"

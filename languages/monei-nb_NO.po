@@ -1099,7 +1099,7 @@ msgstr "Transaksjon kan ikke fullføres, lovbrudd"
 
 #: src/Services/MoneiStatusCodeHandler.php:100
 msgid "Stop Payment Order"
-msgstr "Stopp betalingsordre"
+msgstr "Betalingen er stoppet av kortholderen"
 
 #: src/Services/MoneiStatusCodeHandler.php:102
 msgid "Strong Customer Authentication required"

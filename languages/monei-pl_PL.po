@@ -1497,7 +1497,7 @@ msgstr "Oznacz jako W trakcie realizacji (Zalecane)"
 
 #: src/Settings/MoneiSettings.php:94
 msgid "Mark as Complete"
-msgstr "Oznacz jako Zakończone"
+msgstr "Oznacz jako Zrealizowane"
 
 #: src/Settings/MoneiSettings.php:98
 msgid "Payment Action"
@@ -1521,7 +1521,7 @@ msgstr "Poziom logowania"
 
 #: src/Settings/MoneiSettings.php:111
 msgid "Set minimum log level. Only messages at or above this level will be logged.<br>Logs are available in WooCommerce > Status > Logs > Select MONEI Logs.<br>WARNING: INFO level may impact performance."
-msgstr "Ustaw minimalny poziom logowania. Tylko wiadomości na tym poziomie lub wyższym będą logowane.<br>Logi są dostępne w WooCommerce > Status > Logi > Wybierz logi MONEI.<br>UWAGA: Poziom INFO może wpłynąć na wydajność."
+msgstr "Ustaw minimalny poziom logowania. Tylko wiadomości na tym poziomie lub wyższym będą logowane.<br>Logi są dostępne w WooCommerce > Status > Dziennik zdarzeń > Wybierz logi MONEI.<br>UWAGA: Poziom INFO może wpłynąć na wydajność."
 
 #: src/Settings/MoneiSettings.php:115
 msgid "INFO - All messages (Debug mode)"

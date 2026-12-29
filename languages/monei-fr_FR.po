@@ -1493,7 +1493,7 @@ msgstr "Choisissez quoi faire après que le client a payé la commande. Ce param
 
 #: src/Settings/MoneiSettings.php:93
 msgid "Mark as Processing (Recommended)"
-msgstr "Marquer comme En traitement (Recommandé)"
+msgstr "Marquer comme En cours (Recommandé)"
 
 #: src/Settings/MoneiSettings.php:94
 msgid "Mark as Complete"
@@ -1521,7 +1521,7 @@ msgstr "Niveau de journalisation"
 
 #: src/Settings/MoneiSettings.php:111
 msgid "Set minimum log level. Only messages at or above this level will be logged.<br>Logs are available in WooCommerce > Status > Logs > Select MONEI Logs.<br>WARNING: INFO level may impact performance."
-msgstr "Définir le niveau minimal de journalisation. Seuls les messages à ce niveau ou supérieur seront enregistrés.<br>Les journaux sont disponibles dans WooCommerce > Statut > Journaux > Sélectionner les journaux MONEI.<br>ATTENTION : le niveau INFO peut impacter les performances."
+msgstr "Définir le niveau minimal de journalisation. Seuls les messages à ce niveau ou supérieur seront enregistrés.<br>Les journaux sont disponibles dans WooCommerce > État > Journaux > Sélectionner les journaux MONEI.<br>ATTENTION : le niveau INFO peut impacter les performances."
 
 #: src/Settings/MoneiSettings.php:115
 msgid "INFO - All messages (Debug mode)"
