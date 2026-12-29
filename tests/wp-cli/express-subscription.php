@@ -1,9 +1,8 @@
 <?php
 /**
- * An express order of a YITH subscription: Apple Pay / Google Pay goes on to the payment, because the plugin can
- * charge its renewals. PayPal is refused before the payment, because nothing would charge its renewals.
- * WooCommerce Subscriptions throws an exception for a buyer without an account: the request must still answer with a
- * message for the buyer, not with a fatal error.
+ * An express order of a subscription goes to the payment only when the plugin can charge its renewals, the buyer has the
+ * account that the shop asks for, and the order total is still the amount that the buyer approved in the wallet. Each
+ * other order is refused with a message for the buyer, before the payment.
  *
  * YITH is not installed here: the check defines the class and the function that the plugin looks for. A closed proxy
  * port stops each call to MONEI, so an order that is not refused ends in `payment_failed`.
@@ -66,20 +65,55 @@ $product->set_regular_price( '10' );
 $product->set_virtual( true );
 $product->save();
 $handler = ContainerProvider::getContainer()->get( ExpressCheckoutAjaxHandler::class );
-$codes   = array();
-try {
-	foreach ( array( 'card', 'paypal', 'guest' ) as $case ) {
-		if ( 'guest' === $case ) {
-			add_action(
-				'woocommerce_checkout_order_processed',
-				function () {
-					throw new Exception( 'Invalid subscription customer_id.' );
-				}
-			);
+$gateway = WC()->payment_gateways()->payment_gateways()['monei_apple_google'];
+/** @var ArrayObject<string, mixed> $state The running case and its order. */
+$state   = new ArrayObject();
+add_filter(
+	'pre_option_woocommerce_enable_guest_checkout',
+	function () use ( $state ) {
+		return 'account needed' === $state['case'] ? 'no' : 'yes';
+	}
+);
+add_filter(
+	'woocommerce_available_payment_gateways',
+	function () use ( $state, $gateway ) {
+		return 'not offered' === $state['case'] ? array() : array( $gateway->id => $gateway );
+	}
+);
+add_action(
+	'woocommerce_checkout_order_processed',
+	function ( $order_id ) use ( $state ) {
+		$state['order'] = $order_id;
+		// YITH empties and restores the cart here, and that clears the key.
+		WC()->session->set( 'order_awaiting_payment', null );
+		if ( 'plugin error' === $state['case'] ) {
+			throw new TypeError( 'Invalid subscription customer_id.' );
 		}
+		if ( 'new total' === $state['case'] ) {
+			$order = wc_get_order( $order_id );
+			$order->set_total( 12 );
+			$order->save();
+		}
+	}
+);
+
+$expected = array(
+	'card'           => 'payment_failed',
+	'paypal'         => 'subscription_unsupported',
+	'not offered'    => 'subscription_unsupported',
+	'account needed' => 'subscription_unsupported',
+	'new total'      => 'amount_mismatch',
+	'plugin error'   => 'order_failed',
+);
+$codes    = array();
+$statuses = array();
+$awaiting = null;
+try {
+	foreach ( array_keys( $expected ) as $case ) {
+		$state['case'] = $case;
 		WC()->cart->empty_cart();
 		WC()->cart->add_to_cart( $product->get_id() );
-		$_POST = array(
+		$_POST    = array(
 			'security'                    => wp_create_nonce( ExpressCheckoutAjaxHandler::NONCE_ACTION ),
 			'location'                    => 'cart',
 			'payment_method'              => 'paypal' === $case ? 'paypal' : 'card',
@@ -104,8 +138,12 @@ try {
 		} catch ( RuntimeException $e ) {
 			unset( $e );
 		}
-		$answer         = json_decode( (string) ob_get_clean(), true );
-		$codes[ $case ] = $answer['data']['code'] ?? $answer;
+		$answer            = json_decode( (string) ob_get_clean(), true );
+		$codes[ $case ]    = $answer['data']['code'] ?? $answer;
+		$statuses[ $case ] = wc_get_order( $state['order'] )->get_status();
+		if ( 'card' === $case ) {
+			$awaiting = WC()->session->get( 'order_awaiting_payment' ) === $state['order'];
+		}
 	}
 } finally {
 	foreach ( wc_get_orders( array( 'billing_email' => 'ada@example.com' ) ) as $order ) {
@@ -115,12 +153,13 @@ try {
 	WC()->cart->empty_cart();
 }
 
-$expected = array(
-	'card'   => 'payment_failed',
-	'paypal' => 'subscription_unsupported',
-	'guest'  => 'order_failed',
-);
 if ( $expected !== $codes ) {
 	WP_CLI::error( 'express subscription: ' . wp_json_encode( $codes ) . ', expected ' . wp_json_encode( $expected ) );
 }
-WP_CLI::success( 'express subscription: Apple Pay / Google Pay goes to the payment, PayPal and a guest are refused' );
+if ( array( 'failed' ) !== array_values( array_unique( $statuses ) ) ) {
+	WP_CLI::error( 'express subscription: an order without a payment is not failed: ' . wp_json_encode( $statuses ) );
+}
+if ( ! $awaiting ) {
+	WP_CLI::error( 'express subscription: a retry would make a second order and a second subscription' );
+}
+WP_CLI::success( 'express subscription: only an order that can renew goes to the payment' );

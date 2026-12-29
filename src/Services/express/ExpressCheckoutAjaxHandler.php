@@ -7,7 +7,6 @@
 
 namespace Monei\Services\express;
 
-use Exception;
 use Monei\Core\ContainerProvider;
 use Monei\Features\Subscriptions\SubscriptionService;
 use Monei\Gateways\Abstracts\WCMoneiPaymentGateway;
@@ -20,6 +19,7 @@ use WC_Product_Variation;
 use WC_Session_Handler;
 use WC_Session;
 use WC_Validation;
+use Throwable;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -574,6 +574,13 @@ class ExpressCheckoutAjaxHandler {
 
 		$this->assert_gateway_can_renew( $order, $gateway );
 
+		// The gateway charges the order total, and a plugin can recalculate it in the order processed action: YITH
+		// taxes the order by the billing address again.
+		if ( ! self::amount_matches( $order->get_total(), $currency, $final_amount ) ) {
+			$order->update_status( 'failed', __( 'The payment amount did not match your cart, so nothing was charged. Please try again.', 'monei' ) );
+			$this->fail_order( 'amount_mismatch', __( 'This product needs the regular checkout. Please continue there.', 'monei' ) );
+		}
+
 		$result = $gateway->process_payment( $order->get_id() );
 
 		if ( ! is_array( $result ) || 'success' !== ( isset( $result['result'] ) ? $result['result'] : '' ) || empty( $result['redirect'] ) ) {
@@ -639,14 +646,23 @@ class ExpressCheckoutAjaxHandler {
 		// Both are what WC_Checkout::process_checkout() does around this point. The
 		// action is what WooCommerce Subscriptions and YITH listen on to build their
 		// subscriptions, so an express order carries them exactly as a normal one does.
-		WC()->session->set( 'order_awaiting_payment', $order->get_id() );
-		$this->persist_session();
 		try {
 			do_action( 'woocommerce_checkout_order_processed', $order->get_id(), $data, $order );
-		} catch ( Exception $e ) {
-			// WooCommerce Subscriptions refuses a buyer without an account this way. The regular checkout creates one.
+		} catch ( Throwable $e ) {
 			$order->update_status( 'failed', $e->getMessage() );
-			$this->fail_order( 'order_failed', __( 'This product needs the regular checkout. Please continue there.', 'monei' ) );
+			WC_Monei_Logger::log( 'Express checkout: another plugin refused the order. ' . $e->getMessage(), WC_Monei_Logger::LEVEL_ERROR );
+			// WooCommerce Subscriptions refuses a buyer without an account this way. The regular checkout creates one.
+			$this->fail_order( 'order_failed', is_user_logged_in() ? '' : __( 'This product needs the regular checkout. Please continue there.', 'monei' ) );
+		}
+
+		// After the action, as in WC_Checkout: YITH empties and restores the cart in it, and that clears the key.
+		WC()->session->set( 'order_awaiting_payment', $order->get_id() );
+		$this->persist_session();
+
+		$order = wc_get_order( $order->get_id() );
+
+		if ( ! $order instanceof WC_Order ) {
+			$this->fail_order( 'order_failed', __( 'Your order could not be created.', 'monei' ) );
 		}
 
 		return $order;
@@ -674,7 +690,7 @@ class ExpressCheckoutAjaxHandler {
 	}
 
 	/**
-	 * Refuses an order the chosen gateway would never be able to renew.
+	 * Refuses a subscription order the chosen gateway would never be able to renew, or that needs an account.
 	 *
 	 * Express checkout supports subscription products, through the same handler the card
 	 * gateway uses — but only for a gateway that declares subscription support, because
@@ -699,8 +715,14 @@ class ExpressCheckoutAjaxHandler {
 			return;
 		}
 
-		// WooCommerce Subscriptions and YITH each name the feature in their own way.
-		if ( $gateway->supports( 'subscriptions' ) || $gateway->supports( 'yith_subscriptions' ) ) {
+		// WooCommerce Subscriptions and YITH each name the feature in their own way. Both store the payment method on
+		// the subscription only when the checkout offers the gateway, and charge no renewal without it.
+		$can_renew = ( $gateway->supports( 'subscriptions' ) || $gateway->supports( 'yith_subscriptions' ) )
+			&& isset( WC()->payment_gateways()->get_available_payment_gateways()[ $gateway->id ] );
+		// A guest could not see or cancel a subscription that belongs to no account.
+		$needs_account = ! $order->get_customer_id() && WC()->checkout()->is_registration_required();
+
+		if ( $can_renew && ! $needs_account ) {
 			return;
 		}
 
