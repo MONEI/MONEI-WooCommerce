@@ -692,7 +692,8 @@ class ExpressCheckoutAjaxHandler {
 			return;
 		}
 
-		if ( $gateway->supports( 'subscriptions' ) ) {
+		// WooCommerce Subscriptions and YITH each name the feature in their own way.
+		if ( $gateway->supports( 'subscriptions' ) || $gateway->supports( 'yith_subscriptions' ) ) {
 			return;
 		}
 

@@ -134,6 +134,9 @@ jobs:
             - name: One YITH renewal makes one charge attempt
               run: pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/yith-renewal.php
 
+            - name: Express checkout takes a YITH subscription only with a method that can renew it
+              run: pnpm exec wp-env run tests-cli --env-cwd=wp-content/plugins/"$(basename "$PWD")" wp eval-file tests/wp-cli/express-subscription.php
+
             - name: Feed URLs answer the gzip file
               run: tests/wp-cli/agent-feed.sh http://localhost:8889
 
