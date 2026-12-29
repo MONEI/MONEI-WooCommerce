@@ -25,7 +25,7 @@ use WC_Order;
 class RenewalPayment {
 
 	/** The payment whose failure the order already shows, or ANY_PAYMENT while its ID is not known. */
-	private const FAILURE_META = '_monei_renewal_failure';
+	public const FAILURE_META = '_monei_renewal_failure';
 
 	private const ANY_PAYMENT = 'any';
 

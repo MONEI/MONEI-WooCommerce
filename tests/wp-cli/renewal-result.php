@@ -181,6 +181,13 @@ try {
 	$callback( $body( $unanswered, 'SUCCEEDED' ) );
 	$same( 'lost answer, then paid', 'completed', $status( $unanswered ) );
 
+	$late = $order();
+	$renew( $late, $lost );
+	$callback( $body( $late, 'AUTHORIZED' ) );
+	$same( 'lost answer, then authorized', 'on-hold', $status( $late ) );
+	$callback( $body( $late, 'CANCELED' ) );
+	$same( 'lost answer, then authorized and cancelled at MONEI', 'cancelled', $status( $late ) );
+
 	$unfinished_early = array(
 		'lost answer'  => fn( WC_Order $order ) => $lost,
 		'server error' => fn( WC_Order $order ) => new Response( 503, array(), '{}' ),

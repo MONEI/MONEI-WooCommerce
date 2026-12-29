@@ -269,6 +269,8 @@ class WC_Monei_IPN {
 		}
 
 		if ( 'AUTHORIZED' === $status ) {
+			// The order no longer shows a failure, so a later cancellation of this payment must count.
+			$order->delete_meta_data( RenewalPayment::FAILURE_META );
 			if ( ! $is_agent && $this->hold_on_amount_mismatch( $order, $amount ) ) {
 				return;
 			}
