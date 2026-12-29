@@ -1,6 +1,6 @@
 {
 	"{src,includes}/**/*.php": [ "composer phpcbf --", "composer phpstan --" ],
-	"{,assets/,languages/,public/images/}*.php": "composer phpstan --",
+	"{*.php,!(src|includes|tests)/**/*.php}": "composer phpstan --",
 	"tests/**/!(AgentContractTest|CustomerServiceTest).php": "composer phpstan --",
 	"AgentContractTest.php": "composer phpstan -- tests/phpunit/AgentWooFixture.php",
 	"CustomerServiceTest.php": "composer phpstan -- tests/phpunit/WordPressFixture.php",
