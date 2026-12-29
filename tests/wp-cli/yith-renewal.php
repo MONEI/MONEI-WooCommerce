@@ -21,6 +21,12 @@ if ( function_exists( 'ywsbs_get_subscription' ) ) {
 	}
 }
 
+// The HTTP client of the SDK reads $_SERVER before getenv(). A proxy exception of the container must not open the way.
+foreach ( array( 'NO_PROXY', 'no_proxy' ) as $name ) {
+	putenv( $name );
+	unset( $_SERVER[ $name ] );
+}
+$_SERVER['HTTPS_PROXY'] = 'http://127.0.0.1:9';
 putenv( 'HTTPS_PROXY=http://127.0.0.1:9' );
 add_filter( 'pre_wp_mail', '__return_true' );
 
