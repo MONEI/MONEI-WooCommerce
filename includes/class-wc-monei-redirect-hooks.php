@@ -180,13 +180,19 @@ class WC_Monei_Redirect_Hooks {
 				return;
 			}
 
-			$expiration = new DateTime( gmdate( 'm/d/Y', $payment_method->getCard()->getExpiration() ) );
+			// Only a card can be saved, and MONEI can give a token for a method that the plugin does not know.
+			$card = $payment_method ? $payment_method->getCard() : null;
+			if ( ! $card ) {
+				return;
+			}
+
+			$expiration = new DateTime( gmdate( 'm/d/Y', $card->getExpiration() ) );
 
 			$token = new WC_Payment_Token_CC();
 			$token->set_token( $payment_token );
 			$token->set_gateway_id( $payment_method_woo_id );
-			$token->set_card_type( $payment_method->getCard()->getBrand() );
-			$token->set_last4( $payment_method->getCard()->getLast4() );
+			$token->set_card_type( $card->getBrand() );
+			$token->set_last4( $card->getLast4() );
 			$token->set_expiry_month( $expiration->format( 'm' ) );
 			$token->set_expiry_year( $expiration->format( 'Y' ) );
 			$token->set_user_id( get_current_user_id() );

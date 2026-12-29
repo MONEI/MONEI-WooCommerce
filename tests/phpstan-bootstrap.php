@@ -202,6 +202,18 @@ if (!class_exists('WC_Monei_IPN')) {
 	}
 }
 
+if (!class_exists('WC_Monei_Pre_Auth')) {
+	class WC_Monei_Pre_Auth
+	{
+		/** @param int $order_id */
+		public function capture_payment_when_pre_auth($order_id): void {}
+	}
+}
+
+if (!class_exists('WC_Monei_Redirect_Hooks')) {
+	class WC_Monei_Redirect_Hooks {}
+}
+
 if (!class_exists('WC_Monei_Logger')) {
 	/**
 	 * Mock WC_Monei_Logger class for PHPStan

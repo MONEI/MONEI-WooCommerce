@@ -68,6 +68,14 @@ class CallbackVerifier {
 		return 'PAID_OUT' === $status && ( $id !== $stored_id || ! in_array( $stored_status, self::RECORDED_SUCCESS, true ) );
 	}
 
+	/**
+	 * MONEI can add a status. An order must not store one that is not in these lists: no move forward from it is known,
+	 * so a later success would be refused.
+	 */
+	public static function is_known_status( string $status ): bool {
+		return '' !== $status && ( isset( self::FORWARD[ $status ] ) || in_array( $status, self::RECORDED_SUCCESS, true ) );
+	}
+
 	public function any_mode_connected(): bool {
 		return self::is_scoped_key( (string) $this->options->get( 'monei_live_apikey', '' ) )
 			|| self::is_scoped_key( (string) $this->options->get( 'monei_test_apikey', '' ) );
@@ -153,9 +161,6 @@ class CallbackVerifier {
 		}
 		try {
 			$payment = ( $this->fetch )( $mode, $id );
-		} catch ( InvalidArgumentException $e ) {
-			// The SDK refuses a value it does not know, such as a new status. A retry gets the same answer.
-			return self::refused( 200, 'unknownValue' );
 		} catch ( Throwable $e ) {
 			return self::refused( 503, 'fetch' );
 		}

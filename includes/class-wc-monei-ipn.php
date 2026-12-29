@@ -185,6 +185,11 @@ class WC_Monei_IPN {
 			return;
 		}
 
+		if ( ! CallbackVerifier::is_known_status( (string) $status ) ) {
+			WC_Monei_Logger::logWarning( sprintf( '[MONEI] Callback with an unknown status changes nothing [payment_id=%s, order_id=%s, status=%s]', $monei_id, $order_id, $status ) );
+			return;
+		}
+
 		// Read before the meta below records this payment. A payout never pays an order that was paid before: the
 		// merchant may have cancelled or refunded it, and a callback of another payment may have replaced the meta.
 		$is_lost_success = ! $order->is_paid() && ! $order->get_date_paid() && CallbackVerifier::is_lost_success(

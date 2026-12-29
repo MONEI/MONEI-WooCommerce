@@ -269,6 +269,14 @@ abstract class WCMoneiPaymentGateway extends WC_Payment_Gateway {
 
 				return true;
 			}
+			// MONEI accepted the call, so the money can be on its way. A second refund would send it again.
+			$order->add_order_note(
+				sprintf(
+					/* translators: %s: MONEI payment status. */
+					__( 'MONEI answered the refund with the status %s. Check the payment in the MONEI Dashboard before you try again.', 'monei' ),
+					$result->getStatus()
+				)
+			);
 		} catch ( Exception $e ) {
 			$this->log( 'Refund error: ' . $e->getMessage(), 'error' );
 			$order->add_order_note( __( 'Refund error: ', 'monei' ) . $e->getMessage() );

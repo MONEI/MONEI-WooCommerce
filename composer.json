@@ -1,7 +1,7 @@
 {
 	"require": {
 		"php": "^8.0",
-		"monei/monei-php-sdk": "^2.18.3"
+		"monei/monei-php-sdk": "^2.21.4"
 	},
 	"autoload": {
 		"psr-4": {

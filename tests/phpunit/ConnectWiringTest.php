@@ -124,7 +124,7 @@ class ConnectWiringTest extends TestCase {
 	 * status stays behind, so the fetch path takes a SUCCEEDED of a later cancelled order for a forward move.
 	 */
 	public function test_captures_voids_and_renewals_store_the_monei_status() {
-		$store = '$order->update_meta_data(\'_payment_order_status_monei\',$result->getStatus());$order->save_meta_data();';
+		$store = '$order->update_meta_data(\'_payment_order_status_monei\',$result->getStatus());}$order->save_meta_data();';
 		$this->assertStringContainsString( $store, $this->method( 'includes/class-wc-monei-pre-auth.php', 'capture_payment_when_pre_auth' ) );
 		$this->assertStringContainsString( $store, $this->method( 'includes/class-wc-monei-pre-auth.php', 'cancel_payment_when_pre_auth' ) );
 		foreach ( array( 'src/Features/Subscriptions/WooCommerceSubscriptionsHandler.php', 'src/Features/Subscriptions/YithSubscriptionPluginHandler.php' ) as $handler ) {
