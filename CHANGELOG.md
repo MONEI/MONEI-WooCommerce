@@ -1,5 +1,16 @@
 # Changelog
 
+## 7.8.0 (2026-12-29)
+
+-   chore: align comments with the API key format check ([cb76456](https://github.com/MONEI/MONEI-WooCommerce/commit/cb76456))
+-   docs: describe the stored payment methods and the refresh button ([d1f1f0e](https://github.com/MONEI/MONEI-WooCommerce/commit/d1f1f0e))
+-   test: check the stored payment methods in a real WooCommerce ([d36aa2f](https://github.com/MONEI/MONEI-WooCommerce/commit/d36aa2f))
+-   fix: check the API key format before a request to MONEI ([1bfa047](https://github.com/MONEI/MONEI-WooCommerce/commit/1bfa047))
+-   fix: do not ask MONEI for the payment methods on pages that do not show them ([dbd42d5](https://github.com/MONEI/MONEI-WooCommerce/commit/dbd42d5))
+-   fix: store the MONEI payment methods for each API key ([f0b7771](https://github.com/MONEI/MONEI-WooCommerce/commit/f0b7771))
+-   feat: add a button that asks MONEI for the payment methods ([b77bfb1](https://github.com/MONEI/MONEI-WooCommerce/commit/b77bfb1))
+-   feat: tell the merchant which payment methods are not on in MONEI ([d215c61](https://github.com/MONEI/MONEI-WooCommerce/commit/d215c61))
+
 ## <small>7.7.3 (2026-12-28)</small>
 
 -   fix: cache the payment methods for five minutes, in an option (#164) ([0405678](https://github.com/MONEI/MONEI-WooCommerce/commit/0405678)), closes [#164](https://github.com/MONEI/MONEI-WooCommerce/issues/164)
