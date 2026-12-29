@@ -7,6 +7,7 @@
 
 namespace Monei\Services\express;
 
+use Exception;
 use Monei\Core\ContainerProvider;
 use Monei\Features\Subscriptions\SubscriptionService;
 use Monei\Gateways\Abstracts\WCMoneiPaymentGateway;
@@ -640,7 +641,13 @@ class ExpressCheckoutAjaxHandler {
 		// subscriptions, so an express order carries them exactly as a normal one does.
 		WC()->session->set( 'order_awaiting_payment', $order->get_id() );
 		$this->persist_session();
-		do_action( 'woocommerce_checkout_order_processed', $order->get_id(), $data, $order );
+		try {
+			do_action( 'woocommerce_checkout_order_processed', $order->get_id(), $data, $order );
+		} catch ( Exception $e ) {
+			// WooCommerce Subscriptions refuses a buyer without an account this way. The regular checkout creates one.
+			$order->update_status( 'failed', $e->getMessage() );
+			$this->fail_order( 'order_failed', __( 'This product needs the regular checkout. Please continue there.', 'monei' ) );
+		}
 
 		return $order;
 	}

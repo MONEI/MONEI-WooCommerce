@@ -2,6 +2,8 @@
 /**
  * An express order of a YITH subscription: Apple Pay / Google Pay goes on to the payment, because the plugin can
  * charge its renewals. PayPal is refused before the payment, because nothing would charge its renewals.
+ * WooCommerce Subscriptions throws an exception for a buyer without an account: the request must still answer with a
+ * message for the buyer, not with a fatal error.
  *
  * YITH is not installed here: the check defines the class and the function that the plugin looks for. A closed proxy
  * port stops each call to MONEI, so an order that is not refused ends in `payment_failed`.
@@ -66,13 +68,21 @@ $product->save();
 $handler = ContainerProvider::getContainer()->get( ExpressCheckoutAjaxHandler::class );
 $codes   = array();
 try {
-	foreach ( array( 'card', 'paypal' ) as $method ) {
+	foreach ( array( 'card', 'paypal', 'guest' ) as $case ) {
+		if ( 'guest' === $case ) {
+			add_action(
+				'woocommerce_checkout_order_processed',
+				function () {
+					throw new Exception( 'Invalid subscription customer_id.' );
+				}
+			);
+		}
 		WC()->cart->empty_cart();
 		WC()->cart->add_to_cart( $product->get_id() );
 		$_POST = array(
 			'security'                    => wp_create_nonce( ExpressCheckoutAjaxHandler::NONCE_ACTION ),
 			'location'                    => 'cart',
-			'payment_method'              => $method,
+			'payment_method'              => 'paypal' === $case ? 'paypal' : 'card',
 			'monei_payment_request_token' => 'token',
 			'session_id'                  => (string) WC()->session->get_customer_id(),
 			'final_amount'                => '1000',
@@ -94,8 +104,8 @@ try {
 		} catch ( RuntimeException $e ) {
 			unset( $e );
 		}
-		$answer           = json_decode( (string) ob_get_clean(), true );
-		$codes[ $method ] = $answer['data']['code'] ?? $answer;
+		$answer         = json_decode( (string) ob_get_clean(), true );
+		$codes[ $case ] = $answer['data']['code'] ?? $answer;
 	}
 } finally {
 	foreach ( wc_get_orders( array( 'billing_email' => 'ada@example.com' ) ) as $order ) {
@@ -108,8 +118,9 @@ try {
 $expected = array(
 	'card'   => 'payment_failed',
 	'paypal' => 'subscription_unsupported',
+	'guest'  => 'order_failed',
 );
 if ( $expected !== $codes ) {
 	WP_CLI::error( 'express subscription: ' . wp_json_encode( $codes ) . ', expected ' . wp_json_encode( $expected ) );
 }
-WP_CLI::success( 'express subscription: Apple Pay / Google Pay goes to the payment, PayPal is refused' );
+WP_CLI::success( 'express subscription: Apple Pay / Google Pay goes to the payment, PayPal and a guest are refused' );
