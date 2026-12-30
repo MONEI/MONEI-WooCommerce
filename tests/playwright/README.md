@@ -84,7 +84,7 @@ pnpm test:e2e --project=webmcp
 
 They use the released monei.js. Set `MONEI_JS_LOCAL` to a monei.js build file to test a change that is not released yet; `utils/monei-js-local.js` says how to build it.
 
-Most scenarios use a fake MONEI key and put the store back after. The two per checkout that open the MONEI payment page need the key the seed stores, and skip on a store that was not seeded.
+Most scenarios use a fake MONEI key and put the store back after. The two per checkout that open the MONEI payment page, and the one per checkout that pays with a card, need the key the seed stores, and skip on a store that was not seeded. The card payment also skips without a public HTTPS store, as the card specs do.
 
 ## Screenshot comparisons
 

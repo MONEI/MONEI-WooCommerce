@@ -2,9 +2,12 @@ const { test, expect } = require( '@playwright/test' );
 const {
 	CARDS,
 	cardInput,
+	completeThreeDsChallengeIfShown,
+	expectOrderReceived,
 	fillCard,
 	waitForCardFields,
 } = require( '../utils/checkout' );
+const { THREE_DS_SKIP_REASON, supportsThreeDs } = require( '../utils/env' );
 const { isStoreSeeded } = require( '../utils/fixtures' );
 const { routeLocalMoneiJs } = require( '../utils/monei-js-local' );
 const {
@@ -21,8 +24,10 @@ const {
 	callTool,
 	collectMoneiWarnings,
 	countOrders,
+	fillCardWithTool,
 	keepCheckoutAdapter,
 	listToolNames,
+	readOrder,
 	removeShippingZone,
 	removeTaxRate,
 	restoreStore,
@@ -37,10 +42,10 @@ const {
  * scenarios of docs/checkout-tools-contract.md in MONEI/monei-js, by their
  * exact names, plus the test mode the summary must carry.
  *
- * Expected run on a seeded store, as in CI: 12 passed. On a store that
- * `pnpm test:e2e:seed` did not seed: 10 passed, 2 skipped (scenarios 4 and 5 need
- * a real MONEI test key to open the MONEI payment page). Scenario 6 needs an
- * HTTPS store and is not in this file.
+ * Expected run on a seeded HTTPS store: 13 passed. In CI (wp-env, HTTP):
+ * 12 passed, 1 skipped (scenario 6 pays with a card, and 3DS needs a public HTTPS
+ * store). On a store that `pnpm test:e2e:seed` did not seed: 10 passed, 3 skipped
+ * (scenarios 4, 5 and 6 need a real MONEI test key).
  *
  * Every test fails on a `console.warn` from monei.js: it means the adapter
  * returned a shape the contract refuses.
@@ -55,6 +60,8 @@ const BILLING_FIELDS = {
 	'billing-city': BILLING.city,
 	'billing-phone': BILLING.phone,
 };
+const CARD_SINGLE = { ...EMBEDDED_GATEWAYS.monei, card_field_layout: 'single' };
+const CARDHOLDER_NAME = `${ BILLING.firstName } ${ BILLING.lastName }`;
 const NOT_SEEDED_SKIP_REASON =
 	'Opening the MONEI payment page needs a store with a real MONEI test key; set MONEI_TEST_API_KEY and run pnpm test:e2e:seed';
 
@@ -591,5 +598,46 @@ test.describe( 'WebMCP checkout tools on the Blocks checkout, real MONEI key', (
 		await page.waitForURL( /^https:\/\/secure\.monei\.com\//, {
 			timeout: 60000,
 		} );
+	} );
+
+	// Bug: the card an agent fills never becomes a paid order, or MONEI charges
+	// another amount than the summary the agent confirmed.
+	test( 'place_order after fill_card pays the test order', async ( {
+		page,
+	} ) => {
+		test.skip( ! supportsThreeDs(), THREE_DS_SKIP_REASON );
+		writeGatewaySettings( { monei: CARD_SINGLE } );
+		await openCheckout( page );
+		await fillBilling( page );
+		expect(
+			await callTool( page, 'monei_select_payment_method', {
+				method: 'card',
+			} )
+		).toHaveProperty( 'selected', 'card' );
+		await page
+			.getByTestId( 'cardholder-name-input' )
+			.fill( CARDHOLDER_NAME );
+		await waitForCardFields( page, 'single' );
+		await fillCardWithTool( page );
+
+		expect( await readSummary( page ) ).toMatchObject( {
+			currency: 'EUR',
+			amountTotal: 1999,
+			selectedPaymentMethod: 'card',
+			missing: [],
+		} );
+		expect( ( await callTool( page, 'monei_place_order' ) ).status ).toBe(
+			'submitted'
+		);
+		await completeThreeDsChallengeIfShown( page );
+
+		const orderId = await expectOrderReceived( page );
+		await expect
+			.poll( () => readOrder( orderId ) )
+			.toEqual( {
+				isPaid: true,
+				total: '19.99',
+				moneiStatus: 'SUCCEEDED',
+			} );
 	} );
 } );
