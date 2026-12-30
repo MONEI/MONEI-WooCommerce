@@ -62,7 +62,7 @@ const BILLING_FIELDS = {
 const CARD_SINGLE = { ...EMBEDDED_GATEWAYS.monei, card_field_layout: 'single' };
 const CARDHOLDER_NAME = `${ BILLING.firstName } ${ BILLING.lastName }`;
 const NOT_SEEDED_SKIP_REASON =
-	'Opening the MONEI payment page needs a store with a real MONEI test key; set MONEI_TEST_API_KEY and run pnpm test:e2e:seed';
+	'Opening the MONEI payment page or paying with a card needs a store with a real MONEI test key; set MONEI_TEST_API_KEY and run pnpm test:e2e:seed';
 /**
  * The first answer to a server refusal. WooCommerce marks the form
  * `processing` before it sends the order request, so the adapter answers
@@ -671,7 +671,11 @@ test.describe( 'WebMCP checkout tools on the classic checkout, real MONEI key', 
 		);
 		expect( refusedToken ).toBeTruthy();
 		expect( retryToken ).toBeTruthy();
-		expect( retryToken ).not.toBe( refusedToken );
+		// Not toBe(): a failure would print the token.
+		expect(
+			retryToken !== refusedToken,
+			'the retry sends a new card token'
+		).toBe( true );
 		await completeThreeDsChallengeIfShown( page );
 
 		const orderId = await expectOrderReceived( page );

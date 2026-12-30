@@ -118,7 +118,7 @@ The `e2e` job in `.github/workflows/tests.yml` runs on a GitHub hosted runner: i
 
 `MONEI_TEST_API_KEY` alone starts the job. Without it the job skips with a notice instead of failing, so a fork or a clone with no MONEI account behind it still gets a green run.
 
-Because CI serves `http://localhost:8888`, the card specs and the Bizum component test skip there. What CI does gate is express checkout end to end with a real token, express amount verification both ways, the Bizum script registration, the WebMCP checkout tools on both checkouts, and the agent feed price basis (`agent-feed.spec.js`: under a 21 % rate and a tax-inclusive display, `price` and `sale_price` match `wc_get_price_to_display`).
+Because CI serves `http://localhost:8888`, the card specs and the Bizum component test skip there. What CI does gate is express checkout end to end with a real token, express amount verification both ways, the Bizum script registration, the WebMCP checkout tools on both checkouts (except the card payment), and the agent feed price basis (`agent-feed.spec.js`: under a 21 % rate and a tax-inclusive display, `price` and `sale_price` match `wc_get_price_to_display`).
 
 To gate the card journeys as well, give the runner a publicly reachable HTTPS store — a tunnel step, or `MONEI_E2E_WP_DIR` and `MONEI_E2E_BASE_URL` pointing at staging.
 

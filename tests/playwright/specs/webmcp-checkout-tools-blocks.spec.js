@@ -63,7 +63,7 @@ const BILLING_FIELDS = {
 const CARD_SINGLE = { ...EMBEDDED_GATEWAYS.monei, card_field_layout: 'single' };
 const CARDHOLDER_NAME = `${ BILLING.firstName } ${ BILLING.lastName }`;
 const NOT_SEEDED_SKIP_REASON =
-	'Opening the MONEI payment page needs a store with a real MONEI test key; set MONEI_TEST_API_KEY and run pnpm test:e2e:seed';
+	'Opening the MONEI payment page or paying with a card needs a store with a real MONEI test key; set MONEI_TEST_API_KEY and run pnpm test:e2e:seed';
 
 /**
  * Fill the Blocks billing form, except the fields the test leaves untouched.

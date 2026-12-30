@@ -101,7 +101,7 @@ const EMBEDDED_GATEWAYS = {
  * can start (MONEI refuses the key when an order is placed). Key
  * `store`: the key the store already has (the E2E seed puts the
  * `MONEI_TEST_API_KEY` account there), for scenarios that open the MONEI
- * payment page.
+ * payment page or pay with a card.
  *
  * Checkout `blocks` (default): the store's own checkout page. `classic`: a new
  * page with `[woocommerce_checkout]` becomes the store checkout; the gateways
@@ -446,11 +446,13 @@ const fillCardWithTool = async ( page ) => {
 	await expect
 		.poll( () => listToolNames( cardFrame ), { timeout: 30000 } )
 		.toContain( 'fill_card' );
-	await callTool( cardFrame, 'fill_card', {
-		number: CARDS.visaFrictionless,
-		expiry: CARD_EXPIRY,
-		cvc: CARD_CVC,
-	} );
+	expect(
+		await callTool( cardFrame, 'fill_card', {
+			number: CARDS.visaFrictionless,
+			expiry: CARD_EXPIRY,
+			cvc: CARD_CVC,
+		} )
+	).toMatchObject( { complete: true } );
 };
 
 /**
