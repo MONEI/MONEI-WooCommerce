@@ -1,4 +1,10 @@
 const { test, expect } = require( '@playwright/test' );
+const {
+	completeThreeDsChallengeIfShown,
+	expectOrderReceived,
+	waitForCardFields,
+} = require( '../utils/checkout' );
+const { THREE_DS_SKIP_REASON, supportsThreeDs } = require( '../utils/env' );
 const { isStoreSeeded } = require( '../utils/fixtures' );
 const { routeLocalMoneiJs } = require( '../utils/monei-js-local' );
 const {
@@ -15,8 +21,10 @@ const {
 	callTool,
 	collectMoneiWarnings,
 	countOrders,
+	fillCardWithTool,
 	keepCheckoutAdapter,
 	listToolNames,
+	readOrder,
 	removeShippingZone,
 	removeTaxRate,
 	restoreStore,
@@ -31,10 +39,11 @@ const {
  * conformance scenarios of docs/checkout-tools-contract.md in MONEI/monei-js,
  * by their exact names, plus the test mode the summary must carry.
  *
- * Expected run on a seeded store, as in CI: 13 passed. On a store that
- * `pnpm test:e2e:seed` did not seed: 11 passed, 2 skipped (scenarios 4 and 5 with
- * the MONEI payment page need a real MONEI test key). Scenario 6 needs an HTTPS
- * store and is not in this file.
+ * Expected run on a seeded HTTPS store: 14 passed. In CI (wp-env, HTTP):
+ * 13 passed, 1 skipped (scenario 6 pays with a card, and 3DS needs a public HTTPS
+ * store). On a store that `pnpm test:e2e:seed` did not seed: 11 passed, 3 skipped
+ * (scenario 6, and scenarios 4 and 5 with the MONEI payment page, need a real
+ * MONEI test key).
  *
  * Every test fails on a `console.warn` from monei.js: it means the adapter
  * returned a shape the contract refuses.
@@ -50,8 +59,10 @@ const BILLING_FIELDS = {
 	billing_phone: BILLING.phone,
 	billing_email: BILLING.email,
 };
+const CARD_SINGLE = { ...EMBEDDED_GATEWAYS.monei, card_field_layout: 'single' };
+const CARDHOLDER_NAME = `${ BILLING.firstName } ${ BILLING.lastName }`;
 const NOT_SEEDED_SKIP_REASON =
-	'Opening the MONEI payment page needs a store with a real MONEI test key; set MONEI_TEST_API_KEY and run pnpm test:e2e:seed';
+	'Opening the MONEI payment page or paying with a card needs a store with a real MONEI test key; set MONEI_TEST_API_KEY and run pnpm test:e2e:seed';
 /**
  * The first answer to a server refusal. WooCommerce marks the form
  * `processing` before it sends the order request, so the adapter answers
@@ -157,7 +168,7 @@ const openCheckout = async ( page ) => {
 /**
  * Record the place order requests.
  * @param {import('@playwright/test').Page} page - Page under test
- * @return {string[]} Request URLs, filled while the page runs
+ * @return {URLSearchParams[]} Posted form of each request, filled while the page runs
  */
 const watchOrderRequests = ( page ) => {
 	const requests = [];
@@ -166,7 +177,7 @@ const watchOrderRequests = ( page ) => {
 			request.method() === 'POST' &&
 			/[?&]wc-ajax=checkout(?!\w)/.test( request.url() )
 		) {
-			requests.push( request.url() );
+			requests.push( new URLSearchParams( request.postData() ) );
 		}
 	} );
 	return requests;
@@ -611,5 +622,69 @@ test.describe( 'WebMCP checkout tools on the classic checkout, real MONEI key', 
 		await page.waitForURL( /^https:\/\/secure\.monei\.com\//, {
 			timeout: 60000,
 		} );
+	} );
+
+	// Bug: the card an agent fills never becomes a paid order, MONEI charges
+	// another amount than the summary the agent confirmed, or the retry after a
+	// refused order sends the used card token again and MONEI refuses it.
+	test( 'place_order after fill_card pays the test order', async ( {
+		page,
+	} ) => {
+		test.skip( ! supportsThreeDs(), THREE_DS_SKIP_REASON );
+		writeGatewaySettings( { monei: CARD_SINGLE } );
+		const orderRequests = watchOrderRequests( page );
+		await openCheckout( page );
+		await fillBilling( page, { billing_postcode: 'ABCDE' } );
+		await waitForIdleCheckout( page );
+		expect(
+			await callTool( page, 'monei_select_payment_method', {
+				method: 'card',
+			} )
+		).toHaveProperty( 'selected', 'card' );
+		await page.locator( '#monei_cardholder_name' ).fill( CARDHOLDER_NAME );
+		await waitForCardFields( page, 'single' );
+		await fillCardWithTool( page );
+
+		await test.step( 'the server refuses the postcode', async () => {
+			expect(
+				( await callTool( page, 'monei_place_order' ) ).status
+			).toBe( SERVER_REFUSAL_STATUS );
+			await expect(
+				page.locator( '.woocommerce-NoticeGroup-checkout' )
+			).toContainText( 'postcode' );
+		} );
+
+		await page.locator( '#billing_postcode' ).fill( BILLING.postcode );
+		await waitForIdleCheckout( page );
+		expect( await readSummary( page ) ).toMatchObject( {
+			currency: 'EUR',
+			amountTotal: 1999,
+			selectedPaymentMethod: 'card',
+			missing: [],
+		} );
+		expect( ( await callTool( page, 'monei_place_order' ) ).status ).toBe(
+			'submitted'
+		);
+		await expect.poll( () => orderRequests.length ).toBe( 2 );
+		const [ refusedToken, retryToken ] = orderRequests.map( ( form ) =>
+			form.get( 'monei_payment_token' )
+		);
+		expect( refusedToken ).toBeTruthy();
+		expect( retryToken ).toBeTruthy();
+		// Not toBe(): a failure would print the token.
+		expect(
+			retryToken !== refusedToken,
+			'the retry sends a new card token'
+		).toBe( true );
+		await completeThreeDsChallengeIfShown( page );
+
+		const orderId = await expectOrderReceived( page );
+		await expect
+			.poll( () => readOrder( orderId ) )
+			.toEqual( {
+				isPaid: true,
+				total: '19.99',
+				moneiStatus: 'SUCCEEDED',
+			} );
 	} );
 } );

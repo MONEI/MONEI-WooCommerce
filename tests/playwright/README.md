@@ -84,7 +84,7 @@ pnpm test:e2e --project=webmcp
 
 They use the released monei.js. Set `MONEI_JS_LOCAL` to a monei.js build file to test a change that is not released yet; `utils/monei-js-local.js` says how to build it.
 
-Most scenarios use a fake MONEI key and put the store back after. The two per checkout that open the MONEI payment page need the key the seed stores, and skip on a store that was not seeded.
+Most scenarios use a fake MONEI key and put the store back after. The two per checkout that open the MONEI payment page, and the one per checkout that pays with a card, need the key the seed stores, and skip on a store that was not seeded. The card payment also skips without a public HTTPS store, as the card specs do.
 
 ## Screenshot comparisons
 
@@ -118,7 +118,7 @@ The `e2e` job in `.github/workflows/tests.yml` runs on a GitHub hosted runner: i
 
 `MONEI_TEST_API_KEY` alone starts the job. Without it the job skips with a notice instead of failing, so a fork or a clone with no MONEI account behind it still gets a green run.
 
-Because CI serves `http://localhost:8888`, the card specs and the Bizum component test skip there. What CI does gate is express checkout end to end with a real token, express amount verification both ways, the Bizum script registration, the WebMCP checkout tools on both checkouts, and the agent feed price basis (`agent-feed.spec.js`: under a 21 % rate and a tax-inclusive display, `price` and `sale_price` match `wc_get_price_to_display`).
+Because CI serves `http://localhost:8888`, the card specs and the Bizum component test skip there. What CI does gate is express checkout end to end with a real token, express amount verification both ways, the Bizum script registration, the WebMCP checkout tools on both checkouts (except the card payment), and the agent feed price basis (`agent-feed.spec.js`: under a 21 % rate and a tax-inclusive display, `price` and `sale_price` match `wc_get_price_to_display`).
 
 To gate the card journeys as well, give the runner a publicly reachable HTTPS store — a tunnel step, or `MONEI_E2E_WP_DIR` and `MONEI_E2E_BASE_URL` pointing at staging.
 

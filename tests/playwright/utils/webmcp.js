@@ -1,12 +1,14 @@
 const { expect } = require( '@playwright/test' );
+const { CARDS, CARD_CVC, CARD_EXPIRY, SINGLE_MOUNT } = require( './checkout' );
 const { readOptions, toPhpValue, wpCli, writeOptions } = require( './wp-cli' );
 
 /**
  * Store fixture of the WebMCP checkout tools specs.
  *
- * These specs need no MONEI key: a fake test key and its stored MONEI payment
- * methods make every gateway available without a call to MONEI. Nothing here
- * pays. Each option the fixture writes is saved first and put back after.
+ * Most scenarios need no MONEI key: a fake test key and its stored MONEI payment
+ * methods make every gateway available without a call to MONEI. The others use
+ * the key of the seed, and only scenario 6 pays. Each option the fixture writes
+ * is saved first and put back after.
  */
 
 /**
@@ -99,7 +101,7 @@ const EMBEDDED_GATEWAYS = {
  * can start (MONEI refuses the key when an order is placed). Key
  * `store`: the key the store already has (the E2E seed puts the
  * `MONEI_TEST_API_KEY` account there), for scenarios that open the MONEI
- * payment page.
+ * payment page or pay with a card.
  *
  * Checkout `blocks` (default): the store's own checkout page. `classic`: a new
  * page with `[woocommerce_checkout]` becomes the store checkout; the gateways
@@ -430,6 +432,47 @@ const callTool = async ( page, name, input = {} ) =>
 		)
 	);
 
+/**
+ * Fill the single card field as an agent does: with the `fill_card` tool that
+ * the MONEI card frame registers. The card is the one that usually asks for no
+ * 3DS challenge.
+ * @param {import('@playwright/test').Page} page - Page under test
+ */
+const fillCardWithTool = async ( page ) => {
+	const frameElement = await page
+		.locator( `${ SINGLE_MOUNT } iframe` )
+		.elementHandle();
+	const cardFrame = await frameElement.contentFrame();
+	await expect
+		.poll( () => listToolNames( cardFrame ), { timeout: 30000 } )
+		.toContain( 'fill_card' );
+	expect(
+		await callTool( cardFrame, 'fill_card', {
+			number: CARDS.visaFrictionless,
+			expiry: CARD_EXPIRY,
+			cvc: CARD_CVC,
+		} )
+	).toMatchObject( { complete: true } );
+};
+
+/**
+ * Read what the store recorded for an order.
+ * @param {string} orderId - WooCommerce order id
+ * @return {{isPaid: boolean, total: string, moneiStatus: string}} Order
+ */
+const readOrder = ( orderId ) =>
+	JSON.parse(
+		wpCli( [
+			'eval',
+			`$order = wc_get_order( ${ Number( orderId ) } );
+			echo wp_json_encode( array(
+				'isPaid'      => $order->is_paid(),
+				'total'       => $order->get_total(),
+				'moneiStatus' => $order->get_meta( '_payment_order_status_monei' ),
+			) );`,
+		] )
+	);
+
 module.exports = {
 	BILLING,
 	EMBEDDED_GATEWAYS,
@@ -439,8 +482,10 @@ module.exports = {
 	callTool,
 	collectMoneiWarnings,
 	countOrders,
+	fillCardWithTool,
 	keepCheckoutAdapter,
 	listToolNames,
+	readOrder,
 	removeShippingZone,
 	removeTaxRate,
 	restoreStore,
